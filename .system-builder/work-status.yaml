@@ -69,9 +69,10 @@ verification:
     evidence: docs/dev-004-verification.md
   dev005_service:
     status: PENDING
-    typescript_build: FAIL (CI 46695603897; REPAIR-01 submitted)
-    postgresql_mcp_integration: NOT_RUN
-    dependency_lock: GENERATED_PENDING_COMMIT
+    typescript_build: PASS (CI 46696109115; bootstrap lock)
+    postgresql_mcp_integration: PASS (7 tests, CI 46696109115; committed-lock rerun pending)
+    dependency_lock: COMMITTED_PENDING_CI
+    dev001_regression: FAIL (HTTP 618 downloading LDView; rerun pending)
     evidence: docs/dev-005-verification.md
 next:
   recommended: DEV-005

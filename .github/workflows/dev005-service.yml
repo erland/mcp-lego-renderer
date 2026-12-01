@@ -37,21 +37,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
-      - name: Resolve lockfile if initial bootstrap, then install
+      - name: Install committed npm lock
         run: |
           set -euo pipefail
           mkdir -p output
           printf '%s\n' "$GITHUB_SHA" > output/revision.txt
           node --version | tee output/node-version.txt
           npm --version | tee output/npm-version.txt
-          if [[ ! -s package-lock.json ]]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            echo "BOOTSTRAP_LOCK_REQUIRES_COMMIT" > output/lock-status.txt
-            # Public registry lock metadata only, for exact transfer through GitHub connector.
-            base64 -w 2000 package-lock.json | sed 's/^/DEV005_LOCK_CHUNK:/'
-          else
-            echo "COMMITTED_LOCK" > output/lock-status.txt
-          fi
+          test -s package-lock.json
+          echo "COMMITTED_LOCK" > output/lock-status.txt
           cp package-lock.json output/package-lock.json
           sha256sum package-lock.json > output/lock-sha256.txt
           npm ci --ignore-scripts --no-audit --no-fund
