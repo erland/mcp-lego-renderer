@@ -41,21 +41,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
-      # Temporary candidate generation, not a substitute for the committed lock.
-      - name: Generate Fastify security-update candidate lock
-        run: |
-          set -euo pipefail
-          mkdir -p output
-          tmp=$(mktemp -d)
-          trap 'rm -rf "$tmp"' EXIT
-          cp package.json package-lock.json "$tmp/"
-          (cd "$tmp" && npm install --package-lock-only --ignore-scripts --save-exact --no-audit --no-fund fastify@5.12.8)
-          cp "$tmp/package.json" output/candidate-package.json
-          cp "$tmp/package-lock.json" output/candidate-package-lock.json
-          sha256sum output/candidate-package*.json
-          git hash-object output/candidate-package-lock.json
-          base64 -w 0 output/candidate-package-lock.json | fold -w 1800 | sed 's/^/FASTIFY_LOCK_CHUNK /'
-          printf '\n'
       - name: Install committed npm lock
         run: |
           set -euo pipefail

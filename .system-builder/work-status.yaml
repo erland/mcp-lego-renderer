@@ -205,7 +205,7 @@ verification:
     release_guard_and_actual_scan: PASS (scan completed, release guard blocks findings)
     security_findings: BLOCKED (78 HIGH/CRITICAL image findings plus 1 npm package finding; duplicates across tools/images)
     security_repair: DEV-012A-REPAIR-02
-    security_repair_verification: PENDING_CANDIDATE_LOCK
+    security_repair_verification: PENDING_FULL_CI_WITH_COMMITTED_LOCK
     repair: DEV-012A-REPAIR-01
     repair_verification: PASS (all four workflows on b4718e7)
     license_review: OWNER_APPROVAL_REQUIRED
