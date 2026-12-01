@@ -10,6 +10,8 @@ import os
 import subprocess
 from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
 
+PDF_RENDER_SIZE = (1000, 800)
+
 class LDView:
     def __init__(self, library, output, timeout=60, total_timeout=300, max_images=500):
         self.library=library
@@ -18,7 +20,7 @@ class LDView:
         self.timeout=timeout; self.deadline=monotonic()+total_timeout
         self.max_images=max_images; self.records=[]; self.cache={}
 
-    def render(self, parts, view=DEFAULT_VIEW, size=(1000,800)):
+    def render(self, parts, view=DEFAULT_VIEW, size=PDF_RENDER_SIZE):
         from PIL import Image, ImageChops
         parts=tuple(parts); view=tuple(view)
         if not parts or len(view)!=9 or len(size)!=2 or not all(isinstance(n,int) and 128<=n<=2048 for n in size):
@@ -45,7 +47,8 @@ class LDView:
                 r.check_returncode()
                 if result_path.stat().st_size>16*1024*1024: raise ValueError('oversize PNG')
                 with Image.open(result_path) as im:
-                    if im.format!='PNG' or im.size!=size: raise ValueError('wrong PNG format or size')
+                    if im.format!='PNG' or im.size!=size:
+                        raise ValueError(f'expected PNG {size[0]}x{size[1]}, got {im.format} {im.width}x{im.height}')
                     rgb=im.convert('RGB')
                     bg=rgb.getpixel((0,0)); box=ImageChops.difference(rgb,Image.new('RGB',size,bg)).getbbox()
                     if not box or box[0]==0 or box[1]==0 or box[2]==size[0] or box[3]==size[1]:
@@ -110,7 +113,7 @@ def instructions(model: Validated, backend, path, max_pages=400):
                 page(context+' - step '+str(e.number),f'Add parts | {k}/{len(chunks)} | {len(e.cumulative)} cumulative physical parts')
                 for j,((name,col,parts),qty) in enumerate(chunk):
                     x=36+j*174
-                    image(backend.render(parts, size=(512,512)),x,H-243,150,125)
+                    image(backend.render(parts, size=PDF_RENDER_SIZE),x,H-243,150,125)
                     txt(x,H-257,f'{qty}x  |  colour {col}',11,True);label(name,x,H-271)
                 image(assembly,45,65,W-90,H-440);c.showPage()
         groups=list(model.bom)
@@ -118,7 +121,7 @@ def instructions(model: Validated, backend, path, max_pages=400):
             page('Parts inventory',f'{len(model.parts)} physical parts | {i+1}-{min(i+6,len(groups))} of {len(groups)} part/colour types')
             for j,((col,name),qty) in enumerate(groups[i:i+6]):
                 y=H-200-j*95
-                image(backend.render((Ref(name,col),),size=(512,512)),36,y,100,80)
+                image(backend.render((Ref(name,col),),size=PDF_RENDER_SIZE),36,y,100,80)
                 txt(152,y+55,f'{qty}x | colour {col}',12,True);label(name,152,y+38,350)
                 c.setStrokeColor(HexColor('#D4DEE5'));c.line(36,y-4,W-36,y-4)
             c.showPage()

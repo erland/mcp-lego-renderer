@@ -38,10 +38,9 @@ verification:
     status: PENDING
     unit_tests: PASS (24 core and layout tests; synthetic catalog and test-image backend)
     prior_poc_unit_tests: PASS (6)
-    real_png_pdf_regression: NOT_RUN
+    real_png_pdf_regression: FAIL (CI 46654909002; thumbnail PNG format or size)
     visual_review: NOT_RUN
-    blocker: Local container has no Docker, LDView or official LDraw library. Run
-      updated GitHub Actions on submitted ZIP before completion.
+    blocker: REPAIR-01 published for thumbnail size mismatch; real Linux regression and visual review pending.
     evidence: docs/dev-003-verification.md
 next:
   recommended: DEV-003
