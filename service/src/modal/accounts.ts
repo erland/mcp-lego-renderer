@@ -63,6 +63,14 @@ export class ModalAccounts{
     await owned(this.pool,owner,c=>c.query("INSERT INTO lego_modal.accounts(owner_id,revision,status) VALUES($1,$2,'disconnected') ON CONFLICT(owner_id) DO UPDATE SET revision=EXCLUDED.revision,status='disconnected',key_version=NULL,iv=NULL,ciphertext=NULL,auth_tag=NULL,token_fingerprint=NULL,verified_at=NULL,updated_at=now()",[owner,randomUUID()]));
   }
   // Internal only. DEV-009 must pass the owner from a claimed job, never user arguments.
+  async isVerifiedRevision(owner:string,revision:string){
+    return owned(this.pool,owner,async c=>(await c.query("SELECT revision FROM lego_modal.accounts WHERE owner_id=$1 AND revision=$2 AND status='verified'",[owner,revision])).rowCount===1);
+  }
+  async verifiedSnapshot(owner:string){
+    const r=await this.row(owner);
+    if(!r||r.status!=='verified')throw new ModalError('MODAL_NOT_CONNECTED');
+    return {revision:r.revision,credentials:this.cipher.open(owner,r)};
+  }
   async requireVerified(owner:string):Promise<ModalCredentials>{
     const r=await this.row(owner);
     if(!r||r.status!=='verified')throw new ModalError('MODAL_NOT_CONNECTED');

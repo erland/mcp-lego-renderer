@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import {plan,releaseSchema,type Release} from './jobs/contract.js';
 
 const uuid=z.string().uuid();
 const sha=z.string().regex(/^[0-9a-f]{64}$/);
@@ -44,7 +45,7 @@ const jobInput=z.discriminatedUnion('kind',[
 const fileTypes={'model.png':'image/png','step.png':'image/png','instructions.pdf':'application/pdf','bom.csv':'text/csv','model.json':'application/json'} as const;
 const artifactInput=z.strictObject({jobId:uuid,fileName:z.enum(['model.png','step.png','instructions.pdf','bom.csv','model.json']),mediaType:z.string(),bytes:z.number().int().min(1).max(33554432),sha256:sha,provenance:z.strictObject({rendererSourceSha256:sha,ldrawSha256:sha,manifestVersion:z.literal(1)})}).refine(a=>fileTypes[a.fileName]===a.mediaType);
 const modelCols='id,name,source_sha256 AS "sourceSha256",source_bytes AS "sourceBytes",validation_status AS "validationStatus",created_at AS "createdAt"';
-const jobCols='id,model_id AS "modelId",source_sha256 AS "sourceSha256",kind,options,status,created_at AS "createdAt"';
+const jobCols='id,model_id AS "modelId",source_sha256 AS "sourceSha256",kind,options,status,phase,safe_error AS "safeError",cancel_requested AS "cancelRequested",created_at AS "createdAt"';
 const artifactCols='id,job_id AS "jobId",file_name AS "fileName",media_type AS "mediaType",bytes,sha256,provenance,created_at AS "createdAt"';
 function conflict(e:unknown):never {
   if(typeof e==='object'&&e!==null&&'code' in e) {
@@ -71,18 +72,24 @@ export class Repositories {
       return {models:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
     });
   }
-  async reserveJob(owner:string,input:unknown) {
+  async reserveJob(owner:string,input:unknown,dispatchRelease?:Release) {
     const j=parse(jobInput,input);
+    const release=dispatchRelease===undefined?null:parse(releaseSchema,dispatchRelease);
+    if(release){try{plan(j.kind,j.options);}catch{throw new RepoError('INVALID_INPUT');}}
     const fingerprint=createHash('sha256').update(JSON.stringify([j.modelId,j.kind,j.options])).digest('hex');
     return owned(this.pool,owner,async c=>{
       // Serialize reservations for one owner, not all users. Unique indexes remain the final guard.
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
-      const old=(await c.query('SELECT '+jobCols+',request_sha256 FROM lego.jobs WHERE owner_id=$1 AND idempotency_key=$2',[owner,j.idempotencyKey])).rows[0];
-      if(old){if(old.request_sha256!==fingerprint)throw new RepoError('JOB_CONFLICT');const {request_sha256,...safe}=old;return safe;}
-      const m=(await c.query('SELECT source_sha256 FROM lego.models WHERE owner_id=$1 AND id=$2 AND validation_status=\'valid\'',[owner,j.modelId])).rows[0];
-      if(!m)throw new RepoError('NOT_FOUND');
+      const old=(await c.query('SELECT '+jobCols+',request_sha256,dispatch_authorized FROM lego.jobs WHERE owner_id=$1 AND idempotency_key=$2',[owner,j.idempotencyKey])).rows[0];
+      if(old){if(old.request_sha256!==fingerprint||old.dispatch_authorized!==!!release)throw new RepoError('JOB_CONFLICT');const {request_sha256,dispatch_authorized,...safe}=old;return safe;}
+      const m=(await c.query('SELECT source_sha256,source_stored,validation_summary FROM lego.models WHERE owner_id=$1 AND id=$2 AND validation_status=\'valid\'',[owner,j.modelId])).rows[0];
+      if(!m||release&&!m.source_stored)throw new RepoError('NOT_FOUND');
+      if(release){
+        const p=plan(j.kind,j.options),s=m.validation_summary;
+        if(!s||((p.command==='step'||p.command==='all')&&!s.hasSequence)||(p.step!==null&&p.step>s.steps))throw new RepoError('INVALID_INPUT');
+      }
       try {
-        return (await c.query('INSERT INTO lego.jobs(id,owner_id,model_id,source_sha256,kind,options,idempotency_key,request_sha256) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint])).rows[0];
+        return (await c.query('INSERT INTO lego.jobs(id,owner_id,model_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release])).rows[0];
       }catch(e){return conflict(e);}
     });
   }
@@ -98,7 +105,7 @@ export class Repositories {
   async recordArtifact(owner:string,input:unknown) {
     const a=parse(artifactInput,input);
     return owned(this.pool,owner,async c=>{
-      const j=await c.query('SELECT id FROM lego.jobs WHERE owner_id=$1 AND id=$2',[owner,a.jobId]);
+      const j=await c.query('SELECT id FROM lego.jobs WHERE owner_id=$1 AND id=$2 AND NOT dispatch_authorized',[owner,a.jobId]);
       if(!j.rowCount)throw new RepoError('NOT_FOUND');
       try{return (await c.query('INSERT INTO lego.artifacts(id,owner_id,job_id,file_name,media_type,bytes,sha256,provenance) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING '+artifactCols,[randomUUID(),owner,a.jobId,a.fileName,a.mediaType,a.bytes,a.sha256,a.provenance])).rows[0];}catch(e){return conflict(e);}
     });

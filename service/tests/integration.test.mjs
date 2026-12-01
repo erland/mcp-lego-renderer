@@ -25,7 +25,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
   t.after(async()=>{if(app)await app.close();await pool.end();await admin.end();});
   const repo=new Repositories(pool);
   await t.test('migration idempotence, concurrent migration, drift detection and restricted role',async()=>{
-    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql'],['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql']]);
+    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql'],['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql']]);
     await assertRuntimeRole(pool);
     await assert.rejects(assertRuntimeRole(admin));
     const temp=await mkdtemp(join(tmpdir(),'lego-migrate-'));
@@ -34,6 +34,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
       await cp(new URL('../migrations/002_oauth_settings.sql',import.meta.url),join(temp,'002_oauth_settings.sql'));
       await cp(new URL('../migrations/003_private_files.sql',import.meta.url),join(temp,'003_private_files.sql'));
       await cp(new URL('../migrations/004_modal_accounts.sql',import.meta.url),join(temp,'004_modal_accounts.sql'));
+      await cp(new URL('../migrations/005_dispatch.sql',import.meta.url),join(temp,'005_dispatch.sql'));
       await appendFile(join(temp,'001_private_metadata.sql'),'\n-- drift\n');
       await assert.rejects(migrate(admin,temp),/checksum drift/);
     }finally{await rm(temp,{recursive:true,force:true});}

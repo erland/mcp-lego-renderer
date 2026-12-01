@@ -137,7 +137,7 @@ export class Transfers {
   }
   // Internal trusted controller handoff only. Never registered as MCP or HTTP.
   // DEV-009 must verify sandbox provenance and call this with verified worker outputs.
-  async publishWorkerResult(owner:string,jobId:string,raw:unknown,files:ReadonlyMap<string,Buffer>){
+  async publishWorkerResult(owner:string,jobId:string,raw:unknown,files:ReadonlyMap<string,Buffer>,claimId?:string){
     const r=manifest.safeParse(raw);if(!r.success)throw new FileError('INTEGRITY_FAILED');
     const m=r.data;
     const names=m.artifacts.map(a=>a.file);
@@ -150,8 +150,14 @@ export class Transfers {
     });
     return owned(this.pool,owner,async c=>{
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,7002))',[owner]);
-      const j=(await c.query('SELECT source_sha256,kind FROM lego.jobs WHERE owner_id=$1 AND id=$2',[owner,jobId])).rows[0];
+      const j=(await c.query('SELECT source_sha256,kind,dispatch_authorized,status,claim_id,cancel_requested FROM lego.jobs WHERE owner_id=$1 AND id=$2',[owner,jobId])).rows[0];
       if(!j)throw new FileError('NOT_FOUND');
+      if(j.dispatch_authorized!==!!claimId)throw new FileError('INTEGRITY_FAILED');
+      if(claimId){
+        const locked=(await c.query('SELECT status,claim_id,cancel_requested FROM lego.jobs WHERE owner_id=$1 AND id=$2 FOR UPDATE',[owner,jobId])).rows[0];
+        if(!locked||locked.status!=='running'||locked.claim_id!==claimId)throw new FileError('NEEDS_RECOVERY');
+        if(locked.cancel_requested)throw new FileError('CANCELLED');
+      }
       if(j.source_sha256!==m.source_sha256||(j.kind==='render'&&!['render','step'].includes(m.command))||(j.kind==='instructions'&&!['pdf','all'].includes(m.command)))throw new FileError('INTEGRITY_FAILED');
       const old=await c.query('SELECT id FROM lego.artifacts WHERE owner_id=$1 AND job_id=$2',[owner,jobId]);
       if(old.rowCount)throw new FileError('INTEGRITY_FAILED');
@@ -163,6 +169,7 @@ export class Transfers {
         const id=randomUUID();ids.push(id);
         await c.query('INSERT INTO lego.artifacts(id,owner_id,job_id,file_name,media_type,bytes,sha256,provenance,stored) VALUES($1,$2,$3,$4,$5,$6,$7,$8,true)',[id,owner,jobId,a.file,a.media_type,a.bytes,a.sha256,{rendererSourceSha256:m.provenance.renderer_source_sha256,ldrawSha256:m.provenance.ldraw_sha256,manifestVersion:1}]);
       }
+      if(claimId){const done=await c.query("UPDATE lego.jobs SET status='completed',phase='terminal',finished_at=now(),safe_error=NULL WHERE owner_id=$1 AND id=$2 AND claim_id=$3 AND status='running' AND NOT cancel_requested",[owner,jobId,claimId]);if(done.rowCount!==1)throw new FileError('NEEDS_RECOVERY');}
       return ids;
     });
   }

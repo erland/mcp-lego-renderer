@@ -1,4 +1,4 @@
-name: DEV-005/006/007/008 MCP, OAuth, PostgreSQL and Modal accounts
+name: DEV-005–009 MCP, OAuth, PostgreSQL and dispatcher
 on:
   push:
   pull_request:
@@ -27,6 +27,7 @@ jobs:
       TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
       TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
       TEST_MODAL_DATABASE_URL: postgres://lego_modal_runtime:local-ci-modal-only@127.0.0.1:5432/lego_test
+      TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
       NODE_ENV: test
     defaults:
       run:
@@ -60,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run build 2>&1 | tee output/build.log
-      - name: Real PostgreSQL, HTTP MCP, OAuth, TLS and Modal account security tests
+      - name: Real PostgreSQL, HTTP MCP, OAuth, TLS, Modal accounts and dispatcher tests
         run: |
           set -euo pipefail
           npm test 2>&1 | tee output/test.log
@@ -75,7 +76,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: dev008-service-evidence-${{ github.run_id }}
+          name: dev009-service-evidence-${{ github.run_id }}
           path: service/output/
           if-no-files-found: warn
           retention-days: 14

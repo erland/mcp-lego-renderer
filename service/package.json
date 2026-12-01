@@ -12,7 +12,8 @@
     "dev:test-server": "node dist/dev-server.js",
     "test": "node --test --test-reporter=spec tests/*.test.mjs",
     "check": "npm run build && npm test",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "dispatch": "node dist/dispatch-main.js"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

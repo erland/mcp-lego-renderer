@@ -26,6 +26,8 @@ jobs:
       TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
       TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
       TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
+      TEST_MODAL_DATABASE_URL: postgres://lego_modal_runtime:local-ci-modal-only@127.0.0.1:5432/lego_test
+      TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
       NODE_ENV: test
       BASE_IMAGE: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
       APT_SNAPSHOT: 20261130T000000Z
@@ -114,6 +116,9 @@ jobs:
           npm run build
           node --test --test-reporter=spec tests/transfer.integration.mjs 2>&1 | tee ../worker/output/transfer-tests.log
           test -s "$TEST_TRANSFER_REPORT"
+          export TEST_DISPATCH_REPORT="$PWD/../worker/output/dispatch-report.json"
+          node --test --test-reporter=spec tests/dispatch.integration.mjs 2>&1 | tee ../worker/output/dispatch-tests.log
+          test -s "$TEST_DISPATCH_REPORT"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

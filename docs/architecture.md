@@ -8,7 +8,7 @@ flowchart TD
  A --> D[(Extern PostgreSQL)]
  A --> V[(Privat artefaktvolym)]
  D --> W[Node dispatcher]
- W --> C[Python Modal controller]
+ W --> C[TypeScript Modal controller]
  C --> S[Isolerad Linux Sandbox]
  S --> R[Python rendering CLI]
  R --> L[LDView + officiellt LDraw]
@@ -22,8 +22,8 @@ Google OIDC är upstream; den separata MCP-tjänstens OAuth-server utfärdar egn
 ## Komponenter
 - `renderer/`: Python CLI/bibliotek för strikt MPD-preflight, referensanalys, renderingsadapter, byggstegsmanifest, PDF-adapter och artefaktvalidering. Testbar lokalt utan MCP.
 - `service/`: Node 22 + TypeScript/Fastify, MCP SDK, Zod, PostgreSQL, JOSE enligt referens. Auth, privat inställningssida, modellinmatning, jobb- och artefakt-API.
-- `modal_provider/`: fast Python-controller; isolerad sandbox, överför filer, kör enbart betrodd CLI, hämtar och kontrollerar resultat, avslutar sandbox även vid fel.
-- `job-worker/`: privat dispatcher, separat image/process. DB-claim atomär; ägarens Modal-token laddas endast från claimad rad.
+- `service/src/jobs/controller.ts`: fast TypeScript-controller via låst Modal JS SDK; isolerad sandbox, överför filer, kör enbart betrodd Python CLI, hämtar och kontrollerar resultat, avslutar sandbox även vid fel (ADR-007).
+- `service/src/jobs/dispatcher.ts` och `dispatch-main.ts`: privat dispatcher i separat process/image. DB-claim atomär; ägarens Modal-token laddas endast från claimad rad.
 - `deploy/`: Coolify compose med migrate-gate, API, worker, privat delad volym och extern PostgreSQL.
 - `tests/`: fixtures, parser/integritet, real Linux-rendering/PDF, MCP HTTP, auth, isolation, Docker, deployment. Inga verkliga hemligheter.
 
@@ -48,4 +48,6 @@ ADR-004: Coolify kontrollplan och owner-billed Modal som planerad produktionsvä
 ADR-005: separat privat datalagring och separat OAuth-resurs; ingen delning av credentials.
 ADR-006: deterministisk MCP utan LLM. Modellbyggaren äger konstruktionsändringar och eventuell AI-baserad visuell QA.
 
-Besluten är målbild, inte implementerade eller liveverifierade.
+ADR-007 (DEV-009): Använd befintlig versionslåst Modal JS SDK 0.11.2 i TypeScript-kontrollplanet istället för en separat Python SDK. SDK:n stöder sandbox blockNetwork, resursgränser, filsystem och exec. Minskar credentialöverföring mellan processer och dependency-yta; renderingsmotorn och dess fasta CLI förblir Python. Ingen ändring av tillitsgräns. Lokalt fake-SDK/real Docker och TypeScript-build är verifieringsgrind; Modal liveacceptans kvarstår. Ett jobb ger initialt en vy enligt befintligt filnamnskontrakt; flervy kräver separata explicita jobb eller senare kontraktsutökning.
+
+Besluten beskriver målbild och stegvis implementation; se respektive verifieringsdokument för faktisk status.
