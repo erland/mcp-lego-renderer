@@ -8,12 +8,14 @@ COPY inputs/ldview-qt5_4.7-ubuntu-24.04.amd64.deb /tmp/ldview.deb
 COPY inputs/complete.zip /tmp/complete.zip
 # Host CA bundle bootstraps HTTPS only; install signed snapshot's CA package below.
 COPY inputs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+RUN printf 'Acquire::Retries "5";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-render-retries && \
+    printf '%s\n' '#!/bin/sh' 'set -eu' 'attempt=1' 'while ! "$@"; do' '  if [ "$attempt" -ge 3 ]; then echo "APT snapshot operation failed after $attempt attempts" >&2; exit 1; fi' '  echo "APT snapshot operation failed (attempt $attempt/3); retrying" >&2' '  sleep "$((attempt * 15))"' '  attempt=$((attempt + 1))' 'done' > /usr/local/bin/retry-apt && chmod 755 /usr/local/bin/retry-apt
 RUN test -n "$LDVIEW_SHA256" && test -n "$LDRAW_SHA256" && \
     echo "$LDVIEW_SHA256  /tmp/ldview.deb" | sha256sum -c - && \
     echo "$LDRAW_SHA256  /tmp/complete.zip" | sha256sum -c - && \
     rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
     printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nCheck-Valid-Until: no\n' "$APT_SNAPSHOT" > /etc/apt/sources.list.d/snapshot.sources && \
-    apt-get -o APT::Update::Error-Mode=any update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates /tmp/ldview.deb xvfb xauth libgl1-mesa-dri python3 python3-pil unzip && \
+    retry-apt apt-get -o APT::Update::Error-Mode=any update && DEBIAN_FRONTEND=noninteractive retry-apt apt-get install -y --no-install-recommends ca-certificates /tmp/ldview.deb xvfb xauth libgl1-mesa-dri python3 python3-pil unzip && \
     unzip -q /tmp/complete.zip -d /opt && test -s /opt/ldraw/LDConfig.ldr && \
     dpkg-query -W "$(dpkg-deb -f /tmp/ldview.deb Package)" && rm -rf /var/lib/apt/lists/* /tmp/ldview.deb /tmp/complete.zip
 RUN useradd -m renderer
