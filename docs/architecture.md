@@ -12,7 +12,7 @@ flowchart TD
  C --> S[Isolerad Linux Sandbox]
  S --> R[Python rendering CLI]
  R --> L[LDView + officiellt LDraw]
- R --> P[LPub3D PDF]
+ R --> P[ReportLab PDF layout]
  C --> W
  W --> V
  A -->|PNG image-content + privata länkar| B
@@ -42,7 +42,7 @@ Jobbstatus: queued → running → completed/failed/cancelled/needs_recovery. Ca
 
 ## Alternativ och beslut
 ADR-001: MPD som stabilt gränssnitt, inte gemensam intern JSON.
-ADR-002: prioritera LDView + LPub3D efter faktisk headless-PoC; om LPub3D faller, pröva egen enkel PDF-layout baserad på LDView-bilder och verifierad stegmanifest, inte egen 3D-renderare.
+ADR-002: LDView för all geometri. LPub3D:s headless-PoC misslyckades i två versioner och båda renderarlägena; aktivera den planerade reservlösningen: egen enkel PDF-layout med ReportLab, LDView-bilder och verifierat stegmanifest. Utvärderas i DEV-002; ingen egen 3D-renderare.
 ADR-003: återanvänd selektivt TypeScript-plattformsmönster från Blender Workspace; bygg inte ett generiskt workspace.
 ADR-004: Coolify kontrollplan och owner-billed Modal som planerad produktionsväg; lokala Docker/CLI-tester först.
 ADR-005: separat privat datalagring och separat OAuth-resurs; ingen delning av credentials.

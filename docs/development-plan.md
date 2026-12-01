@@ -8,7 +8,7 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 
 ## DEV-002 – PDF PoC
 - Beroenden: DEV-001
-- Leverans: Testa LPub3D utan interaktivt GUI med fixture innehållande flera STEP, ROTSTEP och delmodell. Dokumentera faktisk CLI och eventuellt Xvfb.
+- Leverans: Verifiera PDF utan interaktivt GUI från fixture med flera STEP, ROTSTEP och delmodell. LPub3D-försök misslyckades; använd ADR-002-reservlösning (LDView + ReportLab). Dokumentera faktisk CLI, versioner och Xvfb.
 - Verifiering och done: Verklig PDF, sidor, bilder, dellistor och byggordning granskas; utan steg avvisas. Vid blockerare dokumentera alternativ och gör REPAIR före nästa steg.
 
 ## DEV-003 – Renderer core och säker MPD-preflight

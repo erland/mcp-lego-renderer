@@ -1,4 +1,4 @@
-name: DEV-002 LPub3D Linux
+name: DEV-002 LDView PDF Linux
 on:
   push:
   pull_request:
@@ -8,55 +8,45 @@ permissions:
 jobs:
   pdf:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 20
+    env:
+      LDRAW_EXPECTED_SHA256: 5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241
+      LDVIEW_EXPECTED_SHA256: f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad
+      BASE_EXPECTED: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Acquire verified DEV-001 inputs and LPub3D
+      - name: Acquire and record dependencies
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p poc/inputs pdf-poc/output
-          echo "$GITHUB_SHA" > pdf-poc/output/revision.txt
+          printf 'Revision: %s\n' "$GITHUB_SHA" > pdf-poc/output/ci-revision.txt
           asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
-          curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
-          curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
+          digest="sha256:$LDVIEW_EXPECTED_SHA256"
           cp /etc/ssl/certs/ca-certificates.crt poc/inputs/ca-certificates.crt
-          cp poc/inputs/complete.zip pdf-poc/complete.zip
-          asset=LPub3D-2.4.9.86.4133_20250319-x86_64.AppImage
-          url="https://github.com/trevorsandy/lpub3d/releases/download/continuous/$asset"
-          curl -fsSL --retry 3 "$url.sha512" -o pdf-poc/output/lpub-upstream.sha512
-          digest=$(grep -Eo '[a-fA-F0-9]{128}' pdf-poc/output/lpub-upstream.sha512)
-          [[ "$digest" =~ ^[a-fA-F0-9]{128}$ ]]
-          curl -fsSL --retry 3 "$url" -o pdf-poc/lpub.AppImage
-          echo "$digest  pdf-poc/lpub.AppImage" | sha512sum -c -
-          echo "LPUB_SHA512=$digest" | tee pdf-poc/output/lpub.env >> "$GITHUB_ENV"
-      - name: Build verified base and PDF extension
+          curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
+          echo "${digest#sha256:}  poc/inputs/$asset" | sha256sum -c -
+          curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
+          ldraw=$(sha256sum poc/inputs/complete.zip | cut -d' ' -f1)
+          [[ "$ldraw" == "$LDRAW_EXPECTED_SHA256" ]] || { echo "LDraw archive changed; expected $LDRAW_EXPECTED_SHA256, got $ldraw" >&2; exit 1; }
+          base="$BASE_EXPECTED"
+          [[ "$base" =~ ^ubuntu@sha256:[a-f0-9]{64}$ ]]
+          printf 'APT_SNAPSHOT=20261130T000000Z\n' > pdf-poc/output/apt-snapshot.env
+          printf 'BASE_IMAGE=%s\nLDVIEW_SHA256=%s\nLDRAW_SHA256=%s\n' "$base" "${digest#sha256:}" "$ldraw" | tee pdf-poc/output/dependencies.env >> "$GITHUB_ENV"
+          echo "All three source locks matched; APT snapshot fixed" > pdf-poc/output/lock-status.txt
+      - name: Build and execute PDF proof of concept
         shell: bash
         run: |
           set -euo pipefail
-          docker build --platform linux/amd64 -f poc/Dockerfile -t lego-poc:dev001 poc 2>&1 | tee pdf-poc/output/base-build.log
-          docker build --platform linux/amd64 --build-arg LPUB_SHA512="$LPUB_SHA512" -t lego-poc:dev002 pdf-poc 2>&1 | tee pdf-poc/output/pdf-build.log
+          docker build --platform linux/amd64 -f poc/Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg LDVIEW_SHA256="$LDVIEW_SHA256" --build-arg LDRAW_SHA256="$LDRAW_SHA256" -t lego-poc:dev001 poc 2>&1 | tee pdf-poc/output/build.log
+          docker build --platform linux/amd64 -t lego-poc:dev002 pdf-poc 2>&1 | tee pdf-poc/output/pdf-build.log
           docker run --rm --entrypoint dpkg-query lego-poc:dev002 -W > pdf-poc/output/packages.txt
-      - name: Real offline PDF and fixture test
-        shell: bash
-        run: |
-          set -euo pipefail
           docker run --rm --network none --entrypoint python3 lego-poc:dev002 /pdf-poc/tests.py
-          # Try both explicit renderer modes independently. A passing candidate still requires visual review.
-          passed=0
-          for renderer in native ldview; do
-            mkdir -p "pdf-poc/output/$renderer"
-            if docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/pdf-poc/output/$renderer:/out" lego-poc:dev002 --renderer "$renderer"; then
-              echo "$renderer PASS" | tee -a pdf-poc/output/renderer-results.txt
-              passed=1
-            else
-              echo "$renderer FAIL" | tee -a pdf-poc/output/renderer-results.txt
-              tail -n 50 "pdf-poc/output/$renderer/lpub.log" || true
-            fi
-          done
-          test "$passed" -eq 1
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/pdf-poc/output:/out" lego-poc:dev002
+          test -s pdf-poc/output/instructions.pdf
+          test -s pdf-poc/output/report.json
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
