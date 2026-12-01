@@ -22,3 +22,6 @@ Preliminära kostnads-/säkerhetsgränser (valideras i PoC): 10 000 expanderade 
 
 ## Internt worker-kontrakt v1 (DEV-004)
 Worker körs i separat sandbox utan nät med privat read-only input och nytt output-resultat. Kommandon: inspect, render, step, pdf, bom, all; step är ett 1-baserat manifestindex, inte lokalt delmodellsteg. Render använder namngivna vyer iso/front/side/top. PNG-canvas 128–2048 pixlar per axel, native källbild 1000x800 utan uppskalning; PDF A4. Resultat är manifest.json v1 med fasta relativa filnamn, UUID, SHA-256, byteantal, media type, dimensions/sidmetadata, originalhash och versionsproveniens. Controller verifierar resultat separat och mappar worker-ID till ägarbundna artefakter. Se docs/dev-004-verification.md för resursgränser, felkoder och exakta kommandon. Ännu ingen MCP- eller Modal-integration.
+
+## DEV-005 – intern MCP-grund (ej publikt gränssnitt)
+Fem read-only verktyg: lego_check_renderer, lego_list_models, lego_get_model, lego_get_job, lego_get_artifact. Endast metadata; inga nedladdningslänkar, inga exekveringsverktyg. lego_list_models accepterar valfri UUID-cursor och limit 1–100. Identitet från serververifierad testtoken; främmande och okänt ID ger samma NOT_FOUND. Intern testauth endast loopback och ej production. Slutlig OAuth/filtransport och jobbstyrning enligt DEV-006–010.

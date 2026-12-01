@@ -27,3 +27,7 @@ Ingen LICENSE-fil identifierades i ZIP. Källan är tillhandahållen av använda
 - https://trevorsandy.github.io/lpub3d/ — LPub3D
 - https://trevorsandy.github.io/lpub3d/assets/docs/lpub3d/metacommands.html — layoutmetakommandon
 - https://github.com/musharna/ldraw-mcp — alternativ att utvärdera om nödvändigt; ej beroende i beslutad MVP
+
+## DEV-005 – rättighetskontroll och avgränsad mönsteråteranvändning
+
+Referens-ZIP återöppnad; SHA-256 oförändrad ce395d6fe22ff1fb32692aa55a862e0a1dfcc71a7e7d7f7926fbcf4837e3f9a1. Granskade service/package.json, service/tsconfig.json, service/src/app.ts, service/src/config.ts, service/src/db/migrations.ts, service/migrations/001_projects.sql och 002_jobs.sql, service/src/jobs/job-repository.ts, service/src/mcp/project-tools.ts, service/__tests__/mcp-projects.test.mjs och .github/workflows/service.yml. Ingen LICENSE-fil i arkivet. Ingen bekräftad publiceringsrätt för faktisk kodöverföring; därför ingen kopiering av källkod, migrationer, tester eller konfiguration. Ny implementation använder observerade mönster: Fastify stateless MCP transport, separat migration, transaktion och ägarkontroll, idempotency samt verklig PG/HTTP-testning. Ny LEGO-specifik datamodell, forced RLS och composite FK; testauth endast loopback/read-only. Valda versionsnummer från referensens package.json är inte kopierad implementation. Tredjepartsberoendens faktiska licenser och transitive lock kontrolleras när npm-lösning är tillgänglig. Inga referenscredentials eller data.

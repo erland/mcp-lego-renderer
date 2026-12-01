@@ -1,0 +1,92 @@
+name: DEV-005 MCP and PostgreSQL
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  service:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lego_test_admin
+          POSTGRES_PASSWORD: local-ci-admin-only
+          POSTGRES_DB: lego_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lego_test_admin -d lego_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
+      NODE_ENV: test
+    defaults:
+      run:
+        shell: bash
+        working-directory: service
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Resolve lockfile if initial bootstrap, then install
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          printf '%s\n' "$GITHUB_SHA" > output/revision.txt
+          node --version | tee output/node-version.txt
+          npm --version | tee output/npm-version.txt
+          if [[ ! -s package-lock.json ]]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            echo "BOOTSTRAP_LOCK_REQUIRES_COMMIT" > output/lock-status.txt
+          else
+            echo "COMMITTED_LOCK" > output/lock-status.txt
+          fi
+          cp package-lock.json output/package-lock.json
+          sha256sum package-lock.json > output/lock-sha256.txt
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --depth=0 > output/dependencies.txt
+      - name: Provision isolated runtime database role
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import pg from 'pg';
+          const p=new pg.Pool({connectionString:process.env.TEST_MIGRATION_DATABASE_URL});
+          try {
+            await p.query("CREATE ROLE lego_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-runtime-only'");
+            await p.query("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
+            await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_runtime");
+            console.log("PostgreSQL", (await p.query('SHOW server_version')).rows[0].server_version);
+          } finally {await p.end();}
+          JS
+      - name: TypeScript build
+        run: |
+          set -euo pipefail
+          npm run build 2>&1 | tee output/build.log
+      - name: Real PostgreSQL and HTTP MCP integration
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee output/test.log
+          npm run db:migrate 2>&1 | tee output/migrate.log
+        env:
+          MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      - name: Verify dependency lock unchanged
+        run: |
+          set -euo pipefail
+          sha256sum -c output/lock-sha256.txt
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev005-service-evidence-${{ github.run_id }}
+          path: service/output/
+          if-no-files-found: warn
+          retention-days: 14
