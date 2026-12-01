@@ -1,4 +1,4 @@
-name: DEV-005/006 MCP, OAuth and PostgreSQL
+name: DEV-005/006/007 MCP, OAuth, PostgreSQL and SSRF
 on:
   push:
   pull_request:
@@ -54,23 +54,12 @@ jobs:
       - name: Provision isolated runtime database role
         run: |
           set -euo pipefail
-          node --input-type=module <<'JS'
-          import pg from 'pg';
-          const p=new pg.Pool({connectionString:process.env.TEST_MIGRATION_DATABASE_URL});
-          try {
-            await p.query("CREATE ROLE lego_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-runtime-only'");
-            await p.query("CREATE ROLE lego_auth_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-auth-only'");
-            await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_auth_runtime");
-            await p.query("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
-            await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_runtime");
-            console.log("PostgreSQL", (await p.query('SHOW server_version')).rows[0].server_version);
-          } finally {await p.end();}
-          JS
+          node tests/provision-ci.mjs
       - name: TypeScript build
         run: |
           set -euo pipefail
           npm run build 2>&1 | tee output/build.log
-      - name: Real PostgreSQL, HTTP MCP and OAuth integration
+      - name: Real PostgreSQL, HTTP MCP, OAuth and native TLS security tests
         run: |
           set -euo pipefail
           npm test 2>&1 | tee output/test.log
@@ -85,7 +74,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: dev006-service-evidence-${{ github.run_id }}
+          name: dev007-service-evidence-${{ github.run_id }}
           path: service/output/
           if-no-files-found: warn
           retention-days: 14

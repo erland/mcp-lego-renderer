@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: in_progress
+selected_step: DEV-007
+in_progress: DEV-007
 completed_steps:
 - DEV-001
 - DEV-002
@@ -97,6 +97,12 @@ verification:
     artifact_id: 15514977649
     regression_run_ids: [46700583060, 46700582903, 46700582959]
     evidence: docs/dev-006-verification.md
+  dev007_files:
+    status: PENDING
+    typescript_build: NOT_RUN
+    native_tls_ssrf: NOT_RUN
+    actual_worker_transfer: NOT_RUN
+    evidence: docs/dev-007-verification.md
 next:
   recommended: DEV-007
 execution:
@@ -127,7 +133,7 @@ steps:
     dependencies:
     - DEV-005
   DEV-007:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - DEV-006
   DEV-008:

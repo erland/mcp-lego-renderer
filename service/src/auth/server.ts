@@ -8,6 +8,8 @@ import {Tokens,normalizeScope,scopes} from './tokens.js';
 import type {GoogleProvider} from './google.js';
 import type {Config} from './config.js';
 import {Settings} from './settings.js';
+import type {Transfers} from '../files/transfer.js';
+import {mountDownloads} from '../files/routes.js';
 
 const FLOW='__Host-lego-flow',SESSION='__Host-lego-session';
 const escape=(s:unknown)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -26,7 +28,7 @@ const error=(reply:FastifyReply,status:number,code:string)=>reply.code(status).s
 const clientId=z.string().regex(/^lego_[A-Za-z0-9_-]{43}$/);
 const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1).max(8),token_endpoint_auth_method:z.literal('none').optional(),grant_types:z.array(z.enum(['authorization_code','refresh_token'])).optional(),response_types:z.array(z.literal('code')).optional()});
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
-export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories){
+export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers){
   const app=Fastify({logger:false,trustProxy:false,bodyLimit:256*1024,requestTimeout:15000});
   const host=new URL(config.origin).host;
   const metadata=config.origin+'/.well-known/oauth-protected-resource/mcp';
@@ -159,6 +161,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     await store.logout(b.token);reply.header('Set-Cookie',cookie(SESSION,'',0));
     return reply.redirect('/settings',303);
   });
-  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"');
+  if(files)mountDownloads(app,files,async req=>(await browser(req))?.owner??null);
+  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files);
   return app;
 }

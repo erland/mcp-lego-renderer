@@ -1,0 +1,4 @@
+export type FileErrorCode='INVALID_MODEL'|'MISSING_PARTS'|'UNSUPPORTED_META'|'RESOURCE_LIMIT'|'DOWNLOAD_FAILED'|'UNSAFE_URL'|'NOT_FOUND'|'INTEGRITY_FAILED'|'INVALID_INPUT'|'INSUFFICIENT_SCOPE'|'RENDER_FAILED'|'BUILD_SEQUENCE_REQUIRED';
+export class FileError extends Error {
+  constructor(readonly code:FileErrorCode){super(code);}
+}

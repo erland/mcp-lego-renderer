@@ -6,6 +6,10 @@ import {googleProvider} from './auth/google.js';
 import {Settings} from './auth/settings.js';
 import {oauthApp} from './auth/server.js';
 import {assertRuntimeRole,Repositories} from './repositories.js';
+import {PrivateStorage} from './files/storage.js';
+import {localPreflight} from './files/preflight.js';
+import {NativeDownloader} from './files/native.js';
+import {Transfers} from './files/transfer.js';
 
 async function main(){
   const cfg=configuration(process.env);
@@ -19,7 +23,16 @@ async function main(){
     const check=await pool.query("SELECT relrowsecurity,relforcerowsecurity,pg_has_role(current_user,relowner,'MEMBER') AS can_own FROM pg_class WHERE oid='lego.settings'::regclass");
     if(check.rowCount!==1||!check.rows[0].relrowsecurity||!check.rows[0].relforcerowsecurity||check.rows[0].can_own)throw Error('Settings isolation missing');
     const store=new AuthStore(authPool),tokens=await Tokens.create(store,cfg.origin,cfg.resource,cfg.key);
-    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),new Repositories(pool));
+    await pool.query('SELECT source_stored,validation_summary FROM lego.models LIMIT 0');
+    await pool.query('SELECT stored FROM lego.artifacts LIMIT 0');
+    const repo=new Repositories(pool);
+    const storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE??'');
+    const inspect=localPreflight(process.env.LEGO_PYTHON??'/usr/bin/python3',process.env.LEGO_INSPECT_SCRIPT??'',process.env.LEGO_LDRAW_DIR??'');
+    const hosts=new Set((process.env.LEGO_NATIVE_ALLOWED_HOSTS??'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean));
+    // Restrict production egress to explicitly configured file hosts. Empty means no native fetch.
+    const downloader=new NativeDownloader(undefined,undefined,30000,hosts.size?hosts:new Set(['disabled.invalid']));
+    const files=new Transfers(pool,repo,storage,inspect,downloader,cfg.origin);
+    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files);
     const host=process.env.HOST??'127.0.0.1',port=Number(process.env.PORT??3000);
     if(!['127.0.0.1','0.0.0.0'].includes(host)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid listener');
     if(host==='0.0.0.0'&&process.env.LEGO_TLS_PROXY_READY!=='1')throw Error('Explicit TLS proxy configuration required');
