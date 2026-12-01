@@ -13,3 +13,5 @@ __pycache__/
 pdf-poc/output/
 pdf-poc/lpub.AppImage
 pdf-poc/complete.zip
+
+worker/output/

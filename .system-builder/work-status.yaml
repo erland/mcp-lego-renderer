@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: in_progress
+selected_step: DEV-004
+in_progress: DEV-004
 completed_steps:
 - DEV-001
 - DEV-002
@@ -47,6 +47,11 @@ verification:
     artifact_id: 15496655419
     regression_run_id: 46663246200
     evidence: docs/dev-003-verification.md
+  dev004_worker:
+    status: PENDING
+    real_cli_regression: NOT_RUN
+    visual_review: NOT_RUN
+    evidence: docs/dev-004-verification.md
 next:
   recommended: DEV-004
 execution:
@@ -65,7 +70,7 @@ steps:
     - DEV-001
     - DEV-002
   DEV-004:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - DEV-003
   DEV-005:

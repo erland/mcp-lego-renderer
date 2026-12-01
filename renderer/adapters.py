@@ -13,12 +13,13 @@ from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
 PDF_RENDER_SIZE = (1000, 800)
 
 class LDView:
-    def __init__(self, library, output, timeout=60, total_timeout=300, max_images=500):
+    def __init__(self, library, output, timeout=60, total_timeout=300, max_images=500, max_cache_bytes=192*1024*1024):
         self.library=library
         self.output=Path(output).resolve()
         self.output.mkdir(parents=True,exist_ok=True)
         self.timeout=timeout; self.deadline=monotonic()+total_timeout
         self.max_images=max_images; self.records=[]; self.cache={}
+        self.max_cache_bytes=max_cache_bytes; self.cache_bytes=0
 
     def render(self, parts, view=DEFAULT_VIEW, size=PDF_RENDER_SIZE):
         from PIL import Image, ImageChops
@@ -46,6 +47,8 @@ class LDView:
                 (self.output/(key+'.log')).write_bytes((r.stdout+r.stderr)[-65536:])
                 r.check_returncode()
                 if result_path.stat().st_size>16*1024*1024: raise ValueError('oversize PNG')
+                if self.cache_bytes+result_path.stat().st_size>self.max_cache_bytes:
+                    raise ModelError('RESOURCE_LIMIT','render cache bytes')
                 with Image.open(result_path) as im:
                     if im.format!='PNG' or im.size!=size:
                         raise ValueError(f'expected PNG {size[0]}x{size[1]}, got {im.format} {im.width}x{im.height}')
@@ -56,6 +59,9 @@ class LDView:
                     # No aggressive crop for document; raw snapshot keeps padding.
                     if rgb.getpixel((size[0]-1,size[1]-1))!=bg: raise ValueError('inconsistent background')
                 png.write_bytes(result_path.read_bytes())
+                self.cache_bytes+=png.stat().st_size
+            except ModelError:
+                raise
             except (OSError,ValueError,subprocess.SubprocessError) as exc:
                 raise ModelError('RENDER_FAILED',type(exc).__name__+': '+str(exc)[:200]) from exc
         self.records.append({'file':png.name,'sha256':sha256(png.read_bytes()).hexdigest(),'snapshot_sha256':sha256(content).hexdigest(),'view':view,'size':size,'bbox':box})
@@ -114,7 +120,8 @@ def instructions(model: Validated, backend, path, max_pages=400):
                 for j,((name,col,parts),qty) in enumerate(chunk):
                     x=36+j*174
                     image(backend.render(parts, size=PDF_RENDER_SIZE),x,H-243,150,125)
-                    txt(x,H-257,f'{qty}x  |  colour {col}',11,True);label(name,x,H-271)
+                    kind = 'subassembly' if name.endswith(('.ldr','.mpd')) else f'colour {col}'
+                    txt(x,H-257,f'{qty}x  |  {kind}',11,True);label(name,x,H-271)
                 image(assembly,45,65,W-90,H-440);c.showPage()
         groups=list(model.bom)
         for i in range(0,len(groups),6):

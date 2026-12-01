@@ -1,0 +1,85 @@
+name: DEV-004 production worker Linux
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BASE_IMAGE: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+      APT_SNAPSHOT: 20261130T000000Z
+      LDVIEW_SHA256: f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad
+      LDRAW_SHA256: 5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Acquire locked inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p poc/inputs worker/output
+          echo "$GITHUB_SHA" > worker/output/revision.txt
+          asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
+          curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
+          echo "$LDVIEW_SHA256  poc/inputs/$asset" | sha256sum -c -
+          curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
+          echo "$LDRAW_SHA256  poc/inputs/complete.zip" | sha256sum -c -
+          cp /etc/ssl/certs/ca-certificates.crt poc/inputs/ca-certificates.crt
+          deps=$(dpkg-deb -f "poc/inputs/$asset" Depends)
+          pre=$(dpkg-deb -f "poc/inputs/$asset" Pre-Depends)
+          if [[ -n "$pre" ]]; then deps="$deps, $pre"; fi
+          test -n "$deps"
+          printf 'LDVIEW_DEPENDS=%s\n' "$deps" >> "$GITHUB_ENV"
+          printf '%s\n' "$deps" > worker/output/ldview-depends.txt
+          key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$BASE_IMAGE" "$APT_SNAPSHOT" "$LDVIEW_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
+          echo "DEPS_KEY=$key" >> "$GITHUB_ENV"
+      - name: Cache Ubuntu dependency image only
+        id: deps-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /tmp/lego-worker-deps.tar
+          key: lego-ubuntu-deps-amd64-${{ env.DEPS_KEY }}
+      - name: Restore or build dependency layers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s /tmp/lego-worker-deps.tar ]]; then
+            docker load -i /tmp/lego-worker-deps.tar
+            echo "cache restored" > worker/output/cache.txt
+          else
+            docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg APT_SNAPSHOT="$APT_SNAPSHOT" --build-arg LDVIEW_DEPENDS="$LDVIEW_DEPENDS" -t lego-worker-deps:dev004 poc/inputs 2>&1 | tee worker/output/deps-build.log
+            docker save -o /tmp/lego-worker-deps.tar lego-worker-deps:dev004
+            echo "cache populated" > worker/output/cache.txt
+          fi
+          docker run --rm --network none --entrypoint sh lego-worker-deps:dev004 -c 'test ! -e /opt/ldraw && ! dpkg-query -W ldview-qt5 2>/dev/null'
+      - name: Build worker offline from locked inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --network none --platform linux/amd64 -f worker/Dockerfile -t lego-worker:dev004 . 2>&1 | tee worker/output/build.log
+          docker image inspect lego-worker:dev004 --format '{{.Id}}' > worker/output/image-id.txt
+          docker run --rm --network none --entrypoint cat lego-worker:dev004 /opt/renderer-provenance.json > worker/output/provenance.json
+      - name: Unit tests in worker image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,size=512m,mode=1777 -v "$PWD/tests:/app/tests:ro" -v "$PWD/pdf-poc/fixtures:/app/pdf-poc/fixtures:ro" --entrypoint python3 lego-worker:dev004 -m unittest discover -s tests/worker -v 2>&1 | tee worker/output/unit-tests.log
+      - name: Real isolated CLI regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
+          test -s worker/output/cli/report.json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev004-worker-evidence-${{ github.run_id }}
+          path: worker/output/
+          if-no-files-found: error
+          retention-days: 14
