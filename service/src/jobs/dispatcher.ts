@@ -36,6 +36,7 @@ export class Dispatcher{
       const model=await this.files.modelBytes(j.owner_id,j.model_id);
       if(sha256(model.data)!==j.source_sha256)throw new DispatchFailure('INTEGRITY_FAILED');
       const account=await this.accounts.verifiedSnapshot(j.owner_id);
+      if(j.account_revision&&j.account_revision!==account.revision)throw new DispatchFailure('ACCOUNT_CHANGED');
       accountRevision=account.revision;
       const phase=async(p:string,id?:string)=>{
         if(!await this.queue.beat(j,p,id))abort.abort('CANCELLED');

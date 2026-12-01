@@ -66,6 +66,9 @@ export class ModalAccounts{
   async isVerifiedRevision(owner:string,revision:string){
     return owned(this.pool,owner,async c=>(await c.query("SELECT revision FROM lego_modal.accounts WHERE owner_id=$1 AND revision=$2 AND status='verified'",[owner,revision])).rowCount===1);
   }
+  async verifiedRevision(owner:string):Promise<string|null>{
+    return owned(this.pool,owner,async c=>(await c.query("SELECT revision FROM lego_modal.accounts WHERE owner_id=$1 AND status='verified'",[owner])).rows[0]?.revision??null);
+  }
   async verifiedSnapshot(owner:string){
     const r=await this.row(owner);
     if(!r||r.status!=='verified')throw new ModalError('MODAL_NOT_CONNECTED');

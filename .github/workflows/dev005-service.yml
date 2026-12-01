@@ -1,4 +1,4 @@
-name: DEV-005–009 MCP, OAuth, PostgreSQL and dispatcher
+name: DEV-005–010 MCP, OAuth, PostgreSQL and lifecycle
 on:
   push:
   pull_request:
@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run build 2>&1 | tee output/build.log
-      - name: Real PostgreSQL, HTTP MCP, OAuth, TLS, Modal accounts and dispatcher tests
+      - name: Real PostgreSQL, HTTP MCP, OAuth, TLS, Modal accounts, dispatcher and lifecycle tests
         run: |
           set -euo pipefail
           npm test 2>&1 | tee output/test.log
@@ -76,7 +76,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: dev009-service-evidence-${{ github.run_id }}
+          name: dev010-service-evidence-${{ github.run_id }}
           path: service/output/
           if-no-files-found: warn
           retention-days: 14

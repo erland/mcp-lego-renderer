@@ -97,7 +97,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
-      - name: DEV-007 transfer actual worker output over authenticated MCP and HTTP
+      - name: DEV-007 transfer regression and DEV-010 MCP portal dispatch E2E
         shell: bash
         run: |
           set -euo pipefail

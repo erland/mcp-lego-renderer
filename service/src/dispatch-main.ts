@@ -34,7 +34,7 @@ async function main(){
     const files=new Transfers(pool,new Repositories(pool),storage,async()=>{throw Error('Upload disabled in worker');});
     const accounts=new ModalAccounts(modalPool,new CredentialCipher(process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY??''),async()=>{throw Error('Verification disabled in worker');},'');
     const controller=new ModalController(undefined,process.env.LEGO_MODAL_APP??'lego-renderer');
-    await new Dispatcher(new DispatchQueue(pool,release),accounts,files,controller).run(stop.signal);
+    await new Dispatcher(new DispatchQueue(pool,release,true),accounts,files,controller).run(stop.signal);
   }finally{await Promise.all([pool.end(),modalPool.end()]);if(home)await rm(home,{recursive:true,force:true}).catch(()=>{});}
 }
 main().catch(()=>{console.error('Dispatcher stopped');process.exitCode=1;});

@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {constants} from 'node:fs';
-import {mkdir,lstat,open,link,unlink,realpath} from 'node:fs/promises';
+import {mkdir,lstat,open,link,unlink,realpath,readdir} from 'node:fs/promises';
 import {isAbsolute,join,resolve} from 'node:path';
 import {z} from 'zod';
 import {FileError} from './errors.js';
@@ -8,6 +8,7 @@ export const sha256=(b:Buffer)=>createHash('sha256').update(b).digest('hex');
 const uuid=z.string().uuid();
 const hex=/^[a-f0-9]{64}$/;
 export const MAX_ARTIFACT=32*1024*1024;
+export const MAX_OWNER_DISK_BYTES=384*1024*1024;
 function valid(owner:string,hash:string){
   if(!uuid.safeParse(owner).success||!hex.test(hash))throw new FileError('INVALID_INPUT');
 }
@@ -26,9 +27,36 @@ export class PrivateStorage{
     valid(owner,hash);await privateDir(this.root);
     const dir=join(this.root,owner);await privateDir(dir);return dir;
   }
+  // Called only inside the same database owner lock as every production write.
+  async owners(){
+    await privateDir(this.root);
+    return (await readdir(this.root,{withFileTypes:true})).filter(e=>e.isDirectory()&&uuid.safeParse(e.name).success).map(e=>e.name).sort();
+  }
+  async sweep(owner:string,refs:ReadonlySet<string>){
+    const dir=await this.dir(owner,'0'.repeat(64));let removed=0;
+    for(const entry of await readdir(dir,{withFileTypes:true})){
+      const stage=entry.name.startsWith('.stage-')&&uuid.safeParse(entry.name.slice(7)).success;
+      if(!stage&&(!hex.test(entry.name)||refs.has(entry.name)))continue;
+      // unlink a directory entry, never follow a link. Unknown/special entries fail closed.
+      if(!entry.isFile()&&!entry.isSymbolicLink())throw new FileError('INTEGRITY_FAILED');
+      await unlink(join(dir,entry.name));removed++;
+    }
+    const fd=await open(dir,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);
+    try{await fd.sync();}finally{await fd.close();}
+    return removed;
+  }
   async put(owner:string,data:Buffer,expected:string){
     if(!data.length||data.length>MAX_ARTIFACT||sha256(data)!==expected)throw new FileError('INTEGRITY_FAILED');
     const dir=await this.dir(owner,expected),dest=join(dir,expected),stage=join(dir,'.stage-'+randomUUID());
+    const existing=await lstat(dest).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+    if(existing){await this.read(owner,expected,data.length);return;}
+    // Count even unreachable/staging files. Production calls serialize per owner in PostgreSQL.
+    let used=0;
+    for(const entry of await readdir(dir,{withFileTypes:true})){
+      if(!entry.isFile())throw new FileError('INTEGRITY_FAILED');
+      const s=await lstat(join(dir,entry.name));used+=s.size;
+      if(used+data.length>MAX_OWNER_DISK_BYTES)throw new FileError('RESOURCE_LIMIT');
+    }
     const fd=await open(stage,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o400);
     try{try{await fd.writeFile(data);await fd.sync();}finally{await fd.close();}
       // link is atomic and never replaces an existing object.

@@ -2,7 +2,8 @@ import Fastify,{type FastifyInstance} from 'fastify';
 import { McpServer } from '@modelcontextprotocol/server';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from 'zod';
-import { Repositories } from './repositories.js';
+import { Repositories,RepoError } from './repositories.js';
+import {renderShape,instructionsShape,type Lifecycle} from './jobs/lifecycle.js';
 import { createTestAuth,type Principal } from './test-auth.js';
 import {FileError} from './files/errors.js';
 import {uploadShape,type Transfers} from './files/transfer.js';
@@ -12,16 +13,16 @@ const uuid=z.string().uuid();
 const ok=(data:unknown)=>({content:[{type:'text' as const,text:JSON.stringify(data)}]});
 const fail=(code:string)=>({isError:true,...ok({code})});
 const readOnly={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
-function register(server:McpServer,repo:Repositories,principal:Principal,files?:Transfers,modal?:ModalAccounts) {
+function register(server:McpServer,repo:Repositories,principal:Principal,files?:Transfers,modal?:ModalAccounts,lifecycle?:Lifecycle) {
   const owner=principal.ownerId;
   const safe=async(work:()=>Promise<unknown>)=>{
     try {const result=await work();return result===null?fail('NOT_FOUND'):ok(result);}
-    catch(e) {return fail(e instanceof FileError?e.code:'DB_UNAVAILABLE');}
+    catch(e) {return fail(e instanceof FileError||e instanceof RepoError?e.code:'DB_UNAVAILABLE');}
   };
   server.registerTool('lego_check_renderer',{
     description:'Report available service capabilities; no render or Modal job is started.',
     inputSchema:{},annotations:readOnly
-  },async()=>ok({backend:'LDView + ReportLab',workerContractVersion:1,workerHealth:'not_checked',renderingAvailable:false,metadataOnly:!files,uploadAvailable:!!files}));
+  },async()=>ok({backend:'LDView + ReportLab',workerContractVersion:1,workerHealth:'not_checked',renderingAvailable:lifecycle?.admissionEnabled??false,jobAdmissionEnabled:lifecycle?.admissionEnabled??false,metadataOnly:!files,uploadAvailable:!!files}));
   server.registerTool('lego_list_models',{
     description:'List metadata belonging to the authenticated owner.',
     inputSchema:{cursor:uuid.optional(),limit:z.number().int().min(1).max(100).optional()},annotations:readOnly
@@ -31,7 +32,7 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     inputSchema:{modelId:uuid},annotations:readOnly
   },async({modelId})=>safe(()=>files?files.modelInfo(owner,modelId):repo.getModel(owner,modelId)));
   server.registerTool('lego_get_job',{
-    description:'Read private job metadata; no dispatch is available in this milestone.',
+    description:'Read private job metadata and status; never starts execution.',
     inputSchema:{jobId:uuid},annotations:readOnly
   },async({jobId})=>safe(()=>repo.getJob(owner,jobId)));
   server.registerTool('lego_get_artifact',{
@@ -42,6 +43,20 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     const a=await repo.getArtifact(owner,artifactId);
     return a?{...a,availability:'metadata_only'}:null;
   }));
+  if(lifecycle){
+    const mutating={readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:true};
+    const destructive={...mutating,destructiveHint:true,openWorldHint:false};
+    const write=async(fn:()=>Promise<unknown>)=>principal.scopes.has('lego:write')?safe(fn):fail('INSUFFICIENT_SCOPE');
+    server.registerTool('lego_queue_render',{description:'Queue ONE view or building step. Only call after the user explicitly requests this job and accepts possible costs on their Modal account. Never auto-retry with a new key. Reuse the same idempotencyKey for retries.',inputSchema:renderShape,annotations:mutating},async input=>write(()=>lifecycle.queue(owner,'render',input)));
+    server.registerTool('lego_queue_instructions',{description:'Queue A4 building instructions and PNG/CSV/JSON results. Only after explicit user request and acceptance of possible Modal costs. Reuse the same idempotencyKey for retries.',inputSchema:instructionsShape,annotations:mutating},async input=>write(()=>lifecycle.queue(owner,'instructions',input)));
+    server.registerTool('lego_cancel_job',{description:'Request cancellation. Running jobs are not cancelled until sandbox cleanup is confirmed. Never starts another job.',inputSchema:{jobId:uuid},annotations:{...mutating,openWorldHint:false}},async({jobId})=>write(()=>lifecycle.cancel(owner,jobId)));
+    server.registerTool('lego_list_jobs',{description:'List private job status and safe errors.',inputSchema:{cursor:uuid.optional(),limit:z.number().int().min(1).max(100).optional()},annotations:readOnly},async({cursor,limit})=>safe(()=>lifecycle.listJobs(owner,cursor,limit)));
+    server.registerTool('lego_list_artifacts',{description:'List private results and authenticated download paths, optionally by job.',inputSchema:{cursor:uuid.optional(),limit:z.number().int().min(1).max(100).optional(),jobId:uuid.optional()},annotations:readOnly},async({cursor,limit,jobId})=>safe(()=>lifecycle.listArtifacts(owner,cursor,limit,jobId)));
+    server.registerTool('lego_get_instructions_pdf',{description:'Verify an existing PDF and return its private authenticated download path. Does not generate a PDF or start a job.',inputSchema:{artifactId:uuid},annotations:readOnly},async({artifactId})=>safe(()=>lifecycle.pdf(owner,artifactId)));
+    server.registerTool('lego_get_quota',{description:'Show private storage and job admission quotas and retention policy.',inputSchema:{},annotations:readOnly},async()=>safe(()=>lifecycle.quota(owner)));
+    server.registerTool('lego_delete_model',{description:'Delete a model and its results; explicit user confirmation required. Active/uncertain jobs block deletion. Minimal idempotency receipts remain.',inputSchema:{modelId:uuid,confirmDelete:z.literal(true)},annotations:destructive},async({modelId})=>write(()=>lifecycle.deleteModel(owner,modelId)));
+    server.registerTool('lego_delete_artifact',{description:'Delete a private result after explicit user confirmation. Active/uncertain jobs block deletion.',inputSchema:{artifactId:uuid,confirmDelete:z.literal(true)},annotations:destructive},async({artifactId})=>write(()=>lifecycle.deleteArtifact(owner,artifactId)));
+  }
   if(modal)server.registerTool('lego_modal_status',{
     description:'Read your personal Modal connection status. Credentials can only be managed in private browser settings. No sandbox or job starts.',
     inputSchema:{},annotations:readOnly
@@ -82,13 +97,13 @@ export function createInternalApp(repo:Repositories,credentials:unknown) {
   return app;
 }
 
-export function mountMcp(app:FastifyInstance,repo:Repositories,auth:(header:string|undefined)=>Principal|null|Promise<Principal|null>,challenge:(error:string)=>string,files?:Transfers,modal?:ModalAccounts){
+export function mountMcp(app:FastifyInstance,repo:Repositories,auth:(header:string|undefined)=>Principal|null|Promise<Principal|null>,challenge:(error:string)=>string,files?:Transfers,modal?:ModalAccounts,lifecycle?:Lifecycle){
   app.post('/mcp',async(req,reply)=>{
     const principal=await auth(req.headers.authorization);
     if(!principal)return reply.code(401).header('WWW-Authenticate',challenge('invalid_token')).send({error:'UNAUTHORIZED'});
     if(!principal.scopes.has('lego:read'))return reply.code(403).header('WWW-Authenticate',challenge('insufficient_scope')).send({error:'INSUFFICIENT_SCOPE'});
     const server=new McpServer({name:'mcp-lego-renderer',version:'0.1.0'});
-    register(server,repo,principal,files,modal);
+    register(server,repo,principal,files,modal,lifecycle);
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined});
     let closed=false;
     const finish=()=>{if(closed)return;closed=true;void transport.close().catch(()=>{});void server.close().catch(()=>{});};

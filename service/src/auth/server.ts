@@ -1,5 +1,8 @@
 import Fastify,{type FastifyRequest,type FastifyReply} from 'fastify';
-import {timingSafeEqual} from 'node:crypto';
+import {timingSafeEqual,randomUUID} from 'node:crypto';
+import type {Lifecycle} from '../jobs/lifecycle.js';
+import {RepoError} from '../repositories.js';
+import {FileError} from '../files/errors.js';
 import {z} from 'zod';
 import {mountMcp} from '../app.js';
 import type {Repositories} from '../repositories.js';
@@ -30,7 +33,7 @@ const error=(reply:FastifyReply,status:number,code:string)=>reply.code(status).s
 const clientId=z.string().regex(/^lego_[A-Za-z0-9_-]{43}$/);
 const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1).max(8),token_endpoint_auth_method:z.literal('none').optional(),grant_types:z.array(z.enum(['authorization_code','refresh_token'])).optional(),response_types:z.array(z.literal('code')).optional()});
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
-export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers,modal?:ModalAccounts){
+export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers,modal?:ModalAccounts,lifecycle?:Lifecycle){
   const app=Fastify({logger:false,trustProxy:false,bodyLimit:256*1024,requestTimeout:15000});
   const host=new URL(config.origin).host;
   const metadata=config.origin+'/.well-known/oauth-protected-resource/mcp';
@@ -148,7 +151,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     const b=await browser(req);
     if(!b)return reply.type('text/html').send(page('Private settings','<p><a href="/settings/login">Sign in with Google</a></p>'));
     const p=await settings.get(b.owner),c=csrf(b.token);
-    return reply.type('text/html').send(page('Private settings','<p>Rendering preferences.</p>'+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
+    return reply.type('text/html').send(page('Private settings','<p>Rendering preferences.</p>'+(lifecycle?'<p><a href="/portal">Models and jobs</a></p>':'')+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
   });
   app.post('/settings',async(req,reply)=>{
     const b=await browser(req),q=fields(req.body);
@@ -199,7 +202,63 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
       });
     }
   }
+  if(lifecycle&&files){
+    const hidden=(name:string,value:unknown)=>'<input type="hidden" name="'+name+'" value="'+escape(value)+'">';
+    const form=(action:string,body:string)=>'<form method="post" action="/portal/'+action+'">'+body+'</form>';
+    const link=(href:string,label:string)=>'<a href="'+escape(href)+'">'+escape(label)+'</a>';
+    app.get('/portal',async(req,reply)=>{
+      const b=await browser(req);if(!b)return reply.redirect('/settings',303);
+      const q=fields(req.query),id=z.string().uuid().optional();
+      const cursors=z.strictObject({modelCursor:id,jobCursor:id,artifactCursor:id}).safeParse(q);
+      if(!cursors.success)return error(reply,400,'invalid_request');
+      const [m,j,a,quota,preferences]=await Promise.all([repo.listModels(b.owner,cursors.data.modelCursor),lifecycle.listJobs(b.owner,cursors.data.jobCursor),lifecycle.listArtifacts(b.owner,cursors.data.artifactCursor),lifecycle.quota(b.owner),settings.get(b.owner)]);
+      const c=hidden('csrf',csrf(b.token)),cost='<label><input type="checkbox" name="confirmCost" value="yes" required> I explicitly request this job and accept possible charges on my Modal account.</label>';
+      const enqueue=(modelId:string,action:string,controls:string)=>form(action,c+hidden('modelId',modelId)+hidden('idempotencyKey',randomUUID())+controls+cost+' <button>Queue job</button>');
+      const models=m.models.map(x=>'<li><strong>'+escape(x.name)+'</strong> ('+escape(x.id)+') '+link('/download/model/'+x.id,'Original MPD')+
+        (lifecycle.admissionEnabled?enqueue(x.id,'render','<label>View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===preferences.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label> <label>Width <input name="width" type="number" min="128" max="2048" required value="'+escape(preferences.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" required value="'+escape(preferences.height)+'"></label> <label>Step (optional, iso only) <input name="step" type="number" min="1" max="200"></label>')+enqueue(x.id,'instructions','<p>A4 building instructions</p>'):'')+
+        form('delete-model',c+hidden('id',x.id)+'<label><input type="checkbox" required name="confirmDelete" value="yes"> Delete model and all results</label> <button>Delete</button>')+'</li>').join('');
+      const jobs=j.jobs.map(x=>'<li>'+escape(x.id)+' · '+escape(x.kind)+' · '+escape(x.status)+' / '+escape(x.phase)+(x.safeError?' · '+escape(x.safeError):'')+(x.cancelRequested?' · Cancellation requested':'')+
+        (['queued','running','needs_recovery'].includes(x.status)?form('cancel',c+hidden('id',x.id)+'<button>Request cancellation</button>'):'')+'</li>').join('');
+      const artifacts=a.artifacts.map(x=>'<li>'+escape(x.fileName)+' · '+escape(x.bytes)+' bytes · '+escape(x.jobId)+' '+(x.downloadPath?link(x.downloadPath,'Download'):'Metadata only')+
+        form('delete-artifact',c+hidden('id',x.id)+'<label><input type="checkbox" name="confirmDelete" value="yes" required> Delete result</label> <button>Delete</button>')+'</li>').join('');
+      const next=(key:string,cursor:string|null)=>cursor?'<p>'+link('/portal?'+key+'='+cursor,'Next page')+'</p>':'';
+      return reply.type('text/html').send(page('Private LEGO portal','<p>'+link('/settings','Settings')+' · '+link('/portal','Refresh')+'</p>'+
+        '<p>Job admission: '+(quota.admissionEnabled?'enabled':'disabled')+'. Jobs may incur charges only when explicitly queued.</p><p>Models: '+quota.models+'/'+quota.limits.models+' · Source bytes: '+quota.sourceBytes+'/'+quota.limits.sourceBytes+' · Result bytes: '+quota.artifactBytes+'/'+quota.limits.artifactBytes+' · Jobs in last 24h: '+quota.jobsLast24h+'/'+quota.limits.jobsPer24h+'</p><p>Retention: models 90 days, results 30 days; active and uncertain jobs protected. Idempotency receipts remain.</p>'+
+        '<h2>Upload MPD/LDR text</h2>'+form('upload',c+'<label>Name <input name="name" maxlength="120" required></label><p><textarea name="text" rows="8" cols="60" maxlength="12000" required></textarea></p><button>Validate and save (no rendering)</button>')+
+        '<h2>Models</h2><ul>'+models+'</ul>'+next('modelCursor',m.nextCursor)+'<h2>Jobs</h2><ul>'+jobs+'</ul>'+next('jobCursor',j.nextCursor)+'<h2>Results</h2><ul>'+artifacts+'</ul>'+next('artifactCursor',a.nextCursor)));
+    });
+    for(const action of ['upload','render','instructions','cancel','delete-model','delete-artifact'] as const){
+      app.post('/portal/'+action,async(req,reply)=>{
+        const b=await browser(req),q=fields(req.body);
+        if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+        if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
+        const keys=action==='upload'?['name','text']:action==='render'?['modelId','idempotencyKey','view','width','height','step','confirmCost']:action==='instructions'?['modelId','idempotencyKey','confirmCost']:action==='cancel'?['id']:['id','confirmDelete'];
+        if(Object.keys(q).some(k=>k!=='csrf'&&!keys.includes(k)))return error(reply,400,'invalid_request');
+        try{
+          let result;
+          if(action==='upload')result=await files.upload(b.owner,{name:q.name,text:q.text});
+          else if(action==='render'||action==='instructions'){
+            if(q.confirmCost!=='yes')return error(reply,400,'explicit_cost_confirmation_required');
+            const common={modelId:q.modelId,idempotencyKey:q.idempotencyKey,confirmCost:true};
+            if(action==='render'){
+              if(!/^\d{3,4}$/.test(scalar(q.width))||!/^\d{3,4}$/.test(scalar(q.height))||(q.step!==''&&q.step!==undefined&&!/^\d{1,3}$/.test(scalar(q.step))))return error(reply,400,'invalid_request');
+              result=await lifecycle.queue(b.owner,'render',{...common,view:q.view,width:Number(q.width),height:Number(q.height),...(q.step?{step:Number(q.step)}:{})});
+            }else result=await lifecycle.queue(b.owner,'instructions',{...common,pageSize:'A4'});
+          }else if(action==='cancel')result=await lifecycle.cancel(b.owner,scalar(q.id));
+          else{
+            if(q.confirmDelete!=='yes')return error(reply,400,'explicit_delete_confirmation_required');
+            result=action==='delete-model'?await lifecycle.deleteModel(b.owner,scalar(q.id)):await lifecycle.deleteArtifact(b.owner,scalar(q.id));
+          }
+          if(result===null)return error(reply,404,'NOT_FOUND');
+          return reply.redirect('/portal',303);
+        }catch(e){
+          const code=e instanceof RepoError||e instanceof FileError?e.code:'DB_UNAVAILABLE';
+          return error(reply,code==='NOT_FOUND'?404:code==='JOB_CONFLICT'?409:code==='RESOURCE_LIMIT'?429:400,code);
+        }
+      });
+    }
+  }
   if(files)mountDownloads(app,files,async req=>(await browser(req))?.owner??null);
-  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files,modal);
+  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files,modal,lifecycle);
   return app;
 }

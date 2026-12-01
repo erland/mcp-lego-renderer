@@ -13,6 +13,8 @@ import {Transfers} from './files/transfer.js';
 import {CredentialCipher} from './modal/credentials.js';
 import {ModalAccounts,assertModalRole} from './modal/accounts.js';
 import {verifyModal} from './modal/verifier.js';
+import {Lifecycle} from './jobs/lifecycle.js';
+import {releaseSchema} from './jobs/contract.js';
 
 async function main(){
   const cfg=configuration(process.env);
@@ -38,12 +40,17 @@ async function main(){
     const downloader=new NativeDownloader(undefined,undefined,30000,hosts.size?hosts:new Set(['disabled.invalid']));
     const files=new Transfers(pool,repo,storage,inspect,downloader,cfg.origin);
     const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal');
-    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files,modal);
+    const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?releaseSchema.parse({image:process.env.LEGO_WORKER_IMAGE,rendererSourceSha256:process.env.LEGO_RENDERER_SOURCE_SHA256,ldrawSha256:process.env.LEGO_LDRAW_SHA256}):null;
+    const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
+    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files,modal,lifecycle);
     const host=process.env.HOST??'127.0.0.1',port=Number(process.env.PORT??3000);
     if(!['127.0.0.1','0.0.0.0'].includes(host)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid listener');
     if(host==='0.0.0.0'&&process.env.LEGO_TLS_PROXY_READY!=='1')throw Error('Explicit TLS proxy configuration required');
     await app.listen({host,port});console.log('LEGO OAuth service listening');
-    let closing=false;const close=async()=>{if(closing)return;closing=true;await app.close();await Promise.all([pool.end(),authPool.end(),modalPool.end()]);};
+    let maintenance:Promise<unknown>|undefined;
+    const sweep=()=>{if(!maintenance)maintenance=lifecycle.sweepBatch().then(r=>{if(r.failed)console.error('Retention cleanup needs retry');},()=>{console.error('Retention cleanup needs retry');}).finally(()=>{maintenance=undefined;});};
+    const retention=setInterval(sweep,15*60*1000);sweep();
+    let closing=false;const close=async()=>{if(closing)return;closing=true;clearInterval(retention);await maintenance;await app.close();await Promise.all([pool.end(),authPool.end(),modalPool.end()]);};
     process.once('SIGINT',()=>void close());process.once('SIGTERM',()=>void close());
   }catch{await Promise.all([pool.end(),authPool.end(),modalPool.end()]);throw Error('OAuth startup failed');}
 }

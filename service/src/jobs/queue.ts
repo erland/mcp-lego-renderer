@@ -4,9 +4,9 @@ import {z} from 'zod';
 import {owned} from '../repositories.js';
 import {releaseSchema,type Release} from './contract.js';
 
-export type Claim={id:string;owner_id:string;model_id:string;source_sha256:string;kind:string;options:unknown;release:Release;claim_id:string};
+export type Claim={id:string;owner_id:string;model_id:string;source_sha256:string;kind:string;options:unknown;release:Release;claim_id:string;account_revision:string|null};
 const uuid=z.string().uuid();
-const fields='id,owner_id,model_id,source_sha256,kind,options,release,claim_id';
+const fields='id,owner_id,model_id,source_sha256,kind,options,release,claim_id,account_revision';
 export async function assertDispatchRole(pool:Pool){
   const r=(await pool.query("SELECT current_user AS role,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,has_schema_privilege(current_user,'lego_auth','USAGE') AS auth,has_schema_privilege(current_user,'lego_modal','USAGE') AS modal FROM pg_roles WHERE rolname=current_user")).rows[0];
   if(!r||r.role!=='lego_dispatch_runtime'||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb||r.auth||r.modal)throw Error('Restricted dispatcher role required');
@@ -14,7 +14,7 @@ export async function assertDispatchRole(pool:Pool){
   if(q.rowCount!==3||q.rows.some(x=>!x.relrowsecurity||!x.relforcerowsecurity||x.can_own))throw Error('Dispatcher isolation missing');
 }
 export class DispatchQueue{
-  constructor(private readonly pool:Pool,private readonly release:Release){releaseSchema.parse(release);}
+  constructor(private readonly pool:Pool,private readonly release:Release,private readonly requireAccountBinding=false){releaseSchema.parse(release);}
   async claim():Promise<Claim|null>{
     const c=await this.pool.connect();let destroy=false;
     try{
@@ -22,7 +22,7 @@ export class DispatchQueue{
       await c.query('SELECT pg_advisory_xact_lock(17439001,9001)');
       const n=(await c.query("SELECT count(*)::int AS n FROM lego.jobs WHERE dispatch_authorized AND status IN ('running','needs_recovery')")).rows[0].n;
       if(n>=4){await c.query('COMMIT');return null;}
-      const r=await c.query<Claim>("WITH candidate AS (SELECT id FROM lego.jobs WHERE dispatch_authorized AND status='queued' AND NOT cancel_requested AND release=$2::jsonb ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE lego.jobs j SET status='running',claim_id=$1,phase='preflight',started_at=now(),heartbeat_at=now() FROM candidate WHERE j.id=candidate.id RETURNING "+fields.split(',').map(x=>'j.'+x).join(','),[randomUUID(),this.release]);
+      const r=await c.query<Claim>("WITH candidate AS (SELECT id FROM lego.jobs WHERE dispatch_authorized AND status='queued' AND NOT cancel_requested AND release=$2::jsonb AND (NOT $3::boolean OR account_revision IS NOT NULL) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE lego.jobs j SET status='running',claim_id=$1,phase='preflight',started_at=now(),heartbeat_at=now() FROM candidate WHERE j.id=candidate.id RETURNING "+fields.split(',').map(x=>'j.'+x).join(','),[randomUUID(),this.release,this.requireAccountBinding]);
       await c.query('COMMIT');return r.rows[0]??null;
     }catch(e){try{await c.query('ROLLBACK');}catch{destroy=true;}throw e;}finally{c.release(destroy);}
   }

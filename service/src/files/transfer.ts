@@ -86,8 +86,8 @@ export class Transfers {
       if(s.sha256!==digest)throw new FileError('INTEGRITY_FAILED');
       // Serialize metadata admission per owner; file is written before DB visibility.
       return await owned(this.pool,owner,async c=>{
-        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,7001))',[owner]);
-        const q=(await c.query('SELECT count(*)::int AS n,coalesce(sum(source_bytes),0)::text AS bytes FROM lego.models WHERE owner_id=$1 AND source_stored',[owner])).rows[0];
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
+        const q=(await c.query('SELECT count(*)::int AS n,coalesce(sum(source_bytes),0)::text AS bytes FROM lego.models WHERE owner_id=$1 AND source_stored AND deleted_at IS NULL',[owner])).rows[0];
         if(q.n>=100||Number(q.bytes)+data.length>128*1024*1024)throw new FileError('RESOURCE_LIMIT');
         await this.storage.put(owner,data,digest);
         const id=randomUUID();
@@ -99,13 +99,15 @@ export class Transfers {
   async modelInfo(owner:string,id:string){
     const m=await this.repo.getModel(owner,id);
     if(!m)return null;
-    const r=(await owned(this.pool,owner,c=>c.query('SELECT source_stored,validation_summary FROM lego.models WHERE owner_id=$1 AND id=$2',[owner,id]))).rows[0];
+    const r=(await owned(this.pool,owner,c=>c.query('SELECT source_stored,validation_summary FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id]))).rows[0];
+    if(!r)return null;
     return {...m,validation:r.validation_summary,downloadPath:r.source_stored?this.origin+'/download/model/'+id:null};
   }
   async artifactInfo(owner:string,id:string){
     const a=await this.repo.getArtifact(owner,id);
     if(!a)return null;
     const r=(await owned(this.pool,owner,c=>c.query('SELECT stored FROM lego.artifacts WHERE owner_id=$1 AND id=$2',[owner,id]))).rows[0];
+    if(!r)return null;
     return {...a,availability:r.stored?'private_download':'metadata_only',downloadPath:r.stored?this.origin+'/download/artifact/'+id:null};
   }
   private async reading<T>(fn:()=>Promise<T>){
@@ -149,7 +151,7 @@ export class Transfers {
       verifyType(a.file,b,a);return {a,b};
     });
     return owned(this.pool,owner,async c=>{
-      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,7002))',[owner]);
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
       const j=(await c.query('SELECT source_sha256,kind,dispatch_authorized,status,claim_id,cancel_requested FROM lego.jobs WHERE owner_id=$1 AND id=$2',[owner,jobId])).rows[0];
       if(!j)throw new FileError('NOT_FOUND');
       if(j.dispatch_authorized!==!!claimId)throw new FileError('INTEGRITY_FAILED');
