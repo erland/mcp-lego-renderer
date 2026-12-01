@@ -120,9 +120,9 @@ verification:
     evidence: docs/dev-007-verification.md
   dev008_modal:
     status: PENDING
-    typescript_build: NOT_RUN
-    encryption_postgresql_http: NOT_RUN
-    dependency_lock: PENDING_CI_MODAL_BOOTSTRAP
+    typescript_build: PASS (initial CI 46711729870)
+    encryption_postgresql_http: PASS (21 test entries; committed-lock rerun pending)
+    dependency_lock: COMMITTED_PENDING_CI
     live_modal_credentials: DEFERRED_DEV_012
     evidence: docs/dev-008-verification.md
 next:

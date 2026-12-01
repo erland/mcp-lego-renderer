@@ -47,13 +47,7 @@ jobs:
           node --version | tee output/node-version.txt
           npm --version | tee output/npm-version.txt
           test -s package-lock.json
-          if ! node -e 'const p=require("./package.json"),l=require("./package-lock.json");process.exit(l.packages[""].dependencies.modal===p.dependencies.modal?0:1)'; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            echo "BOOTSTRAP_LOCK_REQUIRES_COMMIT" > output/lock-status.txt
-            base64 -w 2000 package-lock.json | sed 's/^/DEV008_LOCK_CHUNK:/'
-          else
-            echo "COMMITTED_LOCK" > output/lock-status.txt
-          fi
+          echo "COMMITTED_LOCK" > output/lock-status.txt
           cp package-lock.json output/package-lock.json
           sha256sum package-lock.json > output/lock-sha256.txt
           npm ci --ignore-scripts --no-audit --no-fund
