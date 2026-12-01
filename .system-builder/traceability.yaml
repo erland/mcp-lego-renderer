@@ -54,6 +54,7 @@ requirements:
     - DEV-008
     - DEV-009
     acceptance:
+    - AC-005
     - AC-007
     - AC-008
   FR-009:
