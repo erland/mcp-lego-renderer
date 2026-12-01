@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: in_progress
-selected_step: DEV-011
-in_progress: DEV-011
+status: ready
+selected_step: null
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -15,6 +15,7 @@ completed_steps:
 - DEV-008
 - DEV-009
 - DEV-010
+- DEV-011
 verification:
   planning_handoff:
     status: PASS
@@ -180,18 +181,28 @@ verification:
     regression_run_ids: [46721678277, 46721678424]
     evidence: docs/dev-010-verification.md
   dev011_deploy:
-    status: PENDING
-    production_image_build: NOT_RUN
-    compose_migration_restore: NOT_RUN
-    artifact_retention_boundary: NOT_RUN
-    release_guard: NOT_RUN
-    dependency_lock: UNCHANGED_PENDING_CI
-    live_release_coolify_modal: DEFERRED
+    status: PASS
+    production_image_build: PASS (three actual amd64 images, UID/GID 10001, pinned inputs)
+    compose_migration_restore: PASS (actual local Compose and PostgreSQL backup/restore)
+    artifact_retention_boundary: PASS (35 service test entries, zero skipped)
+    release_guard: PASS (fake registry, no actual GHCR publish)
+    dependency_lock: PASS (unchanged committed npm ci, SHA-256 and Git blob)
+    actual_worker_transfer_regression: PASS (27 CLI and 5 dispatcher file hashes verified)
+    prior_regressions: PASS
+    live_release_coolify_modal: DEFERRED_DEV_012
+    third_party_distribution_and_vulnerability_approval: REQUIRED_BEFORE_RELEASE
+    verified_head_sha: e65d082c651179aaee0cec8cb92545bbf65072c9
+    verified_merge_sha: f2310af44d53d2e4cde20c4ed9ec8b49820428f1
+    service_run_id: 46728483356
+    service_artifact_id: 15532696144
+    worker_run_id: 46728483292
+    worker_artifact_id: 15531098438
+    regression_run_ids: [46728483064, 46728483212]
     evidence: docs/dev-011-verification.md
 next:
-  recommended: DEV-011
+  recommended: DEV-012
 execution:
-  next_action: DEV-011
+  next_action: DEV-012
 steps:
   DEV-001:
     status: COMPLETE
@@ -236,7 +247,7 @@ steps:
     dependencies:
     - DEV-009
   DEV-011:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-010
   DEV-012:

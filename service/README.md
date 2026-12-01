@@ -85,3 +85,5 @@ Verified: DEV-010 service CI #30 (46719262197), 34/34 entries, committed-lock np
 
 ## DEV-011 deployment
 See root compose.yaml and docs/deployment.md, deploy/env.example and deploy/provision.sql. Production entrypoints require an actual bounded filesystem and LEGO_STORAGE_CAP_BYTES, non-superuser migration role, default-off admission/dispatch. /readyz validates connectivity and volume cap. Offline operator recovery CLI refuses enabled dispatch and never requeues. Run the exact image/Compose smoke in CI. Release must pass all regressions and explicit third-party distribution review. No actual provider login or deployment in DEV-011.
+
+Verified DEV-011: service #38 35/35, worker #42 actual three image builds, Compose 2.38.2 non-superuser migration and negative gate, readiness, bounded filesystem, source persistence, real pg_dump/restore and claim-bound recovery. Release guard fake registry only. Actual GHCR publication, licensing/security approval, Coolify and live provider deferred. See docs/dev-011-verification.md.
