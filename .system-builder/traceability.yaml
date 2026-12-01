@@ -18,6 +18,7 @@ requirements:
     steps:
     - DEV-001
     - DEV-004
+    - DEV-009
     acceptance:
     - AC-001
     - AC-010
@@ -64,6 +65,7 @@ requirements:
     - DEV-010
     acceptance:
     - AC-008
+    - AC-011
   FR-010:
     steps:
     - DEV-004
@@ -84,6 +86,7 @@ requirements:
     steps:
     - DEV-003
     - DEV-004
+    - DEV-009
     acceptance:
     - AC-002
   FR-013:

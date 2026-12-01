@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: in_progress
-selected_step: DEV-009
-in_progress: DEV-009
+status: ready
+selected_step: null
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -13,6 +13,7 @@ completed_steps:
 - DEV-006
 - DEV-007
 - DEV-008
+- DEV-009
 verification:
   planning_handoff:
     status: PASS
@@ -138,17 +139,27 @@ verification:
     regression_run_ids: [46712185407, 46712185483]
     evidence: docs/dev-008-verification.md
   dev009_dispatch:
-    status: PENDING
-    typescript_build: NOT_RUN
-    postgresql_fake_sdk: NOT_RUN
-    actual_local_dispatch: NOT_RUN
-    dependency_lock: UNCHANGED_PENDING_CI
+    status: PASS
+    typescript_build: PASS
+    postgresql_fake_sdk: PASS (28 service test entries, seven new, zero skipped)
+    actual_local_dispatch: PASS (two offline Docker jobs, two confirmed terminations)
+    actual_worker_transfer_regression: PASS (4 test entries and 27 manifest file hashes verified)
+    dependency_lock: PASS (unchanged committed npm ci, SHA-256 and Git blob)
+    prior_regressions: PASS
     live_modal: DEFERRED_DEV_012
+    production_recovery_billing: DEFERRED_BEFORE_PUBLIC_DEPLOYMENT
+    verified_head_sha: 1bd050ccbc82f62febbb83030d18b8360281fd4e
+    verified_merge_sha: f2326e7efc039f2e19cb8e2a67b8e06b410600e1
+    service_run_id: 46716057649
+    service_artifact_id: 15525745090
+    worker_run_id: 46716057655
+    worker_artifact_id: 15525170360
+    regression_run_ids: [46716057706, 46716057679]
     evidence: docs/dev-009-verification.md
 next:
-  recommended: DEV-009
+  recommended: DEV-010
 execution:
-  next_action: DEV-009
+  next_action: DEV-010
 steps:
   DEV-001:
     status: COMPLETE
@@ -183,7 +194,7 @@ steps:
     dependencies:
     - DEV-006
   DEV-009:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-004
     - DEV-007
