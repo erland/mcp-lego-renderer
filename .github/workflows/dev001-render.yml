@@ -1,0 +1,62 @@
+name: DEV-001 LDView Linux
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LDRAW_EXPECTED_SHA256: ${{ vars.LDRAW_SHA256 }}
+      BASE_EXPECTED: ${{ vars.RENDER_BASE_IMAGE }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Acquire and record dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p poc/inputs poc/output
+          asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
+          curl -fsSL --retry 3 https://api.github.com/repos/tcobbs/ldview/releases/tags/v4.7 -o /tmp/release.json
+          digest=$(jq -er --arg n "$asset" '.assets[] | select(.name==$n) | .digest | select(test("^sha256:[a-f0-9]{64}$"))' /tmp/release.json)
+          curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
+          echo "${digest#sha256:}  poc/inputs/$asset" | sha256sum -c -
+          curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
+          ldraw=$(sha256sum poc/inputs/complete.zip | cut -d' ' -f1)
+          if [[ -n "$LDRAW_EXPECTED_SHA256" ]]; then
+            [[ "$ldraw" == "$LDRAW_EXPECTED_SHA256" ]]
+          fi
+          base="$BASE_EXPECTED"
+          if [[ -z "$base" ]]; then
+            docker pull --platform linux/amd64 ubuntu:24.04
+            base=$(docker image inspect ubuntu:24.04 --format '{{index .RepoDigests 0}}')
+          fi
+          [[ "$base" =~ ^ubuntu@sha256:[a-f0-9]{64}$ ]]
+          printf 'BASE_IMAGE=%s\nLDVIEW_SHA256=%s\nLDRAW_SHA256=%s\n' "$base" "${digest#sha256:}" "$ldraw" | tee poc/output/dependencies.env >> "$GITHUB_ENV"
+          if [[ -z "$LDRAW_EXPECTED_SHA256" || -z "$BASE_EXPECTED" ]]; then
+            echo 'BOOTSTRAP: observed hashes require review and locking before completion' | tee poc/output/lock-status.txt
+          else
+            echo 'Configured base and LDraw locks matched' > poc/output/lock-status.txt
+          fi
+      - name: Build and execute
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -f poc/Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg LDVIEW_SHA256="$LDVIEW_SHA256" --build-arg LDRAW_SHA256="$LDRAW_SHA256" -t lego-poc:dev001 poc 2>&1 | tee poc/output/build.log
+          docker run --rm --entrypoint dpkg-query lego-poc:dev001 -W > poc/output/packages.txt
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/poc/output:/out" lego-poc:dev001
+          test -s poc/output/model.png
+          test -s poc/output/report.json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev001-render-evidence-${{ github.run_id }}
+          path: poc/output/
+          if-no-files-found: error
+          retention-days: 14
