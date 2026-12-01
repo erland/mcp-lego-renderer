@@ -201,8 +201,10 @@ verification:
     evidence: docs/dev-011-verification.md
   dev012a_release_readiness:
     status: PENDING
-    authorization_policy_regression: NOT_RUN
-    release_guard_and_actual_scan: NOT_RUN
+    authorization_policy_regression: PASS (CI 46734705287; 36 test entries)
+    release_guard_and_actual_scan: REPAIR_PENDING (Compose init socket race; scan not reached)
+    repair: DEV-012A-REPAIR-01
+    repair_verification: PENDING
     license_review: OWNER_APPROVAL_REQUIRED
     actual_ghcr_publication: NOT_AUTHORIZED
     live_deploy_modal: NOT_AUTHORIZED

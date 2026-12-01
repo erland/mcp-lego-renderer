@@ -14,6 +14,7 @@ cleanup(){
   status=$?
   if [ -f "$work/config.env" ]; then
     dc ps -a > "$out/compose-final-status.txt" 2>&1 || true
+    dc logs --no-color postgres > "$out/compose-postgres.log" 2>&1 || true
     dc logs --no-color migrate mcp > "$out/compose-service.log" 2>&1 || true
     dc --profile dispatch down --volumes --remove-orphans --timeout 15 >/dev/null 2>&1 || true
   fi
@@ -54,10 +55,15 @@ unset signing key
 docker compose version | tee "$out/compose-version.txt"
 dc --profile dispatch config --quiet
 dc up -d postgres
+# The official image briefly starts a socket-only server during initdb.
+# Wait for the final TCP listener, not that temporary initialization server.
+ready=0
 for i in $(seq 1 60); do
-  if dc exec -T postgres psql -U postgres -d lego_test -tAc 'SELECT 1' >/dev/null 2>&1; then break; fi
+  if dc exec -T -e PGPASSWORD=ci-only-postgres-fixture postgres psql -h 127.0.0.1 -U postgres -d lego_test -v ON_ERROR_STOP=1 -tAc 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
   sleep 1
 done
+if [ "$ready" != 1 ]; then echo 'PostgreSQL TCP readiness timed out' >&2; exit 1; fi
+printf '%s\n' 'Final PostgreSQL TCP listener ready' > "$out/postgres-readiness.txt"
 dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test < deploy/provision.sql
 dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test <<'SQL'
 ALTER ROLE lego_migrate PASSWORD 'ci-migrate-only';
