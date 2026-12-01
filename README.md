@@ -1,6 +1,6 @@
 # MCP LEGO Renderer
 
-CREATE. Fristående tjänst för deterministisk rendering av LDraw MPD/LDR och PDF-bygganvisningar. DEV-001 har verifierat verklig Linux-rendering med LDView 4.7. DEV-002 har verifierat faktisk PDF-bygganvisning med LDView och ReportLab. DEV-003 har verifierat den gemensamma renderingskärnan med 25 kärntester, verklig PNG/PDF-regression och visuell acceptans av båda testmodellerna på Linux. DEV-004 produktions-CLI och worker-image är verifierade på Linux med faktiska PNG/PDF/CSV, artefaktmanifest, resurskvoter och cold/warm CI-cache. DEV-005 har verifierat MCP-grund och privat metadata med verklig PostgreSQL/HTTP MCP, ägarisolering och incheckat npm-beroendelås.
+CREATE. Fristående tjänst för deterministisk rendering av LDraw MPD/LDR och PDF-bygganvisningar. DEV-001 har verifierat verklig Linux-rendering med LDView 4.7. DEV-002 har verifierat faktisk PDF-bygganvisning med LDView och ReportLab. DEV-003 har verifierat den gemensamma renderingskärnan med 25 kärntester, verklig PNG/PDF-regression och visuell acceptans av båda testmodellerna på Linux. DEV-004 produktions-CLI och worker-image är verifierade på Linux med faktiska PNG/PDF/CSV, artefaktmanifest, resurskvoter och cold/warm CI-cache. DEV-005 har verifierat MCP-grund och privat metadata med verklig PostgreSQL/HTTP MCP, ägarisolering och incheckat npm-beroendelås. DEV-006 har implementerat Google OIDC, separat OAuth-server, resursbundna JWT, refresh-rotation och privata inställningar; CI och låsverifiering återstår.
 
 ## Starta nästa utvecklingssteg
 Utgå från aktuell GitHub-branch/PR och `.system-builder/work-status.yaml`. Nästa steg är **DEV-006** enligt `docs/development-plan.md`. Bifoga den ursprungliga `blender-workspace-main.zip` när källåteranvändning behövs. Sätt inte steg till COMPLETE utan verifiering.
@@ -26,3 +26,5 @@ GitHub-repo: `erland/mcp-lego-renderer`.
 [DEV-004 verifiering](docs/dev-004-verification.md) · [Worker CLI](worker/README.md)
 
 [DEV-005 verifiering](docs/dev-005-verification.md) · [Service](service/README.md)
+
+[DEV-006 verifiering](docs/dev-006-verification.md)

@@ -25,6 +25,7 @@ jobs:
     env:
       TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
       TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
+      TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
       NODE_ENV: test
     defaults:
       run:
@@ -37,7 +38,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
-      - name: Install committed npm lock
+      - name: Install npm lock (DEV-006 initial jose bootstrap)
         run: |
           set -euo pipefail
           mkdir -p output
@@ -45,7 +46,14 @@ jobs:
           node --version | tee output/node-version.txt
           npm --version | tee output/npm-version.txt
           test -s package-lock.json
-          echo "COMMITTED_LOCK" > output/lock-status.txt
+          if ! node -e 'const p=require("./package.json"),l=require("./package-lock.json");process.exit(l.packages[""].dependencies.jose===p.dependencies.jose?0:1)'; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            echo "BOOTSTRAP_LOCK_REQUIRES_COMMIT" > output/lock-status.txt
+            # Only public npm lock metadata, to transfer the exact generated file once.
+            base64 -w 2000 package-lock.json | sed 's/^/DEV006_LOCK_CHUNK:/'
+          else
+            echo "COMMITTED_LOCK" > output/lock-status.txt
+          fi
           cp package-lock.json output/package-lock.json
           sha256sum package-lock.json > output/lock-sha256.txt
           npm ci --ignore-scripts --no-audit --no-fund
@@ -58,6 +66,8 @@ jobs:
           const p=new pg.Pool({connectionString:process.env.TEST_MIGRATION_DATABASE_URL});
           try {
             await p.query("CREATE ROLE lego_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-runtime-only'");
+            await p.query("CREATE ROLE lego_auth_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-auth-only'");
+            await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_auth_runtime");
             await p.query("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
             await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_runtime");
             console.log("PostgreSQL", (await p.query('SHOW server_version')).rows[0].server_version);
@@ -67,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run build 2>&1 | tee output/build.log
-      - name: Real PostgreSQL and HTTP MCP integration
+      - name: Real PostgreSQL, HTTP MCP and OAuth integration
         run: |
           set -euo pipefail
           npm test 2>&1 | tee output/test.log

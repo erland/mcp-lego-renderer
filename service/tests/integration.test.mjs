@@ -25,12 +25,13 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
   t.after(async()=>{if(app)await app.close();await pool.end();await admin.end();});
   const repo=new Repositories(pool);
   await t.test('migration idempotence, concurrent migration, drift detection and restricted role',async()=>{
-    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql'],['001_private_metadata.sql']]);
+    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql','002_oauth_settings.sql'],['001_private_metadata.sql','002_oauth_settings.sql']]);
     await assertRuntimeRole(pool);
     await assert.rejects(assertRuntimeRole(admin));
     const temp=await mkdtemp(join(tmpdir(),'lego-migrate-'));
     try{
       await cp(new URL('../migrations/001_private_metadata.sql',import.meta.url),join(temp,'001_private_metadata.sql'));
+      await cp(new URL('../migrations/002_oauth_settings.sql',import.meta.url),join(temp,'002_oauth_settings.sql'));
       await appendFile(join(temp,'001_private_metadata.sql'),'\n-- drift\n');
       await assert.rejects(migrate(admin,temp),/checksum drift/);
     }finally{await rm(temp,{recursive:true,force:true});}

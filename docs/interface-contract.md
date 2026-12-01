@@ -25,3 +25,7 @@ Worker körs i separat sandbox utan nät med privat read-only input och nytt out
 
 ## DEV-005 – intern MCP-grund (ej publikt gränssnitt)
 Fem read-only verktyg: lego_check_renderer, lego_list_models, lego_get_model, lego_get_job, lego_get_artifact. Endast metadata; inga nedladdningslänkar, inga exekveringsverktyg. lego_list_models accepterar valfri UUID-cursor och limit 1–100. Identitet från serververifierad testtoken; främmande och okänt ID ger samma NOT_FOUND. Intern testauth endast loopback och ej production. Slutlig OAuth/filtransport och jobbstyrning enligt DEV-006–010.
+
+
+## DEV-006 – OAuth-kandidat
+Canonical HTTPS issuer = PUBLIC_ORIGIN, resource/aud = PUBLIC_ORIGIN/mcp. Separat OAuth authorization server: discovery, protected resource metadata (root + /mcp alias), JWKS, restricted dynamic public client registration, authorization code S256, Google callback, explicit consent, token exchange and refresh rotation, refresh-family revocation. Token requests require exact resource, public client_id and no client secret. Token scopes lego:read/lego:write; current read-only MCP requires lego:read. Refresh cannot change scope. Foreign UUID still NOT_FOUND. Browser settings and consent are session-cookie + same-origin CSRF protected; no bearer-token settings mutation. /settings supports default canvas width/height and view, no Modal secrets yet. Discovery and callback paths as above; live Google/ChatGPT deferred DEV-012. DCR restricted exact configured URIs; no CIMD URL retrieval. No publication or deployment in DEV-006.

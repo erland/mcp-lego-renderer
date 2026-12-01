@@ -1,9 +1,9 @@
-import Fastify from 'fastify';
+import Fastify,{type FastifyInstance} from 'fastify';
 import { McpServer } from '@modelcontextprotocol/server';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from 'zod';
 import { Repositories } from './repositories.js';
-import { createTestAuth } from './test-auth.js';
+import { createTestAuth,type Principal } from './test-auth.js';
 
 const uuid=z.string().uuid();
 const ok=(data:unknown)=>({content:[{type:'text' as const,text:JSON.stringify(data)}]});
@@ -56,9 +56,15 @@ export function createInternalApp(repo:Repositories,credentials:unknown) {
     reply.header('Cache-Control','no-store');
   });
   app.get('/healthz',async()=>({status:'ok',mode:'internal_test_only',renderer:'not_checked'}));
+  mountMcp(app,repo,auth,()=> 'Bearer');
+  return app;
+}
+
+export function mountMcp(app:FastifyInstance,repo:Repositories,auth:(header:string|undefined)=>Principal|null|Promise<Principal|null>,challenge:(error:string)=>string){
   app.post('/mcp',async(req,reply)=>{
-    const principal=auth(req.headers.authorization);
-    if(!principal||!principal.scopes.has('lego:read'))return reply.code(401).header('WWW-Authenticate','Bearer').send({error:'UNAUTHORIZED'});
+    const principal=await auth(req.headers.authorization);
+    if(!principal)return reply.code(401).header('WWW-Authenticate',challenge('invalid_token')).send({error:'UNAUTHORIZED'});
+    if(!principal.scopes.has('lego:read'))return reply.code(403).header('WWW-Authenticate',challenge('insufficient_scope')).send({error:'INSUFFICIENT_SCOPE'});
     const server=new McpServer({name:'mcp-lego-renderer',version:'0.1.0'});
     register(server,repo,principal.ownerId);
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined});
@@ -77,8 +83,9 @@ export function createInternalApp(repo:Repositories,credentials:unknown) {
     }
   });
   for(const method of ['GET','DELETE'] as const)app.route({method,url:'/mcp',handler:async(req,reply)=>{
-    if(!auth(req.headers.authorization))return reply.code(401).send({error:'UNAUTHORIZED'});
+    const principal=await auth(req.headers.authorization);
+    if(!principal)return reply.code(401).header('WWW-Authenticate',challenge('invalid_token')).send({error:'UNAUTHORIZED'});
+    if(!principal.scopes.has('lego:read'))return reply.code(403).header('WWW-Authenticate',challenge('insufficient_scope')).send({error:'INSUFFICIENT_SCOPE'});
     return reply.code(405).header('Allow','POST').send({error:'METHOD_NOT_ALLOWED'});
   }});
-  return app;
 }

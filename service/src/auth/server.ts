@@ -1,0 +1,164 @@
+import Fastify,{type FastifyRequest,type FastifyReply} from 'fastify';
+import {timingSafeEqual} from 'node:crypto';
+import {z} from 'zod';
+import {mountMcp} from '../app.js';
+import type {Repositories} from '../repositories.js';
+import {AuthStore,challenge,hash,opaquePattern,type Authorization} from './store.js';
+import {Tokens,normalizeScope,scopes} from './tokens.js';
+import type {GoogleProvider} from './google.js';
+import type {Config} from './config.js';
+import {Settings} from './settings.js';
+
+const FLOW='__Host-lego-flow',SESSION='__Host-lego-session';
+const escape=(s:unknown)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+const page=(title:string,body:string)=>'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><h1>'+escape(title)+'</h1>'+body+'</html>';
+const cookie=(name:string,value:string,max:number)=>name+'='+value+'; Path=/; Max-Age='+max+'; Secure; HttpOnly; SameSite=Lax';
+function readCookie(req:FastifyRequest,name:string){
+  const v=(req.headers.cookie??'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'='));
+  if(v.length!==1)return null;
+  const token=v[0].slice(name.length+1);return opaquePattern.test(token)?token:null;
+}
+const csrf=(session:string)=>hash('lego-settings-csrf-v1:'+session);
+function csrfOK(session:string,value:unknown){return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)&&timingSafeEqual(Buffer.from(csrf(session)),Buffer.from(value));}
+function scalar(v:unknown){return typeof v==='string'&&v.length<=4096?v:'';}
+function fields(v:unknown):Record<string,unknown>{return v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};}
+const error=(reply:FastifyReply,status:number,code:string)=>reply.code(status).send({error:code});
+const clientId=z.string().regex(/^lego_[A-Za-z0-9_-]{43}$/);
+const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1).max(8),token_endpoint_auth_method:z.literal('none').optional(),grant_types:z.array(z.enum(['authorization_code','refresh_token'])).optional(),response_types:z.array(z.literal('code')).optional()});
+const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
+export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories){
+  const app=Fastify({logger:false,trustProxy:false,bodyLimit:256*1024,requestTimeout:15000});
+  const host=new URL(config.origin).host;
+  const metadata=config.origin+'/.well-known/oauth-protected-resource/mcp';
+  const consentOrigins=[...new Set([...config.redirects].map(u=>new URL(u).origin))].join(' ');
+  app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string',bodyLimit:16384},(_req,body,done)=>{
+    const params=new URLSearchParams(body as string);
+    const out:Record<string,string>=Object.create(null);
+    for(const [k,v] of params){if(Object.hasOwn(out,k)){done(Error('Duplicate form parameter'),undefined);return;}out[k]=v;}
+    done(null,out);
+  });
+  app.setErrorHandler((e,_req,reply)=>{
+    const c=typeof e==='object'&&e!==null&&'statusCode' in e?e.statusCode:undefined;
+    return error(reply,c===413?413:c===415?415:400,'invalid_request');
+  });
+  app.addHook('onRequest',async(req,reply)=>{
+    reply.header('Cache-Control','no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer')
+      .header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; form-action 'self' "+consentOrigins+"; frame-ancestors 'none'; base-uri 'none'");
+    if(req.headers.host!==host||(req.headers.origin!==undefined&&req.headers.origin!==config.origin))return error(reply,403,'forbidden');
+  });
+  // Small single-replica rate guard for pilot; persistent caps in store are additional.
+  let minute=0,count=0;
+  app.addHook('preHandler',async(req,reply)=>{
+    if(!['/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent','/token','/revoke'].includes(req.routeOptions.url??''))return;
+    const m=Math.floor(Date.now()/60000);if(m!==minute){minute=m;count=0;}
+    if(++count>120)return error(reply,429,'temporarily_unavailable');
+  });
+  app.get('/healthz',async()=>({status:'ok',mode:'oauth',renderer:'not_checked'}));
+  const resourceMetadata=()=>({resource:config.resource,authorization_servers:[config.origin],scopes_supported:[...scopes],bearer_methods_supported:['header']});
+  app.get('/.well-known/oauth-protected-resource/mcp',resourceMetadata);
+  app.get('/.well-known/oauth-protected-resource',resourceMetadata);
+  app.get('/.well-known/oauth-authorization-server',async()=>({issuer:config.origin,authorization_endpoint:config.origin+'/authorize',token_endpoint:config.origin+'/token',registration_endpoint:config.origin+'/register',revocation_endpoint:config.origin+'/revoke',jwks_uri:config.origin+'/jwks',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none'],revocation_endpoint_auth_methods_supported:['none'],scopes_supported:[...scopes],authorization_response_iss_parameter_supported:true}));
+  app.get('/jwks',async()=>({keys:[tokens.jwk]}));
+  app.post('/register',async(req,reply)=>{
+    const r=registerSchema.safeParse(req.body);
+    if(!r.success||r.data.redirect_uris.some(u=>!config.redirects.has(u)))return error(reply,400,'invalid_redirect_uri');
+    const uris=[...new Set(r.data.redirect_uris)];
+    const id=await store.register(uris);if(!id)return error(reply,429,'temporarily_unavailable');
+    return reply.code(201).send({client_id:id,redirect_uris:uris,token_endpoint_auth_method:'none',grant_types:['authorization_code','refresh_token'],response_types:['code']});
+  });
+  async function begin(reply:FastifyReply,request:Authorization|null){
+    const f=await store.startFlow(request);
+    reply.header('Set-Cookie',cookie(FLOW,f.browser,600));
+    return reply.redirect(provider.authorization(f.state,f.nonce,f.verifier),303);
+  }
+  app.get('/authorize',async(req,reply)=>{
+    const q=fields(req.query);
+    const id=scalar(q.client_id),redirect=scalar(q.redirect_uri),state=scalar(q.state),pkce=scalar(q.code_challenge),scope=normalizeScope(scalar(q.scope));
+    if(!clientId.safeParse(id).success||!config.redirects.has(redirect)||q.response_type!=='code'||q.code_challenge_method!=='S256'||!opaquePattern.test(pkce)||q.resource!==config.resource||!scope||!state||state.length>512)return error(reply,400,'invalid_request');
+    const c=await store.client(id);
+    if(!c||!c.redirect_uris.includes(redirect))return error(reply,400,'invalid_client');
+    return begin(reply,{client_id:id,redirect_uri:redirect,challenge:pkce,scope,resource:config.resource,state});
+  });
+  app.get('/settings/login',async(_req,reply)=>begin(reply,null));
+  app.get('/auth/google/callback',async(req,reply)=>{
+    const q=fields(req.query),state=scalar(q.state),code=scalar(q.code),browser=readCookie(req,FLOW);
+    if(!browser||!opaquePattern.test(state)||!code||q.error!==undefined)return error(reply,400,'invalid_request');
+    const f=await store.consumeFlow(state,browser);
+    if(!f)return error(reply,400,'invalid_request');
+    reply.header('Set-Cookie',cookie(FLOW,'',0));
+    let identity;
+    try{identity=await provider.identity(code,f.nonce,f.upstream_verifier);}
+    catch{return error(reply,401,'login_failed');}
+    const s=await store.login(identity.issuer,identity.subject,f.request as Authorization|null);
+    const old=readCookie(req,SESSION);if(old)await store.logout(old);
+    reply.header('Set-Cookie',[cookie(FLOW,'',0),cookie(SESSION,s.session,28800)]);
+    if(!f.request)return reply.redirect('/settings',303);
+    const a=f.request as Authorization;
+    return reply.type('text/html').send(page('Authorize LEGO Renderer',
+      '<p>Allow this MCP client to access your private LEGO data?</p><p>Redirect: '+escape(a.redirect_uri)+'</p><p>Scopes: '+escape(a.scope)+'</p><form method="post" action="/oauth/consent"><input type="hidden" name="consent" value="'+escape(s.consent)+'"><input type="hidden" name="csrf" value="'+csrf(s.session)+'"><button name="decision" value="allow">Allow</button> <button name="decision" value="deny">Deny</button></form>'));
+  });
+  async function browser(req:FastifyRequest){
+    const token=readCookie(req,SESSION);if(!token)return null;
+    const owner=await store.session(token);return owner?{owner,token}:null;
+  }
+  app.post('/oauth/consent',async(req,reply)=>{
+    const b=await browser(req),q=fields(req.body);
+    if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+    const id=scalar(q.consent);
+    if(!opaquePattern.test(id)||!['allow','deny'].includes(scalar(q.decision)))return error(reply,400,'invalid_request');
+    const result=await store.consent(id,b.token,b.owner,q.decision==='allow');
+    if(!result||!config.redirects.has(result.req.redirect_uri))return error(reply,400,'invalid_request');
+    const u=new URL(result.req.redirect_uri);
+    u.searchParams.set('state',result.req.state);u.searchParams.set('iss',config.origin);
+    if(result.code)u.searchParams.set('code',result.code);else u.searchParams.set('error','access_denied');
+    return reply.redirect(u.href,303);
+  });
+  app.post('/token',async(req,reply)=>{
+    if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
+    const q=fields(req.body),id=scalar(q.client_id);
+    if(req.headers.authorization||q.client_secret!==undefined||!clientId.safeParse(id).success||!await store.client(id))return error(reply,400,'invalid_client');
+    if(q.resource!==config.resource)return error(reply,400,'invalid_target');
+    if(q.grant_type==='authorization_code'){
+      const code=scalar(q.code),verifier=scalar(q.code_verifier),redirect=scalar(q.redirect_uri);
+      if(!opaquePattern.test(code)||!verifierPattern.test(verifier)||!config.redirects.has(redirect))return error(reply,400,'invalid_grant');
+      const result=await store.exchange(code,id,redirect,challenge(verifier),config.resource);
+      return result?reply.send(await tokens.issue(result)):error(reply,400,'invalid_grant');
+    }
+    if(q.grant_type==='refresh_token'){
+      const refresh=scalar(q.refresh_token);
+      if(!opaquePattern.test(refresh))return error(reply,400,'invalid_grant');
+      const scope=q.scope===undefined?undefined:normalizeScope(scalar(q.scope));
+      if(scope===null)return error(reply,400,'invalid_scope');
+      const result=await store.rotate(refresh,id,config.resource,scope);
+      return result?reply.send(await tokens.issue(result)):error(reply,400,'invalid_grant');
+    }
+    return error(reply,400,'unsupported_grant_type');
+  });
+  app.post('/revoke',async(req,reply)=>{
+    const q=fields(req.body),id=scalar(q.client_id),token=scalar(q.token);
+    if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')||req.headers.authorization||q.client_secret!==undefined||!clientId.safeParse(id).success||!await store.client(id))return error(reply,400,'invalid_client');
+    if(opaquePattern.test(token))await store.revoke(token,id);
+    return reply.code(200).send('');
+  });
+  app.get('/settings',async(req,reply)=>{
+    const b=await browser(req);
+    if(!b)return reply.type('text/html').send(page('Private settings','<p><a href="/settings/login">Sign in with Google</a></p>'));
+    const p=await settings.get(b.owner),c=csrf(b.token);
+    return reply.type('text/html').send(page('Private settings','<p>Rendering preferences. Modal configuration is not available yet.</p><form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
+  });
+  app.post('/settings',async(req,reply)=>{
+    const b=await browser(req),q=fields(req.body);
+    if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+    if(Object.keys(q).some(k=>!['csrf','width','height','view'].includes(k))||!/^\d{3,4}$/.test(scalar(q.width))||!/^\d{3,4}$/.test(scalar(q.height)))return error(reply,400,'invalid_request');
+    await settings.set(b.owner,{width:Number(q.width),height:Number(q.height),view:q.view});
+    return reply.redirect('/settings',303);
+  });
+  app.post('/settings/logout',async(req,reply)=>{
+    const b=await browser(req),q=fields(req.body);
+    if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+    await store.logout(b.token);reply.header('Set-Cookie',cookie(SESSION,'',0));
+    return reply.redirect('/settings',303);
+  });
+  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"');
+  return app;
+}

@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: in_progress
+selected_step: DEV-006
+in_progress: DEV-006
 completed_steps:
 - DEV-001
 - DEV-002
@@ -81,6 +81,13 @@ verification:
     artifact_id: 15514866771
     regression_run_ids: [46697014977, 46697015042, 46697015233]
     evidence: docs/dev-005-verification.md
+  dev006_oauth:
+    status: PENDING
+    typescript_build: NOT_RUN
+    postgresql_oidc_oauth: NOT_RUN
+    dependency_lock: PENDING_CI_JOSE_BOOTSTRAP
+    live_google_chatgpt: DEFERRED_DEV_012
+    evidence: docs/dev-006-verification.md
 next:
   recommended: DEV-006
 execution:
@@ -107,7 +114,7 @@ steps:
     dependencies:
     - DEV-004
   DEV-006:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - DEV-005
   DEV-007:
