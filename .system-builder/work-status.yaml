@@ -83,9 +83,9 @@ verification:
     evidence: docs/dev-005-verification.md
   dev006_oauth:
     status: PENDING
-    typescript_build: NOT_RUN
-    postgresql_oidc_oauth: NOT_RUN
-    dependency_lock: PENDING_CI_JOSE_BOOTSTRAP
+    typescript_build: PASS (initial CI 46700168196)
+    postgresql_oidc_oauth: PASS (14 test entries; committed-lock rerun pending)
+    dependency_lock: COMMITTED_PENDING_CI
     live_google_chatgpt: DEFERRED_DEV_012
     evidence: docs/dev-006-verification.md
 next:

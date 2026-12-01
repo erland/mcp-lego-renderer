@@ -18,7 +18,7 @@ Verified: DEV-005 CI #6 (46697015052), real PostgreSQL 16.16 and HTTP MCP, 7/7 t
 
 ## DEV-006 OAuth development candidate
 
-Do not publish testauth. The new `npm start` entrypoint is Google OIDC + local OAuth only. Configure a separate dedicated PostgreSQL database with both `lego_runtime` and `lego_auth_runtime` LOGIN roles, each NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOBYPASSRLS, no membership of each other or the migration owner. Migration role owns schemas and applies both migrations. Grant CONNECT to the two runtime roles; schema/table grants are assigned by migrations. Use TEST_AUTH_DATABASE_URL for the new integration tests against disposable PostgreSQL. `npm ci` after the updated lock has been committed; bootstrap CI only resolves new jose dependency.
+Do not publish testauth. The new `npm start` entrypoint is Google OIDC + local OAuth only. Configure a separate dedicated PostgreSQL database with both `lego_runtime` and `lego_auth_runtime` LOGIN roles, each NOSUPERUSER NOCREATEROLE NOCREATEDB NOINHERIT NOBYPASSRLS, no membership of each other or the migration owner. Migration role owns schemas and applies both migrations. Grant CONNECT to the two runtime roles; schema/table grants are assigned by migrations. Use TEST_AUTH_DATABASE_URL for the new integration tests against disposable PostgreSQL. `npm ci` after the updated lock has been committed; the updated lock has been generated and committed; strict npm ci verification is pending.
 
 Required settings (secrets in environment, not source):
 - DATABASE_URL: restricted metadata role; AUTH_DATABASE_URL: restricted auth role; MIGRATION_DATABASE_URL: separate migration process only.

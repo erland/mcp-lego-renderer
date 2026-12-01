@@ -1,4 +1,4 @@
-name: DEV-005 MCP and PostgreSQL
+name: DEV-005/006 MCP, OAuth and PostgreSQL
 on:
   push:
   pull_request:
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
-      - name: Install npm lock (DEV-006 initial jose bootstrap)
+      - name: Install committed npm lock
         run: |
           set -euo pipefail
           mkdir -p output
@@ -46,14 +46,7 @@ jobs:
           node --version | tee output/node-version.txt
           npm --version | tee output/npm-version.txt
           test -s package-lock.json
-          if ! node -e 'const p=require("./package.json"),l=require("./package-lock.json");process.exit(l.packages[""].dependencies.jose===p.dependencies.jose?0:1)'; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            echo "BOOTSTRAP_LOCK_REQUIRES_COMMIT" > output/lock-status.txt
-            # Only public npm lock metadata, to transfer the exact generated file once.
-            base64 -w 2000 package-lock.json | sed 's/^/DEV006_LOCK_CHUNK:/'
-          else
-            echo "COMMITTED_LOCK" > output/lock-status.txt
-          fi
+          echo "COMMITTED_LOCK" > output/lock-status.txt
           cp package-lock.json output/package-lock.json
           sha256sum package-lock.json > output/lock-sha256.txt
           npm ci --ignore-scripts --no-audit --no-fund
@@ -92,7 +85,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: dev005-service-evidence-${{ github.run_id }}
+          name: dev006-service-evidence-${{ github.run_id }}
           path: service/output/
           if-no-files-found: warn
           retention-days: 14
