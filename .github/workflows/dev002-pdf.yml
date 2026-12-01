@@ -8,7 +8,7 @@ permissions:
 jobs:
   pdf:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       LDRAW_EXPECTED_SHA256: 5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241
       LDVIEW_EXPECTED_SHA256: f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad
@@ -47,6 +47,16 @@ jobs:
           docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/pdf-poc/output:/out" lego-poc:dev002
           test -s pdf-poc/output/instructions.pdf
           test -s pdf-poc/output/report.json
+      - name: DEV-003 core unit tests and real Linux regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p pdf-poc/output/core
+          mounts=(-v "$PWD/renderer:/src/renderer:ro" -v "$PWD/tests:/src/tests:ro" -v "$PWD/pdf-poc/fixtures:/src/pdf-poc/fixtures:ro")
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -w /src "${mounts[@]}" --entrypoint python3 lego-poc:dev002 -m unittest discover -s tests/core -v 2>&1 | tee pdf-poc/output/core/unit-tests.log
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/pdf-poc/output/core:/out" --entrypoint python3 lego-poc:dev002 /src/tests/core/linux_regression.py /out 2>&1 | tee pdf-poc/output/core/integration.log
+          test -s pdf-poc/output/core/report.json
+          test -s pdf-poc/output/core/instructions.pdf
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

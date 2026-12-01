@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: blocked
+selected_step: DEV-003
+in_progress: DEV-003
 completed_steps:
 - DEV-001
 - DEV-002
@@ -31,8 +31,18 @@ verification:
     regression_run_id: 46613002981
     unit_tests: PASS (3)
     real_pdf: PASS
-    visual_review: PASS (7 pages; black background and tight crops are production improvements)
+    visual_review: PASS (7 pages; black background and tight crops are production
+      improvements)
     evidence: docs/dev-002-verification.md
+  dev003_core:
+    status: PENDING
+    unit_tests: PASS (24 core and layout tests; synthetic catalog and test-image backend)
+    prior_poc_unit_tests: PASS (6)
+    real_png_pdf_regression: NOT_RUN
+    visual_review: NOT_RUN
+    blocker: Local container has no Docker, LDView or official LDraw library. Run
+      updated GitHub Actions on submitted ZIP before completion.
+    evidence: docs/dev-003-verification.md
 next:
   recommended: DEV-003
 execution:
@@ -46,7 +56,7 @@ steps:
     dependencies:
     - DEV-001
   DEV-003:
-    status: PENDING
+    status: BLOCKED
     dependencies:
     - DEV-001
     - DEV-002

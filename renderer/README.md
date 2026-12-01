@@ -1,0 +1,37 @@
+# Renderer core (DEV-003)
+
+Use the library from a private worker, not directly from an MCP client. No CLI, service, network or job dispatcher is introduced here. The original bytes remain the caller's responsibility; the validated result carries their SHA-256. All snapshots are regenerated from typed physical placements and do not contain uploaded comments, commands, embedded definitions or submodel names.
+
+```python
+from renderer import Library, Limits, preflight
+from renderer.adapters import LDView, instructions
+from pathlib import Path
+
+library = Library.load('/opt/ldraw') # trusted hash-pinned official library only
+model = preflight(Path('model.mpd').read_bytes(), library)
+backend = LDView(library, '/private/job/renders')
+backend.render(model.parts) # final-model PNG
+instructions(model, backend, '/private/job/instructions.pdf') # requires actual steps
+```
+
+The caller must provide a private sandbox with networking disabled, fixed official library and job quotas. `LDView` invokes a fixed executable and argument set, uses fresh temporary directories, checks PNG structure, dimensions and margins and caches identical renders within a job. It accepts internal typed references only; it is not an untrusted public API. The PDF adapter consumes the same manifest and uses searchable labels, page splitting, physical-part icons and subassembly icons. PDF is staged before publication. No claim of mechanical buildability. DEV-004 adds the production CLI, job-level memory/output limits and manifest publication.
+
+## Supported dialect and semantics
+
+- UTF-8 LDR and MPD with type-1 placements only, explicit rigid proper transforms (no scale/shear/mirror). MPD names are safe case-insensitive ASCII basenames with `.ldr`/`.mpd`; embedded `.dat`, absolute paths, path separators, URL references, custom geometry, texture and arbitrary meta commands are rejected. Non-executable comments/header metadata and the three legacy fixture LPub page markers are discarded, never passed through. Unknown `!` commands and known stateful directives are rejected; other plain type-0 comments are stripped. More Studio-specific metadata may need explicit allowlist decisions.
+- Direct part references must exist in the trusted official `parts/` index and avoid primitive-name collisions. The locked library's own internal geometry/references are trusted, not reparsed from user input. BOM counts each official library part reference once after submodel expansion, not physical decomposition of an official shortcut/assembly or alias normalization.
+- Color 16 inherits the enclosing placement's color; root default 7 can be supplied explicitly. Type-1 color 24 is rejected, consistent with LDraw format; the trusted library's edge-color geometry remains LDView's responsibility. Only LDConfig palette codes; custom and direct RGB colors are not supported.
+- STEP terminates a nonempty addition; a trailing group is implicit final step. Empty steps are not materialized. ROTSTEP updates the current step view; without additions it changes the next view. REL uses the default matrix, ADD the current matrix, ABS the specified matrix, END resets. Euler order Rx·Ry·Rz as documented in MLCad 2.0; default presentation angles 30°,45°,0°. The math is unit-tested, actual LDView camera interpretation is still a CI/visual gate. No inferred building order: each referenced subassembly's given steps are shown immediately before installation, repeated separately for every instance. Without multiple nonempty steps in any reachable model, PDF fails with BUILD_SEQUENCE_REQUIRED, but final rendering is permitted.
+- Initial limits: 8 MiB, 100000 lines, 4096 characters per line, 500 models, depth 32, 10000 expanded part refs, 200 expanded events, 200000 cumulative/icon part refs, coordinates ≤1000000 LDU. Candidate adapter limits 500 rendered images, 400 pages, 300 s rendering budget and 128–2048 px. Full process/resource isolation and output quota remain DEV-004.
+
+## Verification
+
+From the repository root:
+
+```sh
+python -m unittest discover -s tests/core -v
+```
+
+Parser tests use a synthetic part index, layout tests use intentionally fake images. They are **not** real 3D-render tests. Real gate: `.github/workflows/dev002-pdf.yml` builds the existing pinned DEV-001/002 images, runs previous PDF PoC, then uses the same image offline for new core unit tests and `tests/core/linux_regression.py`. Uploads actual PNG/PDF, page previews, manifests and logs; inspect both fixture PDFs and rotation before marking DEV-003 complete. No new container registry/cache infrastructure in this step.
+
+References: [LDraw file format](https://www.ldraw.org/article/218.html), [MLCad extensions, section 6.1](https://mlcad.lm-software.com/Specification_V2.0.pdf), [LDView command-line preferences](https://trevorsandy.github.io/lpub3d/assets/docs/ldview/Help.html).
