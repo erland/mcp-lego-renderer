@@ -1,0 +1,2 @@
+# DEV-002 verifiering
+Status: IN_PROGRESS; ingen PDF PASS ännu. Första kandidat LPub3D v2.4.9 AppImage, upstream SHA-512, oförändrad DEV-001-bas och signerad APT-snapshot. CLI: --process-export --export-option pdf --preferred-renderer ldview --output-file. Kontrollera faktisk renderer, PDF, samtliga sidor, PLI och BOM mot oberoende fixtureförväntningar. Lås faktisk LPub3D-checksumma efter hämtning. Vid fel reparera samma steg. Ingen Modal.

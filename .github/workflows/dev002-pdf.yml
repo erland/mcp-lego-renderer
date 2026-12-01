@@ -1,0 +1,56 @@
+name: DEV-002 LPub3D Linux
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Acquire verified DEV-001 inputs and LPub3D
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p poc/inputs pdf-poc/output
+          echo "$GITHUB_SHA" > pdf-poc/output/revision.txt
+          asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
+          curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
+          curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
+          cp /etc/ssl/certs/ca-certificates.crt poc/inputs/ca-certificates.crt
+          asset=LPub3D-2.4.9.0.4047_20250109-x86_64.AppImage
+          url="https://github.com/trevorsandy/lpub3d/releases/download/v2.4.9/$asset"
+          curl -fsSL --retry 3 "$url.sha512" -o pdf-poc/output/lpub-upstream.sha512
+          digest=$(grep -Eo '[a-fA-F0-9]{128}' pdf-poc/output/lpub-upstream.sha512)
+          [[ "$digest" =~ ^[a-fA-F0-9]{128}$ ]]
+          curl -fsSL --retry 3 "$url" -o pdf-poc/lpub.AppImage
+          echo "$digest  pdf-poc/lpub.AppImage" | sha512sum -c -
+          echo "LPUB_SHA512=$digest" | tee pdf-poc/output/lpub.env >> "$GITHUB_ENV"
+      - name: Build verified base and PDF extension
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -f poc/Dockerfile -t lego-poc:dev001 poc 2>&1 | tee pdf-poc/output/base-build.log
+          docker build --platform linux/amd64 --build-arg LPUB_SHA512="$LPUB_SHA512" -t lego-poc:dev002 pdf-poc 2>&1 | tee pdf-poc/output/pdf-build.log
+          docker run --rm --entrypoint dpkg-query lego-poc:dev002 -W > pdf-poc/output/packages.txt
+      - name: Real offline PDF and fixture test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint python3 lego-poc:dev002 /pdf-poc/tests.py
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/pdf-poc/output:/out" lego-poc:dev002
+          test -s pdf-poc/output/instructions.pdf
+          test -s pdf-poc/output/report.json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev002-pdf-evidence-${{ github.run_id }}
+          path: pdf-poc/output/
+          if-no-files-found: error
+          retention-days: 14

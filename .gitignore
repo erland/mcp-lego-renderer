@@ -10,3 +10,5 @@ dist/
 poc/inputs/
 poc/output/
 __pycache__/
+pdf-poc/output/
+pdf-poc/lpub.AppImage

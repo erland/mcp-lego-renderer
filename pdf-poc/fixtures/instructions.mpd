@@ -1,0 +1,24 @@
+0 FILE instructions.ldr
+0 DEV-002 brick assembly
+0 Name: instructions.ldr
+0 Author: MCP LEGO Renderer
+0 !LPUB INSERT COVER_PAGE FRONT
+0 STEP
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+1 4 -20 -24 0 1 0 0 0 1 0 0 0 1 3003.dat
+0 ROTSTEP 0 90 0 REL
+1 16 20 -24 0 0 0 1 0 1 0 -1 0 0 stack.ldr
+0 STEP
+0 !LPUB INSERT PAGE
+0 !LPUB INSERT BOM
+0 STEP
+0 NOFILE
+0 FILE stack.ldr
+0 Yellow stack
+0 Name: stack.ldr
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 3004.dat
+0 STEP
+1 14 0 -24 0 1 0 0 0 1 0 0 0 1 3004.dat
+0 STEP
+0 NOFILE
