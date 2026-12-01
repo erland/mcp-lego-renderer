@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: in_progress
-selected_step: DEV-007
-in_progress: DEV-007
+status: ready
+selected_step: null
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -11,6 +11,7 @@ completed_steps:
 - DEV-004
 - DEV-005
 - DEV-006
+- DEV-007
 verification:
   planning_handoff:
     status: PASS
@@ -98,15 +99,29 @@ verification:
     regression_run_ids: [46700583060, 46700582903, 46700582959]
     evidence: docs/dev-006-verification.md
   dev007_files:
-    status: PENDING
-    typescript_build: NOT_RUN
-    native_tls_ssrf: NOT_RUN
-    actual_worker_transfer: NOT_RUN
+    status: PASS
+    typescript_build: PASS
+    native_tls_ssrf: PASS (actual local TLS, simulated DNS, checked socket pinning options)
+    actual_worker_transfer: PASS (three source transports, four real worker artifacts)
+    artifact_integrity: PASS (verified ZIPs, source/manifest and artifact hashes)
+    service_tests: PASS (15 test entries, zero skipped)
+    transfer_tests: PASS (4 test entries, zero skipped)
+    dependency_lock: PASS (unchanged committed npm lock)
+    prior_regressions: PASS
+    live_native_chatgpt: DEFERRED_DEV_012
+    production_egress_storage_hardening: DEFERRED_BEFORE_PUBLIC_DEPLOYMENT
+    verified_head_sha: 9e2f18ecce91d0e948e464e6cb8cf0eae8321f41
+    verified_merge_sha: 2499424c316933c5f2ead8badd7baccd07fabac8
+    service_run_id: 46708038324
+    service_artifact_id: 15520056581
+    worker_run_id: 46708038186
+    worker_artifact_id: 15520656359
+    regression_run_ids: [46708038275, 46708038332]
     evidence: docs/dev-007-verification.md
 next:
-  recommended: DEV-007
+  recommended: DEV-008
 execution:
-  next_action: DEV-007
+  next_action: DEV-008
 steps:
   DEV-001:
     status: COMPLETE
@@ -133,7 +148,7 @@ steps:
     dependencies:
     - DEV-005
   DEV-007:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-006
   DEV-008:
