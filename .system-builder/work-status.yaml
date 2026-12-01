@@ -200,15 +200,26 @@ verification:
     regression_run_ids: [46728483064, 46728483212]
     evidence: docs/dev-011-verification.md
   dev012a_release_readiness:
-    status: PENDING
-    authorization_policy_regression: PASS (CI 46734705287; 36 test entries)
-    release_guard_and_actual_scan: PASS (scan completed, release guard blocks findings)
-    security_findings: BLOCKED (78 HIGH/CRITICAL image findings plus 1 npm package finding; duplicates across tools/images)
+    status: TECHNICALLY_VERIFIED
+    technical_verification: PASS
+    authorization_policy_regression: PASS (36 service entries, zero failed/skipped)
+    release_guard_and_actual_scan: PASS (all three images and npm lock scanned)
+    security_findings: NO_HIGH_CRITICAL_REPORTED (79 previous report entries reduced to 0; npm audit total 0)
+    remaining_findings: 147 MEDIUM and 21 LOW per image; 15 MEDIUM and 1 LOW have fixed versions reported
     security_repair: DEV-012A-REPAIR-02
-    security_repair_verification: PENDING_FULL_CI_WITH_COMMITTED_LOCK
+    security_repair_verification: PASS (all four workflows on 13f7ab9)
     repair: DEV-012A-REPAIR-01
     repair_verification: PASS (all four workflows on b4718e7)
-    license_review: OWNER_APPROVAL_REQUIRED
+    committed_lock: PASS (Fastify 5.12.8; npm ci; verified Git blob af7a319f0a124a0576c365f829ffecc809765c3c)
+    verified_head_sha: 13f7ab986028fff186be19590aab6855241976fc
+    verified_merge_sha: 2a0c2a77b481e12538a60d57ed7870fbf67678cb
+    service_run_id: 46744957963
+    service_artifact_id: 15539427051
+    worker_run_id: 46744958090
+    worker_artifact_id: 15541190008
+    regression_run_ids: [46744957971, 46744958087]
+    release_ready: BLOCKED_PENDING_DISTRIBUTION_APPROVAL_AND_REGISTRY_ACCESS_REVIEW
+    license_review: SOURCE_AND_NOTICE_OBLIGATIONS_NOT_YET_VERIFIED_OWNER_APPROVAL_REQUIRED
     actual_ghcr_publication: NOT_AUTHORIZED
     live_deploy_modal: NOT_AUTHORIZED
     evidence: docs/dev-012a-verification.md
