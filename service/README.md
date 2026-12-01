@@ -12,3 +12,5 @@ npm test
 ```
 
 The CI-generated package-lock.json is committed. CI requires npm ci with this lock; never regenerate it implicitly. For explicit loopback development only, set LEGO_ENABLE_INTERNAL_TEST_AUTH=1, NODE_ENV=test and LEGO_TEST_CREDENTIALS to a JSON array of records with ownerId (UUID) and token (43+ random base64url characters). Then npm run dev:test-server. Bind is fixed 127.0.0.1; no production start script. Use bearer auth on /mcp. Tokens must be generated locally and never checked in. Read-only metadata tools; artifact bytes are not available. See docs/dev-005-verification.md.
+
+Verified: DEV-005 CI #6 (46697015052), real PostgreSQL 16.16 and HTTP MCP, 7/7 test entries, committed-lock npm ci and TypeScript build PASS. This is not a public production authentication endpoint. See final verification evidence.
