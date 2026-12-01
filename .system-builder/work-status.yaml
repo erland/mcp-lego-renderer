@@ -1,0 +1,76 @@
+schema_version: 1
+project: mcp-lego-renderer
+mode: CREATE
+status: blocked
+selected_step: DEV-001
+in_progress: DEV-001
+completed_steps: []
+verification:
+  planning_handoff:
+    status: PASS
+    scope: document and ZIP integrity, step dependencies and state consistency only
+  implementation:
+    status: PENDING
+    local_unit_tests: PASS (3 fixture and image gate tests; no actual geometry)
+    real_render: NOT_RUN
+    blocker: LDView and official LDraw library absent; Docker unavailable; DNS failure;
+      Agent Workspace profile probe internal error
+next:
+  recommended: DEV-001
+execution:
+  next_action: DEV-001
+steps:
+  DEV-001:
+    status: BLOCKED
+    dependencies: []
+  DEV-002:
+    status: PENDING
+    dependencies:
+    - DEV-001
+  DEV-003:
+    status: PENDING
+    dependencies:
+    - DEV-001
+    - DEV-002
+  DEV-004:
+    status: PENDING
+    dependencies:
+    - DEV-003
+  DEV-005:
+    status: PENDING
+    dependencies:
+    - DEV-004
+  DEV-006:
+    status: PENDING
+    dependencies:
+    - DEV-005
+  DEV-007:
+    status: PENDING
+    dependencies:
+    - DEV-006
+  DEV-008:
+    status: PENDING
+    dependencies:
+    - DEV-006
+  DEV-009:
+    status: PENDING
+    dependencies:
+    - DEV-004
+    - DEV-007
+    - DEV-008
+  DEV-010:
+    status: PENDING
+    dependencies:
+    - DEV-009
+  DEV-011:
+    status: PENDING
+    dependencies:
+    - DEV-010
+  DEV-012:
+    status: PENDING
+    dependencies:
+    - DEV-011
+  DEV-013:
+    status: PENDING
+    dependencies:
+    - DEV-012

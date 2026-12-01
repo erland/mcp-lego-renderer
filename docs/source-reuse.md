@@ -1,0 +1,29 @@
+# Källanalys: Blender Workspace
+
+Underlag: bifogad `blender-workspace-main.zip`, SHA-256 `ce395d6fe22ff1fb32692aa55a862e0a1dfcc71a7e7d7f7926fbcf4837e3f9a1`, 350 ZIP-poster. `service/package.json` anger 0.8.0. Läsning av källkod och dokumentation, inte körning. Källprojektet är referens, inte nytt projekts startkod. Bevara original-ZIP separat.
+
+| Område | Faktiskt källstöd (relativt blender-workspace-main/) | Åtgärd |
+|---|---|---|
+| MCP/HTTP | service/src/app.ts; service/src/mcp/project-tools.ts; service/package.json | återanvänd transportmönster och testprinciper, nya lego-verktyg |
+| OAuth | service/src/auth/oauth.ts; google-server.ts; google-store.ts; service/docs/dev-008-google.md; service/docs/dev-008-oauth.md | adaptera scopes, resource, isolerad issuer/DB och nya secrets |
+| Modal accounts | service/src/modal/modal-accounts.ts; modal-token-verifier.ts; service/docs/dev-009-modal-accounts.md | återanvänd krypterad per-owner konto- och verifieringslogik, UI för credentials |
+| Jobs | service/src/jobs/dispatcher.ts; job-repository.ts; modal-executor.ts; job-cancellation.ts; job-diagnostics.ts; service/docs/dev-010-dispatcher.md | förenkla till modell + jobb; granska senare cancellation/heartbeat-kod |
+| Modal | modal_provider/render_runner.py; runner.py; resource_transfer.py; artifact_validation.py; service/src/jobs/modal-render.ts; job-worker/Dockerfile | fast kommando, block_network, kopiera filer, cleanup; byt BLEND till MPD/PDF/PNG |
+| Native fil | service/src/mcp/texture-file-transfer.ts; service/docs/dev-054-native-mcp-texture-transfer.md; service/__tests__/mcp-native-texture-file.test.mjs | generalisera för MPD/LDR; förstärk DNS-rebinding, IPv6 och timeout |
+| PNG till MCP | docs/dev-047-mcp-render-image.md; service/src/mcp/project-tools.ts; service/__tests__/mcp-render-image.test.mjs | returnera faktiska PNG bytes, scope, owner, hash; test i verklig ChatGPT |
+| Artefakter | service/src/storage/artifact-store.ts; render-artifacts.ts; service/docs/artifact-storage.md | immutable modell/resultat, staging, hash; anpassa PDF/CSV; förenkla bort revisioner |
+| Coolify | deploy/coolify.compose.yaml; .github/workflows/release.yml; service/Dockerfile; job-worker/Dockerfile | migrate + API + worker; versionspinnade images och isolerad DB/volym |
+| Test | service/__tests__/oauth.test.mjs; google-login.test.mjs; modal-accounts.test.mjs; dispatcher.test.mjs; mcp-render-image.test.mjs; mcp-native-texture-file.test.mjs | återanvänd regressionsfall selektivt |
+| Blender workspace | blender_workspace_poc/; service/src/scene/; viewer/; model revisions | inte med i MVP; ingen fri Python eller GLB-editor |
+
+Källans compose använder Google-auth, extern PostgreSQL, separat dispatcher och gemensam persistent artefaktvolym. Dokumentationen beskriver intern OAuth-server med Google som upstream, PKCE och egna Ed25519 JWT. Per-owner Modal-token krypteras med AES-GCM enligt källdokumentationen. Bildverktyget är begränsat till 1024×1024 och 4 MiB för direkt MCP-bild; större bilder levereras separat. Källans statusfil redovisar flera uppskjutna liveacceptanser; detta är inte bevis för att ny tjänst eller ens alla gamla flöden är liveverifierade.
+
+Ingen LICENSE-fil identifierades i ZIP. Källan är tillhandahållen av användaren; klarlägg återanvändnings- och publiceringsrätt innan faktisk kod kopieras. Ingen källkod eller hemlighet kopierad i checkpointen. Vid DEV-005–008 dokumenteras filvis proveniens och hash, licens och anpassningar; referens-ZIP bifogas då. Återanvänd inte livekonfiguration, OAuth-klient, signeringsnycklar eller Modal-tokens.
+
+## Externa referenser (teknikval, inte verifierad exekvering)
+- https://www.ldraw.org/docs-main.html — LDraw/MPD-specifikationer
+- https://www.ldraw.org/docs-main/licenses/legal-info.html — licensvillkor
+- https://tcobbs.github.io/ldview/Downloads.html — LDView
+- https://trevorsandy.github.io/lpub3d/ — LPub3D
+- https://trevorsandy.github.io/lpub3d/assets/docs/lpub3d/metacommands.html — layoutmetakommandon
+- https://github.com/musharna/ldraw-mcp — alternativ att utvärdera om nödvändigt; ej beroende i beslutad MVP

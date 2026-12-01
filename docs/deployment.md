@@ -1,0 +1,6 @@
+# Driftsättningsprofil (målbild)
+Coolify Docker Compose med tre services: migrate (one-shot), mcp (port 3000, HTTPS via Coolify) och job-worker (ingen publik port). Extern PostgreSQL med dedikerad DB/user; persistent privat artefaktvolym delad mellan API och worker. Initialt en worker/API replika. Separat Modal app `lego-renderer` i respektive användares konto. Pinna images per release/digest; inga delade hemligheter eller DB med Blender Workspace.
+
+Planerade variabler: PUBLIC_ORIGIN, MCP_AUTH_MODE=google, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_ALLOWED_REDIRECT_ORIGINS, GOOGLE_ALLOWED_EMAILS, OAUTH_SIGNING_KEY, OAUTH_SESSION_SECRET, MODAL_CREDENTIAL_ENCRYPTION_KEY, DATABASE_URL (eller dokumenterad PG-konfiguration), ARTIFACT_ROOT, MODAL_RENDERER_IMAGE, MODAL_APP_NAME. Inga riktiga värden i repo. Skapa nya OAuth callback/config och egen nyckel. Secrets endast i Coolify. Personliga Modal credentials registreras via autentiserad settings, inte MCP.
+
+DEV-011 ska skapa verkliga Dockerfiles, compose och konfigurations/installations/driftinstruktioner, health och CI. Backup DB/volym/nyckel tillsammans; migration failure blockerar startup. Live miljö och kostnadsacceptans först DEV-012. Ingen driftsättning gjord.

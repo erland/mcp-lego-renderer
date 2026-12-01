@@ -1,0 +1,10 @@
+schema_version: 1
+target: coolify-external-postgresql
+status: planned
+services:
+- migrate
+- mcp
+- job-worker
+compute: owner-billed Modal sandbox
+storage: dedicated PostgreSQL and private artifact volume
+live_verified: false

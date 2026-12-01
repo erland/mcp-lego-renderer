@@ -1,0 +1,70 @@
+# Utvecklingsplan
+Ett steg per prompt. DEV-001 är nästa steg. Inga steg är genomförda. Om en obligatorisk gate misslyckas: REPAIR före nästa steg. Vid faktisk implementering granskas scope och verifiering, och status/traceability uppdateras.
+
+## DEV-001 – Linux-rendering PoC
+- Beroenden: Ingen
+- Leverans: Pinnad Linux-image, LDView, officiellt LDraw, syntetisk enkel MPD med delmodell, färg och rotation. Dokumentera kommando, version, licens och reproducerbar körning.
+- Verifiering och done: Verklig PNG med giltig signatur, dimensioner, synliga delar och visuellt rimlig modell; saknad del får inte passera. Mät tid. Ingen Modal.
+
+## DEV-002 – PDF PoC
+- Beroenden: DEV-001
+- Leverans: Testa LPub3D utan interaktivt GUI med fixture innehållande flera STEP, ROTSTEP och delmodell. Dokumentera faktisk CLI och eventuellt Xvfb.
+- Verifiering och done: Verklig PDF, sidor, bilder, dellistor och byggordning granskas; utan steg avvisas. Vid blockerare dokumentera alternativ och gör REPAIR före nästa steg.
+
+## DEV-003 – Renderer core och säker MPD-preflight
+- Beroenden: DEV-001, DEV-002
+- Leverans: Implementera parser och begränsningar, referensupplösning, step manifest, BOM och adaptergränssnitt.
+- Verifiering och done: Tester för färgarv, submodels, cykel, traversal, missing, limits och step consistency; verklig PNG/PDF regression.
+
+## DEV-004 – Produktions-CLI och worker-image
+- Beroenden: DEV-003
+- Leverans: Implementera CLI för PNG, steg, PDF och CSV; manifest, pinning och Docker.
+- Verifiering och done: Lokala real-render tests, integritet och output quotas; ingen nätåtkomst vid rendering.
+
+## DEV-005 – MCP-grund och privat data
+- Beroenden: DEV-004
+- Leverans: Node/TS service, PostgreSQL migration, owner model/job/artifact repos, intern testauth, HTTP MCP. Återanvänd referens efter rättighetskontroll.
+- Verifiering och done: Build och real PostgreSQL/MCP tests; cross-owner negative tests.
+
+## DEV-006 – Google OAuth och inställningar
+- Beroenden: DEV-005
+- Leverans: Återanvänd auth-kod/testfall selektivt; nya scope, issuer/resource, secrets, DB och settings.
+- Verifiering och done: PKCE, nonce, redirect allowlist, expiry, refresh, scope/owner/CSRF tests; live deferred till DEV-012.
+
+## DEV-007 – Filöverföring och artefakthämtning
+- Beroenden: DEV-006
+- Leverans: Native file, text, base64; SSRF-säker bounded fetch, privat immutable storage, download och MCP image.
+- Verifiering och done: E2E transport/owner, tamper, invalid files, redirects/rebinding, exact PNG bytes, PDF download.
+
+## DEV-008 – Personliga Modal-konton
+- Beroenden: DEV-006
+- Leverans: Återanvänd per-owner crypto, verifiering och settings; separat app.
+- Verifiering och done: Encryption/tamper/isolation/CSRF, ingen nyckel i MCP/log, ingen delad token.
+
+## DEV-009 – Modal controller och jobbdispatcher
+- Beroenden: DEV-004, DEV-007, DEV-008
+- Leverans: Jobbclaim, fixed CLI, Modal sandbox network block, transfer, timeout, cancellation, recovery, idempotency.
+- Verifiering och done: Fake SDK och real DB claim, no replay, cleanup, no cost on upload, actual local rendering.
+
+## DEV-010 – MCP-jobbverktyg och enkel portal
+- Beroenden: DEV-009
+- Leverans: Queue/status/cancel, image och PDF download, list/delete, quota/retention, minimal privat UI.
+- Verifiering och done: End-to-end lokalt med stub worker och verklig CLI; korrekta artefakter och fel.
+
+## DEV-011 – CI, release och Coolify
+- Beroenden: DEV-010
+- Leverans: GH Actions push/PR, GHCR versioned images, manual GitHub release trigger, compose migrate gate, docs.
+- Verifiering och done: Build all images, compose validation, migration, no secrets, version pinning, rollback/recovery docs.
+
+## DEV-012 – Liveacceptans
+- Beroenden: DEV-011
+- Leverans: Godkänd Coolify-installation, Google/ChatGPT login, native MPD, en explicit ägarbetald Modal jobbkörning, PNG visual analysis och PDF hämtning.
+- Verifiering och done: Live evidence enligt acceptance; no paid run without authorization.
+
+## DEV-013 – Integration med Modellbyggaren
+- Beroenden: DEV-012
+- Leverans: Kontraktstest med faktisk MPD från LEGO Modellbyggaren; lämna separat change-underlag för byggplan/STEP och visual QA.
+- Verifiering och done: Rendering av riktig export; instruktion från fixture/ny builder när steg finns; ingen hård MCP dependency.
+
+## Efter MVP (separata beslut)
+Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.
