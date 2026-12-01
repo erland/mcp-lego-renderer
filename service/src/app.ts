@@ -43,7 +43,8 @@ export function createInternalApp(repo:Repositories,credentials:unknown) {
   const auth=createTestAuth(credentials);
   const app=Fastify({logger:false,trustProxy:false,bodyLimit:256*1024,requestTimeout:15000});
   app.setErrorHandler((error,request,reply)=>{
-    const status=error.statusCode===413?413:error.statusCode===415?415:400;
+    const code=typeof error==='object'&&error!==null&&'statusCode' in error?error.statusCode:undefined;
+    const status=code===413?413:code===415?415:400;
     reply.code(status).send({error:status===413?'RESOURCE_LIMIT':'INVALID_REQUEST'});
   });
   app.addHook('onRequest',async(req,reply)=>{
@@ -63,6 +64,7 @@ export function createInternalApp(repo:Repositories,credentials:unknown) {
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined});
     let closed=false;
     const finish=()=>{if(closed)return;closed=true;void transport.close().catch(()=>{});void server.close().catch(()=>{});};
+    reply.raw.setHeader('Cache-Control','no-store');
     reply.hijack();
     reply.raw.once('close',finish);
     try {

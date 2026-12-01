@@ -47,6 +47,8 @@ jobs:
           if [[ ! -s package-lock.json ]]; then
             npm install --package-lock-only --ignore-scripts --no-audit --no-fund
             echo "BOOTSTRAP_LOCK_REQUIRES_COMMIT" > output/lock-status.txt
+            # Public registry lock metadata only, for exact transfer through GitHub connector.
+            base64 -w 2000 package-lock.json | sed 's/^/DEV005_LOCK_CHUNK:/'
           else
             echo "COMMITTED_LOCK" > output/lock-status.txt
           fi

@@ -18,3 +18,6 @@ Real GitHub Actions PostgreSQL 16 service, dedicated test-only administrator and
 ## Local verification
 
 Node 22.16.0 and npm 10.9.2 available. npm registry lookup EAI_AGAIN; no local postgres executable or Docker. Real database/MCP and build gates pending CI. Source review and rights check completed, no local dependency install claimed. DEV-006 must not begin before DEV-005 passes.
+
+## REPAIR-01
+First CI #2 (46695603897, job 142814602706): npm bootstrap and npm ci succeeded (81 packages); PostgreSQL 16.16 and runtime role provisioning succeeded. Build failed solely at app.ts line 46 (TS18046, Fastify handler error type unknown), so integration did not execute. Evidence artifact 15514350689, ZIP SHA-256 a6eb4576507b9caa80716f2c626ca4eb82787295b02a4b3861ac6f43ec94b53b; bootstrap lock SHA-256 bfe181b29ee0e547a240863307888f46c6f8c65a2e6dc577d6e1abecf5aa098c, 36980 bytes, registry URLs only. Narrow error type explicitly, set no-store on raw response. Emit base64 chunks of generated public npm lock only on bootstrap so exact bytes can be imported via GitHub connector; compare hash with evidence and commit before final npm ci gate. No secrets printed. No integration PASS claimed.
