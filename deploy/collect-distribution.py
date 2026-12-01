@@ -24,6 +24,25 @@ def notice_paths():
                 continue
             if root.name == "common-licenses" or path.name.lower().startswith(PREFIXES):
                 yield path
+    # Debian packages may share a documentation directory via a symlink.
+    # pathlib.rglob does not traverse symlinked directories; inspect each
+    # installed package's actual copyright path explicitly.
+    packages = subprocess.check_output(
+        ["dpkg-query", "-W", "-f=${binary:Package}\\n"], text=True).splitlines()
+    for package in packages:
+        path = Path("/usr/share/doc") / package.split(":")[0] / "copyright"
+        if path.is_file():
+            yield path
+    # Preserve package metadata and README candidates as evidence, not as
+    # proof that the declared license text or attribution is complete.
+    modules = Path("/srv/lego/node_modules")
+    if modules.is_dir():
+        for manifest in sorted(modules.rglob("package.json")):
+            if manifest.is_file():
+                yield manifest
+                for path in sorted(manifest.parent.iterdir()):
+                    if path.is_file() and path.name.lower().startswith("readme"):
+                        yield path
     library = Path("/opt/ldraw")
     if library.is_dir():
         for path in sorted(library.iterdir()):
@@ -38,7 +57,7 @@ def inside():
     roots = tuple(Path(p) for p in ("/usr/share/doc", "/usr/share/common-licenses",
                   "/usr/local/share/doc/node", "/srv/lego/node_modules", "/opt/ldraw"))
     with tarfile.open(fileobj=sys.stdout.buffer, mode="w|gz") as archive:
-        for path in notice_paths():
+        for path in sorted(set(notice_paths())):
             resolved = path.resolve(strict=True)
             if not any(resolved.is_relative_to(root) for root in roots):
                 raise ValueError(f"Notice target outside allowed directories: {path}")
@@ -55,6 +74,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     records = {}
     source_pairs = set()
+    lock = json.loads((root / "service/package-lock.json").read_text())["packages"]
     for image in IMAGES:
         name = image.replace(":", "-")
         image_id = subprocess.check_output(
@@ -83,7 +103,46 @@ def main():
         assert rows and all(len(row) == 4 and all(row) for row in rows)
         source_pairs.update((row[2], row[3]) for row in rows)
         (out / source_file.name).write_text(data)
+        missing_os = sorted(row[0] for row in rows
+                            if "usr/share/doc/" + row[0].split(":")[0] + "/copyright" not in names)
+        scan = json.loads((out.parent / "security" / (name + ".json")).read_text())
+        assert scan["Metadata"]["ImageID"] == image_id, "Distribution/scan image mismatch"
+        npm_packages = []
+        npm_unmatched = []
+        with tarfile.open(dest, "r:gz") as archive:
+            for result in scan["Results"]:
+                if result.get("Type") != "node-pkg":
+                    continue
+                for package in result.get("Packages") or []:
+                    path = package.get("FilePath", "").lstrip("/")
+                    if not path.startswith("srv/lego/node_modules/") or not path.endswith("/package.json"):
+                        continue
+                    key = path.removeprefix("srv/lego/").removesuffix("/package.json")
+                    if key not in lock:
+                        npm_unmatched.append({"path": path, "version": package.get("Version")})
+                        continue
+                    assert lock[key]["version"] == package["Version"], "Installed npm version differs from lock"
+                    assert path in names, "Missing installed npm metadata"
+                    manifest = json.load(archive.extractfile(path))
+                    assert manifest["version"] == package["Version"]
+                    directory = path.rsplit("/", 1)[0]
+                    direct = sorted(n for n in names if n.rsplit("/", 1)[0] == directory)
+                    notices = [n for n in direct if n.rsplit("/", 1)[1].lower().startswith(PREFIXES)]
+                    readmes = [n for n in direct if n.rsplit("/", 1)[1].lower().startswith("readme")]
+                    npm_packages.append({"path": key, "version": package["Version"],
+                                         "declaredLicense": lock[key].get("license"),
+                                         "noticePaths": notices, "readmeCandidates": readmes,
+                                         "needsManualNoticeReview": not bool(notices)})
+        coverage = {"osPackageCount": len(rows), "osMissingCopyrightPaths": missing_os,
+                    "npmMatchedLockPackageCount": len(npm_packages),
+                    "npmPackages": npm_packages, "npmUnmatchedScanEntries": npm_unmatched}
+        coverage_path = out / (name + ".coverage.json")
+        coverage_path.write_text(json.dumps(coverage, indent=2) + "\\n")
         records[name] = {"imageId": image_id, "noticeCount": len(names),
+                         "osMissingCopyrightPaths": missing_os,
+                         "npmMatchedLockPackageCount": len(npm_packages),
+                         "npmPackagesNeedingNoticeReview": [p["path"] for p in npm_packages if p["needsManualNoticeReview"]],
+                         "coverageSha256": hashlib.sha256(coverage_path.read_bytes()).hexdigest(),
                          "noticeSha256": hashlib.sha256(dest.read_bytes()).hexdigest(),
                          "sourceInventorySha256": hashlib.sha256(source_file.read_bytes()).hexdigest()}
     (out / "source-versions.tsv").write_text(

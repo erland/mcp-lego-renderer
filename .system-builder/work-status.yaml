@@ -220,7 +220,13 @@ verification:
     regression_run_ids: [46744957971, 46744958087]
     release_ready: BLOCKED_PENDING_DISTRIBUTION_APPROVAL_AND_REGISTRY_ACCESS_REVIEW
     license_review: SOURCE_AND_NOTICE_OBLIGATIONS_NOT_YET_VERIFIED_OWNER_APPROVAL_REQUIRED
-    distribution_evidence: PENDING_CI (actual notice archives and exact source inventory; no approval)
+    distribution_evidence: PASS_COLLECTION_WITH_GAPS (130213c, actual notice archives and source inventory)
+    distribution_verified_head_sha: 130213c5d43823e543723aca757062975cebbf05
+    distribution_verified_merge_sha: 3311df9cef100b4c240e8a6c817464779577547e
+    distribution_worker_artifact_id: 15545224478
+    distribution_service_artifact_id: 15544672570
+    distribution_run_ids: [46755896645, 46755896600, 46755896689, 46755896680]
+    distribution_repair: DEV-012A-REPAIR-03_PENDING_CI (explicit OS and npm notice coverage)
     actual_ghcr_publication: NOT_AUTHORIZED
     live_deploy_modal: NOT_AUTHORIZED
     evidence: docs/dev-012a-verification.md
