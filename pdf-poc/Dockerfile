@@ -3,6 +3,8 @@ FROM lego-poc:dev001
 USER root
 ARG LPUB_SHA512
 COPY lpub.AppImage /tmp/lpub.AppImage
+COPY complete.zip /opt/official-complete.zip
+RUN echo "5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241  /opt/official-complete.zip" | sha256sum -c -
 RUN test -n "$LPUB_SHA512" && echo "$LPUB_SHA512  /tmp/lpub.AppImage" | sha512sum -c - && \
     apt-get -o APT::Update::Error-Mode=any update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends poppler-utils libfuse2t64 libdbus-1-3 libnss3 libxss1 libasound2t64 fonts-dejavu-core && \
     chmod +x /tmp/lpub.AppImage && cd /opt && /tmp/lpub.AppImage --appimage-extract >/tmp/extract.log && mv squashfs-root lpub3d && \

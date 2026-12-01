@@ -74,6 +74,7 @@ def manifest():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--renderer", choices=["native", "ldview"], required=True)
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -83,22 +84,28 @@ def main():
         work = Path(tmp)
         home = work/"home"
         home.mkdir()
+        libraries = home / ".local/share/LPub3D Software/lpub3d24/libraries"
+        libraries.mkdir(parents=True)
+        shutil.copyfile("/opt/official-complete.zip", libraries / "complete.zip")
         runtime = work/"runtime"
         runtime.mkdir(mode=0o700)
         model = work/"instructions.mpd"
         shutil.copyfile(FIXTURES/"instructions.mpd", model)
         env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home/".config"),
                    XDG_DATA_HOME=str(home/".local/share"), XDG_RUNTIME_DIR=str(runtime),
-                   LDRAWDIR="/opt/ldraw", LPUB3D_DISABLE_UPDATE_CHECK="1")
+                   LDRAWDIR="/opt/ldraw", LPUB3D_DISABLE_UPDATE_CHECK="1",
+                   QT_XCB_GL_INTEGRATION="xcb_glx", LANG="C.UTF-8")
         pdf = out/"instructions.pdf"
         pdf.unlink(missing_ok=True)
         cmd = ["xvfb-run","-a","-s","-screen 0 1280x1024x24","/opt/lpub3d/AppRun",
-               "--process-export","--export-option","pdf","--preferred-renderer","ldview",
+               "--process-export","--export-option","pdf","--preferred-renderer",args.renderer,
                "--output-file",str(pdf),str(model)]
         (out/"command.json").write_text(json.dumps(cmd,indent=2))
         start=time.monotonic()
         with (out/"lpub.log").open("w") as log:
-            subprocess.run(cmd,cwd=work,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240,check=True)
+            result = subprocess.run(cmd,cwd=work,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
+        print((out/"lpub.log").read_text(errors="replace")[-5000:])
+        result.check_returncode()
         elapsed=time.monotonic()-start
         assert pdf.is_file() and pdf.read_bytes().startswith(b"%PDF-"), "No real PDF"
         info=subprocess.check_output(["pdfinfo",str(pdf)],text=True)
@@ -113,7 +120,7 @@ def main():
             with Image.open(path) as im:
                 rgb=im.convert("RGB")
                 assert ImageChops.difference(rgb,Image.new("RGB",rgb.size,"white")).getbbox(), path
-        report={"status":"AUTOMATED_PASS_VISUAL_REVIEW_PENDING","pages":pages,
+        report={"status":"AUTOMATED_PASS_VISUAL_REVIEW_PENDING","pages":pages,"renderer":args.renderer,
                 "seconds":elapsed,"sha256":hashlib.sha256(pdf.read_bytes()).hexdigest(),"expected":expected}
         (out/"report.json").write_text(json.dumps(report,indent=2))
         print(json.dumps(report,indent=2))

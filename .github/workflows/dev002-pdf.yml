@@ -23,8 +23,9 @@ jobs:
           curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
           curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
           cp /etc/ssl/certs/ca-certificates.crt poc/inputs/ca-certificates.crt
-          asset=LPub3D-2.4.9.0.4047_20250109-x86_64.AppImage
-          url="https://github.com/trevorsandy/lpub3d/releases/download/v2.4.9/$asset"
+          cp poc/inputs/complete.zip pdf-poc/complete.zip
+          asset=LPub3D-2.4.9.86.4133_20250319-x86_64.AppImage
+          url="https://github.com/trevorsandy/lpub3d/releases/download/continuous/$asset"
           curl -fsSL --retry 3 "$url.sha512" -o pdf-poc/output/lpub-upstream.sha512
           digest=$(grep -Eo '[a-fA-F0-9]{128}' pdf-poc/output/lpub-upstream.sha512)
           [[ "$digest" =~ ^[a-fA-F0-9]{128}$ ]]
@@ -43,9 +44,19 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --network none --entrypoint python3 lego-poc:dev002 /pdf-poc/tests.py
-          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/pdf-poc/output:/out" lego-poc:dev002
-          test -s pdf-poc/output/instructions.pdf
-          test -s pdf-poc/output/report.json
+          # Try both explicit renderer modes independently. A passing candidate still requires visual review.
+          passed=0
+          for renderer in native ldview; do
+            mkdir -p "pdf-poc/output/$renderer"
+            if docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/pdf-poc/output/$renderer:/out" lego-poc:dev002 --renderer "$renderer"; then
+              echo "$renderer PASS" | tee -a pdf-poc/output/renderer-results.txt
+              passed=1
+            else
+              echo "$renderer FAIL" | tee -a pdf-poc/output/renderer-results.txt
+              tail -n 50 "pdf-poc/output/$renderer/lpub.log" || true
+            fi
+          done
+          test "$passed" -eq 1
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
