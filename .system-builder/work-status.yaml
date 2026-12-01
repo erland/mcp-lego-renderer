@@ -1,12 +1,13 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: blocked
-selected_step: DEV-003
-in_progress: DEV-003
+status: ready
+selected_step: null
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
+- DEV-003
 verification:
   planning_handoff:
     status: PASS
@@ -35,17 +36,21 @@ verification:
       improvements)
     evidence: docs/dev-002-verification.md
   dev003_core:
-    status: PENDING
-    unit_tests: PASS (24 core and layout tests; synthetic catalog and test-image backend)
-    prior_poc_unit_tests: PASS (6)
-    real_png_pdf_regression: FAIL (CI 46654909002; thumbnail PNG format or size)
-    visual_review: NOT_RUN
-    blocker: REPAIR-01 published for thumbnail size mismatch; real Linux regression and visual review pending.
+    status: PASS
+    unit_tests: PASS (25 in pinned Linux container)
+    prior_poc_regressions: PASS
+    real_png_pdf_regression: PASS
+    visual_review: PASS (both fixture PDFs, 15 pages; all 16 core renders)
+    verified_head_sha: 22930a808b7583827324804036eb819c4c93d980
+    verified_merge_sha: 6b6daa020eb7ecf79d54eb76b29b338dc0f6c30e
+    workflow_run_id: 46663246137
+    artifact_id: 15496655419
+    regression_run_id: 46663246200
     evidence: docs/dev-003-verification.md
 next:
-  recommended: DEV-003
+  recommended: DEV-004
 execution:
-  next_action: DEV-003
+  next_action: DEV-004
 steps:
   DEV-001:
     status: COMPLETE
@@ -55,7 +60,7 @@ steps:
     dependencies:
     - DEV-001
   DEV-003:
-    status: BLOCKED
+    status: COMPLETE
     dependencies:
     - DEV-001
     - DEV-002
