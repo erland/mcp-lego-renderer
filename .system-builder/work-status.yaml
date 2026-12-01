@@ -226,7 +226,14 @@ verification:
     distribution_worker_artifact_id: 15545224478
     distribution_service_artifact_id: 15544672570
     distribution_run_ids: [46755896645, 46755896600, 46755896689, 46755896680]
-    distribution_repair: DEV-012A-REPAIR-03_PENDING_CI (explicit OS and npm notice coverage)
+    distribution_repair: DEV-012A-REPAIR-03_PASS (all four workflows, actual coverage reviewed)
+    distribution_repair_verified_head_sha: e28783f48eac399f221dac77e3fc548262f61be5
+    distribution_repair_verified_merge_sha: 83cf5fb7fb969ad19a597467f29c01109f211535
+    distribution_repair_run_ids: [46761243909, 46761243925, 46761243964, 46761243912]
+    distribution_repair_worker_artifact_id: 15547448355
+    distribution_repair_service_artifact_id: 15546092790
+    distribution_coverage: ALL_OS_COPYRIGHT_PATHS_PRESENT_NPM_REVIEW_DOCUMENTED
+    agent_workspace_rights: OWNER_ASSERTED (named project only; no blanket third-party approval)
     actual_ghcr_publication: NOT_AUTHORIZED
     live_deploy_modal: NOT_AUTHORIZED
     evidence: docs/dev-012a-verification.md
