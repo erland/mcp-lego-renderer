@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: in_progress
+selected_step: DEV-011
+in_progress: DEV-011
 completed_steps:
 - DEV-001
 - DEV-002
@@ -179,6 +179,15 @@ verification:
     worker_artifact_id: 15526479521
     regression_run_ids: [46721678277, 46721678424]
     evidence: docs/dev-010-verification.md
+  dev011_deploy:
+    status: PENDING
+    production_image_build: NOT_RUN
+    compose_migration_restore: NOT_RUN
+    artifact_retention_boundary: NOT_RUN
+    release_guard: NOT_RUN
+    dependency_lock: UNCHANGED_PENDING_CI
+    live_release_coolify_modal: DEFERRED
+    evidence: docs/dev-011-verification.md
 next:
   recommended: DEV-011
 execution:
@@ -227,7 +236,7 @@ steps:
     dependencies:
     - DEV-009
   DEV-011:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - DEV-010
   DEV-012:

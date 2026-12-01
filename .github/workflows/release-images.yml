@@ -1,0 +1,78 @@
+name: Release verified images
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release source and distribution approval
+        env:
+          DISTRIBUTION_APPROVED: ${{ vars.LEGO_DISTRIBUTION_APPROVED }}
+        run: |
+          set -euo pipefail
+          test "$DISTRIBUTION_APPROVED" = 1
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          test "$GITHUB_REF_NAME" = "$(cat VERSION)"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor HEAD origin/main
+  ldview:
+    needs: gate
+    uses: ./.github/workflows/dev001-render.yml
+  pdf:
+    needs: gate
+    uses: ./.github/workflows/dev002-pdf.yml
+  service:
+    needs: gate
+    uses: ./.github/workflows/dev005-service.yml
+  worker:
+    needs: gate
+    uses: ./.github/workflows/dev004-worker.yml
+  publish:
+    needs: [gate, ldview, pdf, service, worker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rebuild pinned images and verify exact candidate
+        run: |
+          set -euo pipefail
+          bash deploy/build-renderer.sh
+          bash deploy/build-services.sh
+          bash deploy/smoke-compose.sh
+      - name: Authenticate to GHCR only after all checks
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish versioned images and digest manifest
+        run: bash deploy/publish-images.sh
+      - name: Attach immutable deployment manifest to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" worker/output/deployment/release-manifest.json --repo "$GITHUB_REPOSITORY"
+      - name: Logout
+        if: always()
+        run: docker logout ghcr.io
+      - name: Release evidence and deployment digests
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-images-${{ github.ref_name }}-${{ github.run_id }}
+          path: worker/output/deployment/
+          if-no-files-found: warn
+          retention-days: 90

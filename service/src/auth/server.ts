@@ -33,7 +33,7 @@ const error=(reply:FastifyReply,status:number,code:string)=>reply.code(status).s
 const clientId=z.string().regex(/^lego_[A-Za-z0-9_-]{43}$/);
 const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1).max(8),token_endpoint_auth_method:z.literal('none').optional(),grant_types:z.array(z.enum(['authorization_code','refresh_token'])).optional(),response_types:z.array(z.literal('code')).optional()});
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
-export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers,modal?:ModalAccounts,lifecycle?:Lifecycle){
+export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers,modal?:ModalAccounts,lifecycle?:Lifecycle,ready?:()=>Promise<void>){
   const app=Fastify({logger:false,trustProxy:false,bodyLimit:256*1024,requestTimeout:15000});
   const host=new URL(config.origin).host;
   const metadata=config.origin+'/.well-known/oauth-protected-resource/mcp';
@@ -61,6 +61,11 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     if(++count>120)return error(reply,429,'temporarily_unavailable');
   });
   app.get('/healthz',async()=>({status:'ok',mode:'oauth',renderer:'not_checked'}));
+  app.get('/readyz',async(_req,reply)=>{
+    if(!ready)return reply.code(503).send({status:'not_ready'});
+    try{await ready();return {status:'ready'};}
+    catch{return reply.code(503).send({status:'not_ready'});}
+  });
   const resourceMetadata=()=>({resource:config.resource,authorization_servers:[config.origin],scopes_supported:[...scopes],bearer_methods_supported:['header']});
   app.get('/.well-known/oauth-protected-resource/mcp',resourceMetadata);
   app.get('/.well-known/oauth-protected-resource',resourceMetadata);

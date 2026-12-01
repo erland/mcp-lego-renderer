@@ -1,10 +1,19 @@
 schema_version: 1
 target: coolify-external-postgresql
-status: planned
+status: candidate
 services:
 - migrate
 - mcp
 - job-worker
 compute: owner-billed Modal sandbox
-storage: dedicated PostgreSQL and private artifact volume
+storage: dedicated PostgreSQL and bounded persistent private filesystem
+platform: linux/amd64
+compose: compose.yaml
+release_workflow: .github/workflows/release-images.yml
+migration_gate: service_completed_successfully
+admission_default: disabled
+dispatch_default: disabled
+runtime_uid: 10001
+provision: deploy/provision.sql
+operations: docs/deployment.md
 live_verified: false

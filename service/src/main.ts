@@ -7,6 +7,7 @@ import {Settings} from './auth/settings.js';
 import {oauthApp} from './auth/server.js';
 import {assertRuntimeRole,Repositories} from './repositories.js';
 import {PrivateStorage} from './files/storage.js';
+import {assertVolumeCapacity} from './ops/volume.js';
 import {localPreflight} from './files/preflight.js';
 import {NativeDownloader} from './files/native.js';
 import {Transfers} from './files/transfer.js';
@@ -34,6 +35,7 @@ async function main(){
     await pool.query('SELECT stored FROM lego.artifacts LIMIT 0');
     const repo=new Repositories(pool);
     const storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE??'');
+    await assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES);
     const inspect=localPreflight(process.env.LEGO_PYTHON??'/usr/bin/python3',process.env.LEGO_INSPECT_SCRIPT??'',process.env.LEGO_LDRAW_DIR??'');
     const hosts=new Set((process.env.LEGO_NATIVE_ALLOWED_HOSTS??'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean));
     // Restrict production egress to explicitly configured file hosts. Empty means no native fetch.
@@ -42,7 +44,13 @@ async function main(){
     const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal');
     const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?releaseSchema.parse({image:process.env.LEGO_WORKER_IMAGE,rendererSourceSha256:process.env.LEGO_RENDERER_SOURCE_SHA256,ldrawSha256:process.env.LEGO_LDRAW_SHA256}):null;
     const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
-    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files,modal,lifecycle);
+    const ready=async()=>{
+      await Promise.all([pool.query('SELECT 1'),authPool.query('SELECT 1'),modalPool.query('SELECT 1'),assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES)]);
+    };
+    await ready();
+    await pool.query('SELECT deleted_at FROM lego.models LIMIT 0');
+    await pool.query('SELECT account_revision FROM lego.jobs LIMIT 0');
+    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files,modal,lifecycle,ready);
     const host=process.env.HOST??'127.0.0.1',port=Number(process.env.PORT??3000);
     if(!['127.0.0.1','0.0.0.0'].includes(host)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid listener');
     if(host==='0.0.0.0'&&process.env.LEGO_TLS_PROXY_READY!=='1')throw Error('Explicit TLS proxy configuration required');

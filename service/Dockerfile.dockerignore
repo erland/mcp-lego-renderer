@@ -1,0 +1,9 @@
+**
+!service/
+!service/package.json
+!service/package-lock.json
+!service/tsconfig.json
+!service/src/
+!service/src/**
+!service/migrations/
+!service/migrations/**

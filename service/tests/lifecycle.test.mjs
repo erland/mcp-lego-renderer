@@ -99,6 +99,35 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     await lifecycle.expireOwner(a.owner);
     assert.equal((await files.upload(a.owner,{name:'After cleanup',text})).sourceBytes,Buffer.byteLength(text));
   });
+  await t.test('artifact-only 30-day boundary preserves fresh models/results and active jobs',async()=>{
+    const a=await setup(),b=await setup();
+    const j=await lifecycle.queue(a.owner,'render',input(a));
+    await lifecycle.cancel(a.owner,j.id);
+    const active=await lifecycle.queue(b.owner,'render',input(b));
+    async function artifact(owner,job,name,media,age,value){
+      const bytes=Buffer.from(value),hash=sha256(bytes),id=randomUUID();
+      await owned(db,owner,async c=>{
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
+        await storage.put(owner,bytes,hash);
+        await c.query("INSERT INTO lego.artifacts(id,owner_id,job_id,file_name,media_type,bytes,sha256,provenance,stored,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,'{}',true,now()-$8::interval)",[id,owner,job,name,media,bytes.length,hash,age]);
+      });
+      return {id,hash,bytes};
+    }
+    const expired=await artifact(a.owner,j.id,'bom.csv','text/csv','30 days 1 minute','part,color,quantity\n3020.dat,1,1\n');
+    const fresh=await artifact(a.owner,j.id,'model.json','application/json','29 days 23 hours 59 minutes','{"fixture":true}');
+    const protectedOld=await artifact(b.owner,active.id,'bom.csv','text/csv','31 days','part,color,quantity\n3020.dat,1,1\n');
+    const r=await lifecycle.expireOwner(a.owner);
+    assert.equal(r.models,0);assert.equal(r.artifacts,1);
+    assert.equal(await files.artifactInfo(a.owner,expired.id),null);
+    await assert.rejects(stat(join(storage.root,a.owner,expired.hash)),e=>e.code==='ENOENT');
+    assert.deepEqual((await files.artifactBytes(a.owner,fresh.id)).data,fresh.bytes);
+    assert.deepEqual((await files.modelBytes(a.owner,a.id)).data,source);
+    assert.equal((await lifecycle.expireOwner(b.owner)).artifacts,0);
+    assert.deepEqual((await files.artifactBytes(b.owner,protectedOld.id)).data,protectedOld.bytes);
+    await lifecycle.cancel(b.owner,active.id);
+    assert.equal((await lifecycle.expireOwner(b.owner)).artifacts,1);
+    assert.deepEqual((await files.modelBytes(b.owner,b.id)).data,source);
+  });
   await t.test('production claim excludes unbound legacy admission',async()=>{
     const a=await setup(),old=await repo.reserveJob(a.owner,{modelId:a.id,kind:'render',options:{views:['iso'],width:1000,height:800},idempotencyKey:'unbound'},release);
     const q=new DispatchQueue(dispatchDb,release,true);

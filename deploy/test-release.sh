@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Exercise release control flow with a fake registry; never call the actual Docker daemon.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/project/deploy" "$work/project/worker/output/deployment" "$work/bin"
+cp deploy/publish-images.sh "$work/project/deploy/"
+cp VERSION "$work/project/"
+cd "$work/project"
+git init -q
+git -c user.name=CI -c user.email=ci@example.test commit --allow-empty -qm fixture
+export GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_REPOSITORY=example/lego-fixture GITHUB_REF_NAME="$(cat VERSION)" GITHUB_EVENT_NAME=release
+export FAKE_LOG="$work/registry.log" FAKE_MODE=normal
+export PATH="$work/bin:$PATH"
+out=worker/output/deployment
+printf '%s\n' '{"status":"PASS"}' > "$out/compose-report.json"
+printf '%s\n' '{"renderer_source_sha256":"fixture-renderer","ldraw_sha256":"fixture-library"}' > "$out/renderer-provenance.json"
+cat > "$work/bin/docker" <<'SH'
+#!/usr/bin/env bash
+set -eu
+printf '%s\n' "$*" >> "$FAKE_LOG"
+if [ "$1 $2" = "manifest inspect" ]; then
+  case "$3" in
+    *@sha256:*) exit 0 ;;
+  esac
+  case "$FAKE_MODE" in
+    existing) exit 0 ;;
+    denied) echo 'denied' >&2; exit 1 ;;
+  esac
+  echo 'manifest unknown' >&2; exit 1
+fi
+if [ "$1" = tag ]; then exit 0; fi
+if [ "$1" = push ]; then
+  printf '%s: digest: sha256:%064d size: 123\n' "$2" 1
+  exit 0
+fi
+exit 2
+SH
+chmod 700 "$work/bin/docker"
+bash deploy/publish-images.sh
+python3 - "$out/release-manifest.json" <<'PY'
+import json,sys
+m=json.load(open(sys.argv[1]))
+assert set(m["images"])=={"api","dispatcher","renderer"}
+assert all("@sha256:" in x["digest"] for x in m["images"].values())
+assert all(x["tag"].endswith(":"+m["version"]) for x in m["images"].values())
+PY
+test "$(grep -c '^push ' "$FAKE_LOG")" = 3
+for mode in existing denied; do
+  : > "$FAKE_LOG"
+  if FAKE_MODE="$mode" bash deploy/publish-images.sh; then exit 1; fi
+  ! grep -q '^push ' "$FAKE_LOG"
+done
+: > "$FAKE_LOG"
+if GITHUB_EVENT_NAME=push bash deploy/publish-images.sh; then exit 1; fi
+if GITHUB_REF_NAME=latest bash deploy/publish-images.sh; then exit 1; fi
+test ! -s "$FAKE_LOG"
+echo 'Release event, version, no overwrite, registry-error fail-closed and digest manifest: PASS'

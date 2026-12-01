@@ -3,7 +3,7 @@
 CREATE. Fristående tjänst för deterministisk rendering av LDraw MPD/LDR och PDF-bygganvisningar. DEV-001 har verifierat verklig Linux-rendering med LDView 4.7. DEV-002 har verifierat faktisk PDF-bygganvisning med LDView och ReportLab. DEV-003 har verifierat den gemensamma renderingskärnan med 25 kärntester, verklig PNG/PDF-regression och visuell acceptans av båda testmodellerna på Linux. DEV-004 produktions-CLI och worker-image är verifierade på Linux med faktiska PNG/PDF/CSV, artefaktmanifest, resurskvoter och cold/warm CI-cache. DEV-005 har verifierat MCP-grund och privat metadata med verklig PostgreSQL/HTTP MCP, ägarisolering och incheckat npm-beroendelås. DEV-006 har verifierat Google OIDC med simulerad upstream, separat OAuth-server, resursbundna JWT, refresh-rotation och privata inställningar i verklig PostgreSQL/HTTP CI med incheckat npm-lås. Liveacceptans och produktionshärdning återstår. DEV-007 har verifierat tre inmatningstransporter, SSRF/TLS-policy, privat immutable storage och byte-exakt leverans av faktiska worker-artefakter via PostgreSQL/OAuth/MCP/HTTP. Live native host/egress och storage-livscykel återstår. DEV-008 har verifierat personliga Modal-konton, owner-bound AES-256-GCM, separat RLS-roll, privat settings/CSRF och MCP-status med verklig PostgreSQL/HTTP och simulerad provider. Faktisk Modal-liveacceptans återstår. DEV-009 har verifierat dispatcher, ägarbunden Modal-controller, fast CLI och säker resultatpublicering med verklig PostgreSQL, simulerad SDK och två faktiska offline Docker-renderingar. Live Modal återstår.
 
 ## Starta nästa utvecklingssteg
-Utgå från aktuell GitHub-branch/PR och `.system-builder/work-status.yaml`. Nästa steg är **DEV-011** enligt `docs/development-plan.md`. Bifoga den ursprungliga `blender-workspace-main.zip` när källåteranvändning behövs. Sätt inte steg till COMPLETE utan verifiering.
+Utgå från aktuell GitHub-branch/PR och `.system-builder/work-status.yaml`. Nästa steg är **DEV-011** (implementation i CI-verifiering) enligt `docs/development-plan.md`. Bifoga den ursprungliga `blender-workspace-main.zip` när källåteranvändning behövs. Sätt inte steg till COMPLETE utan verifiering.
 
 ## Dokument
 - [Funktionsspecifikation](docs/functional-specification.md)
@@ -36,3 +36,5 @@ GitHub-repo: `erland/mcp-lego-renderer`.
 [DEV-009 verifiering](docs/dev-009-verification.md)
 
 DEV-010 har verifierat privat portal, explicita MCP-jobbeställningar, kvoter och retention med verklig PostgreSQL/HTTP MCP och två faktiska offline Docker-renderingar. Se [DEV-010 verifiering](docs/dev-010-verification.md). Inget live Modal-jobb startat.
+
+DEV-011 inför produktionsimages, versionsrelease, Compose, migrationsgrind och drift/recovery. Se [DEV-011 verifiering](docs/dev-011-verification.md) och [driftsättning](docs/deployment.md). Ingen skarp release/deploy eller debiterbar körning.

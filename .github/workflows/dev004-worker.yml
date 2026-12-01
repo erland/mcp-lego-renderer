@@ -3,6 +3,7 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -119,6 +120,15 @@ jobs:
           export TEST_DISPATCH_REPORT="$PWD/../worker/output/dispatch-report.json"
           node --test --test-reporter=spec tests/dispatch.integration.mjs 2>&1 | tee ../worker/output/dispatch-tests.log
           test -s "$TEST_DISPATCH_REPORT"
+      - name: DEV-011 build production images and exercise Compose
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in deploy/*.sh; do bash -n "$script"; done
+          bash deploy/test-release.sh | tee worker/output/release-guard.log
+          bash deploy/build-services.sh
+          bash deploy/smoke-compose.sh
+          test -s worker/output/deployment/compose-report.json
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

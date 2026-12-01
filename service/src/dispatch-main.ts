@@ -4,6 +4,7 @@ import {CredentialCipher} from './modal/credentials.js';
 import {ModalAccounts,assertModalRole} from './modal/accounts.js';
 import {Repositories} from './repositories.js';
 import {PrivateStorage} from './files/storage.js';
+import {assertVolumeCapacity} from './ops/volume.js';
 import {Transfers} from './files/transfer.js';
 import {releaseSchema} from './jobs/contract.js';
 import {DispatchQueue,assertDispatchRole} from './jobs/queue.js';
@@ -31,6 +32,7 @@ async function main(){
     const {Dispatcher}=await import('./jobs/dispatcher.js');
     await assertDispatchRole(pool);await assertModalRole(modalPool);
     const storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE??'');
+    await assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES);
     const files=new Transfers(pool,new Repositories(pool),storage,async()=>{throw Error('Upload disabled in worker');});
     const accounts=new ModalAccounts(modalPool,new CredentialCipher(process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY??''),async()=>{throw Error('Verification disabled in worker');},'');
     const controller=new ModalController(undefined,process.env.LEGO_MODAL_APP??'lego-renderer');
