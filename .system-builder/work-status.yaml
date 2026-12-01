@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: in_progress
+selected_step: DEV-010
+in_progress: DEV-010
 completed_steps:
 - DEV-001
 - DEV-002
@@ -14,7 +14,6 @@ completed_steps:
 - DEV-007
 - DEV-008
 - DEV-009
-- DEV-010
 verification:
   planning_handoff:
     status: PASS
@@ -158,7 +157,10 @@ verification:
     regression_run_ids: [46716057706, 46716057679]
     evidence: docs/dev-009-verification.md
   dev010_portal:
-    status: PASS
+    status: REPAIR_PENDING
+    repair: DEV-010-REPAIR-01
+    failed_followup_run_id: 46720147721
+    repair_verification: PENDING
     typescript_build: PASS
     postgresql_lifecycle: PASS (34 service test entries, six new, zero skipped)
     actual_mcp_portal_dispatch: PASS (two actual offline jobs, authenticated HTTP and MCP)
@@ -177,9 +179,9 @@ verification:
     regression_run_ids: [46719262219, 46719262699]
     evidence: docs/dev-010-verification.md
 next:
-  recommended: DEV-011
+  recommended: DEV-010
 execution:
-  next_action: DEV-011
+  next_action: DEV-010
 steps:
   DEV-001:
     status: COMPLETE
@@ -220,7 +222,7 @@ steps:
     - DEV-007
     - DEV-008
   DEV-010:
-    status: COMPLETE
+    status: IN_PROGRESS
     dependencies:
     - DEV-009
   DEV-011:

@@ -15,7 +15,7 @@ import {Lifecycle} from '../dist/jobs/lifecycle.js';
 import {DispatchQueue} from '../dist/jobs/queue.js';
 const env=['TEST_MIGRATION_DATABASE_URL','TEST_DATABASE_URL','TEST_MODAL_DATABASE_URL','TEST_DISPATCH_DATABASE_URL'];
 for(const name of env)if(!process.env[name])throw Error('Required test environment '+name);
-const release={image:'ghcr.io/example/lego-worker@sha256:'+'a'.repeat(64),rendererSourceSha256:'b'.repeat(64),ldrawSha256:'c'.repeat(64)};
+const release={image:'ghcr.io/example/lego-lifecycle-fixture@sha256:'+'e'.repeat(64),rendererSourceSha256:'f'.repeat(64),ldrawSha256:'c'.repeat(64)};
 const source=Buffer.from('0 fixture\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\n');
 test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'lego-lifecycle-'));

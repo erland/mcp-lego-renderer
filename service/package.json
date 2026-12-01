@@ -10,7 +10,7 @@
     "build": "tsc -p tsconfig.json",
     "db:migrate": "node dist/migrate-cli.js",
     "dev:test-server": "node dist/dev-server.js",
-    "test": "node --test --test-reporter=spec tests/*.test.mjs",
+    "test": "node --test --test-concurrency=1 --test-reporter=spec tests/*.test.mjs",
     "check": "npm run build && npm test",
     "start": "node dist/main.js",
     "dispatch": "node dist/dispatch-main.js"
