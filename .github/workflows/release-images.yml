@@ -19,9 +19,11 @@ jobs:
       - name: Validate release source and distribution approval
         env:
           DISTRIBUTION_APPROVED: ${{ vars.LEGO_DISTRIBUTION_APPROVED }}
+          APPROVED_REVISION: ${{ vars.LEGO_DISTRIBUTION_APPROVED_REVISION }}
         run: |
           set -euo pipefail
           test "$DISTRIBUTION_APPROVED" = 1
+          test "$APPROVED_REVISION" = "$GITHUB_SHA"
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
           test "$GITHUB_REF_NAME" = "$(cat VERSION)"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -41,7 +43,7 @@ jobs:
   publish:
     needs: [gate, ldview, pdf, service, worker]
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     permissions:
       contents: write
       packages: write
@@ -55,6 +57,8 @@ jobs:
           bash deploy/build-renderer.sh
           bash deploy/build-services.sh
           bash deploy/smoke-compose.sh
+          bash deploy/scan-images.sh
+          python3 -c 'import json; d=json.load(open("worker/output/deployment/security/scan-summary.json")); assert d["status"]=="NO_HIGH_CRITICAL_REPORTED" and d["highCriticalTotal"]==0, "Security review blocks release"'
       - name: Authenticate to GHCR only after all checks
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

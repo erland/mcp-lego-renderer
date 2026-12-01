@@ -20,6 +20,10 @@ cat > "$work/bin/docker" <<'SH'
 #!/usr/bin/env bash
 set -eu
 printf '%s\n' "$*" >> "$FAKE_LOG"
+if [ "$1 $2" = "image inspect" ]; then
+  if [ "$FAKE_MODE" = mismatch ]; then printf "sha256:%064d\n" 9; else printf "sha256:%064d\n" 1; fi
+  exit 0
+fi
 if [ "$1 $2" = "manifest inspect" ]; then
   case "$3" in
     *@sha256:*) exit 0 ;;
@@ -38,6 +42,8 @@ fi
 exit 2
 SH
 chmod 700 "$work/bin/docker"
+mkdir -p "$out/security"
+printf '%s\n' '{"status":"NO_HIGH_CRITICAL_REPORTED","highCriticalTotal":0,"images":{"lego-api-dev011":{"imageId":"sha256:0000000000000000000000000000000000000000000000000000000000000001"},"lego-dispatch-dev011":{"imageId":"sha256:0000000000000000000000000000000000000000000000000000000000000001"},"lego-worker-dev004":{"imageId":"sha256:0000000000000000000000000000000000000000000000000000000000000001"}}}' > "$out/security/scan-summary.json"
 bash deploy/publish-images.sh
 python3 - "$out/release-manifest.json" <<'PY'
 import json,sys
@@ -47,7 +53,7 @@ assert all("@sha256:" in x["digest"] for x in m["images"].values())
 assert all(x["tag"].endswith(":"+m["version"]) for x in m["images"].values())
 PY
 test "$(grep -c '^push ' "$FAKE_LOG")" = 3
-for mode in existing denied; do
+for mode in existing denied mismatch; do
   : > "$FAKE_LOG"
   if FAKE_MODE="$mode" bash deploy/publish-images.sh; then exit 1; fi
   ! grep -q '^push ' "$FAKE_LOG"
@@ -55,5 +61,8 @@ done
 : > "$FAKE_LOG"
 if GITHUB_EVENT_NAME=push bash deploy/publish-images.sh; then exit 1; fi
 if GITHUB_REF_NAME=latest bash deploy/publish-images.sh; then exit 1; fi
+test ! -s "$FAKE_LOG"
+printf '%s\n' '{"status":"REVIEW_REQUIRED","highCriticalTotal":1}' > "$out/security/scan-summary.json"
+if bash deploy/publish-images.sh; then exit 1; fi
 test ! -s "$FAKE_LOG"
 echo 'Release event, version, no overwrite, registry-error fail-closed and digest manifest: PASS'

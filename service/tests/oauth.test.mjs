@@ -84,9 +84,10 @@ test('DEV-006 real OAuth, PostgreSQL and simulated upstream OIDC',async t=>{
   await new Promise(r=>google.listen(0,'127.0.0.1',r));
   const upstream='http://127.0.0.1:'+google.address().port;
   const provider=googleProvider(cfg.google,{authorize:upstream+'/authorize',token:upstream+'/token',keys:createRemoteJWKSet(new URL(upstream+'/jwks'))});
-  const store=new AuthStore(authDb),tokens=await Tokens.create(store,origin,resource,cfg.key),settings=new Settings(db),repo=new Repositories(db);
+  const store=new AuthStore(authDb,true);await store.initializePolicy(cfg.google.allowedEmails,cfg.redirects);
+  const tokens=await Tokens.create(store,origin,resource,cfg.key),settings=new Settings(db),repo=new Repositories(db);
   app=oauthApp(cfg,store,tokens,provider,settings,repo);
-  const base=await app.listen({host:'127.0.0.1',port:0});
+  let base=await app.listen({host:'127.0.0.1',port:0});
   function call(path,opts={}){return http(base,path,{...opts,headers:{host:new URL(origin).host,...opts.headers}});}
   function form(path,values,headers={}){return call(path,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams(values).toString()});}
   function json(path,values,headers={}){return call(path,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(values)});}
@@ -260,4 +261,60 @@ test('DEV-006 real OAuth, PostgreSQL and simulated upstream OIDC',async t=>{
     await admin.query("UPDATE lego_auth.grants SET expires_at=now()-interval '1 second' WHERE id=$1",[decodeJwt(expired.access_token).grant_id]);
     assert.equal((await rpc(expired.access_token)).status,401);assert.equal((await refresh(expired.refresh_token)).status,400);
   });
+  await t.test('changed allowlist revokes cookies, grants, pending codes and old replicas; same policy preserves sessions',async()=>{
+    // New HTTP instance starts with a fresh pilot rate counter, same policy/database.
+    await app.close();app=oauthApp(cfg,store,tokens,provider,settings,repo);
+    base=await app.listen({host:'127.0.0.1',port:0});
+    const a=await login('lego:read','alpha'),b=await login('lego:read','bravo');
+    const pending=await completeLogin(await begin()),code=(await approve(pending)).get('code');
+    const consent=await completeLogin(await begin()),flow=await begin();
+    const same=new AuthStore(authDb,true);
+    await same.initializePolicy(new Set([...cfg.google.allowedEmails].reverse()),new Set([...cfg.redirects].reverse()));
+    assert.equal(await same.policyCurrent(),true);
+    assert.equal((await rpc(a.access_token)).status,200);
+    assert.equal((await call('/settings',{headers:{cookie:b.session}})).status,200);
+    const narrowed=new AuthStore(authDb,true);
+    await narrowed.initializePolicy(new Set(['alpha@example.test']),cfg.redirects);
+    assert.equal(await store.policyCurrent(),false);
+    assert.equal(await narrowed.policyCurrent(),true);
+    assert.equal(await same.policyCurrent(),false);
+    for(const x of [a,b]){
+      assert.equal((await rpc(x.access_token)).status,401);
+      assert.match((await call('/settings',{headers:{cookie:x.session}})).text,/Sign in with Google/);
+      const refreshed=await form('/token',{grant_type:'refresh_token',client_id:client,resource,refresh_token:x.refresh_token});
+      assert.equal(refreshed.status,400);
+      assert.equal(await narrowed.rotate(x.refresh_token,client,resource),null);
+    }
+    assert.equal((await exchange(pending,code)).status,400);
+    assert.equal(await narrowed.exchange(code,client,redirect,challenge(pending.verifier),resource),null);
+    assert.equal((await approveReplay(consent)).status,403);
+    assert.equal((await call(flow.callback,{headers:{cookie:flow.flow}})).status,400);
+    await assert.rejects(store.login(GOOGLE_ISSUER,'google-alpha',null),/Authorization policy changed/);
+    // Restart with narrowed policy and actual mocked OIDC over HTTP.
+    const limited=configuration({...env,GOOGLE_ALLOWED_EMAILS:'alpha@example.test'});
+    const limitedProvider=googleProvider(limited.google,{authorize:upstream+'/authorize',token:upstream+'/token',keys:createRemoteJWKSet(new URL(upstream+'/jwks'))});
+    const limitedTokens=await Tokens.create(narrowed,origin,resource,cfg.key);
+    await app.close();app=oauthApp(limited,narrowed,limitedTokens,limitedProvider,settings,repo);
+    base=await app.listen({host:'127.0.0.1',port:0});
+    mode='bravo';const denied=await begin();
+    assert.equal((await call(denied.callback,{headers:{cookie:denied.flow}})).status,401);
+    const newSession=await login('lego:read','alpha');
+    assert.equal(decodeJwt(newSession.access_token).sub,ownerA);
+    assert.equal((await rpc(newSession.access_token)).status,200);
+    const newCookie=newSession.session.split('=')[1];
+    assert.equal(await narrowed.session(newCookie),ownerA);
+    assert.equal(await store.session(newCookie),undefined);
+    // Re-adding an address must not make old credentials or stale instances valid.
+    const readded=new AuthStore(authDb,true);
+    await readded.initializePolicy(cfg.google.allowedEmails,cfg.redirects);
+    assert.equal(await store.policyCurrent(),false);
+    assert.equal(await narrowed.policyCurrent(),false);
+    assert.equal(await readded.session(newCookie),undefined);
+    assert.equal(await readded.rotate(b.refresh_token,client,resource),null);
+    const relogin=await readded.login(GOOGLE_ISSUER,'google-bravo',null);
+    assert.equal(relogin.owner,ownerB);
+    assert.equal(await readded.session(relogin.session),ownerB);
+    assert.equal((await authDb.query('SELECT count(*)::int AS n FROM lego_auth.policy')).rows[0].n,1);
+  });
+
 });

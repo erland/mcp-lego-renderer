@@ -10,15 +10,46 @@ export async function assertAuthRole(pool:Pool) {
   const r=(await pool.query("SELECT current_user AS role,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb FROM pg_roles WHERE rolname=current_user")).rows[0];
   if(!r||r.role!=='lego_auth_runtime'||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb)throw Error('Restricted auth role required');
   const q=(await pool.query("SELECT count(*)::int AS n,count(*) FILTER (WHERE pg_has_role(current_user,c.relowner,'MEMBER'))::int AS owned FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='lego_auth' AND c.relkind='r'")).rows[0];
-  if(q.n!==8||q.owned!==0)throw Error('Auth schema missing or auth role owns tables');
+  if(q.n!==9||q.owned!==0)throw Error('Auth schema missing or auth role owns tables');
   const p=(await pool.query("SELECT has_schema_privilege(current_user,'lego','USAGE') AS metadata_access")).rows[0];
   if(p.metadata_access)throw Error('Auth role must not access metadata schema');
 }
 export class AuthStore {
-  constructor(private readonly pool:Pool){}
-  private async tx<T>(fn:(c:PoolClient)=>Promise<T>):Promise<T>{
+  private epoch:string|null=null;
+  constructor(private readonly pool:Pool,private readonly enforcePolicy=process.env.NODE_ENV!=='test'){
+    if(!enforcePolicy&&process.env.NODE_ENV!=='test')throw Error('Policy enforcement required');
+  }
+  // Single API deployment: stop all old replicas before changing configuration.
+  // An epoch (rather than only a hash) prevents resurrection on A -> B -> A.
+  async initializePolicy(emails:ReadonlySet<string>,redirects:ReadonlySet<string>){
+    if(!emails.size||!redirects.size)throw Error('Empty authorization policy');
+    const digest=hash(JSON.stringify({version:1,emails:[...emails].sort(),redirects:[...redirects].sort()}));
+    const epoch=await this.tx(async c=>{
+      await c.query('SELECT pg_advisory_xact_lock(17439001,12001)');
+      const old=(await c.query('SELECT digest,epoch FROM lego_auth.policy WHERE singleton=true')).rows[0];
+      if(old?.digest===digest)return old.epoch as string;
+      const next=randomUUID();
+      await c.query('DELETE FROM lego_auth.sessions');
+      await c.query('DELETE FROM lego_auth.codes');
+      await c.query('DELETE FROM lego_auth.flows');
+      await c.query('UPDATE lego_auth.grants SET revoked_at=now() WHERE revoked_at IS NULL');
+      await c.query('INSERT INTO lego_auth.policy(singleton,digest,epoch) VALUES(true,$1,$2) ON CONFLICT(singleton) DO UPDATE SET digest=EXCLUDED.digest,epoch=EXCLUDED.epoch',[digest,next]);
+      return next;
+    },true);
+    this.epoch=epoch;
+  }
+  private async guard(c:PoolClient){
+    if(!this.enforcePolicy)return;
+    await c.query('SELECT pg_advisory_xact_lock_shared(17439001,12001)');
+    if(!this.epoch||(await c.query('SELECT 1 FROM lego_auth.policy WHERE singleton=true AND epoch=$1',[this.epoch])).rowCount!==1)throw Error('Authorization policy changed');
+  }
+  async policyCurrent(){
+    if(!this.enforcePolicy)return true;
+    return !!this.epoch&&(await this.pool.query('SELECT 1 FROM lego_auth.policy WHERE singleton=true AND epoch=$1',[this.epoch])).rowCount===1;
+  }
+  private async tx<T>(fn:(c:PoolClient)=>Promise<T>,initialize=false):Promise<T>{
     const c=await this.pool.connect();let destroy=false;
-    try{await c.query('BEGIN');await c.query("SET LOCAL statement_timeout='5s'");const r=await fn(c);await c.query('COMMIT');return r;}
+    try{await c.query('BEGIN');await c.query("SET LOCAL statement_timeout='5s'");if(!initialize)await this.guard(c);const r=await fn(c);await c.query('COMMIT');return r;}
     catch(e){try{await c.query('ROLLBACK');}catch{destroy=true;}throw e;}
     finally{c.release(destroy);}
   }
@@ -45,7 +76,7 @@ export class AuthStore {
     return {state,browser,nonce,verifier};
   }
   async consumeFlow(state:string,browser:string){
-    return (await this.pool.query('DELETE FROM lego_auth.flows WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>now() RETURNING nonce,upstream_verifier,request',[hash(state),hash(browser)])).rows[0]??null;
+    return this.tx(async c=>(await c.query('DELETE FROM lego_auth.flows WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>now() RETURNING nonce,upstream_verifier,request',[hash(state),hash(browser)])).rows[0]??null);
   }
   async login(issuer:string,subject:string,req:Authorization|null){
     const session=opaque(),consent=opaque();
@@ -62,7 +93,7 @@ export class AuthStore {
     });
     return {owner,session,consent:req?consent:null};
   }
-  async session(token:string){return (await this.pool.query('SELECT owner_id FROM lego_auth.sessions WHERE token_hash=$1 AND expires_at>now()',[hash(token)])).rows[0]?.owner_id as string|undefined;}
+  async session(token:string){return (await this.pool.query('SELECT owner_id FROM lego_auth.sessions WHERE token_hash=$1 AND expires_at>now() AND (NOT $2::boolean OR EXISTS (SELECT 1 FROM lego_auth.policy WHERE singleton=true AND epoch=$3))',[hash(token),this.enforcePolicy,this.epoch])).rows[0]?.owner_id as string|undefined;}
   async logout(token:string){await this.pool.query('DELETE FROM lego_auth.sessions WHERE token_hash=$1',[hash(token)]);}
   async consent(token:string,session:string,owner:string,approve:boolean){
     return this.tx(async c=>{
@@ -107,7 +138,7 @@ export class AuthStore {
     });
   }
   async activeGrant(id:string,owner:string,client:string,scope:string,resource:string){
-    return (await this.pool.query('SELECT id FROM lego_auth.grants WHERE id=$1 AND owner_id=$2 AND client_id=$3 AND scope=$4 AND resource=$5 AND revoked_at IS NULL AND expires_at>now()',[id,owner,client,scope,resource])).rowCount===1;
+    return (await this.pool.query('SELECT id FROM lego_auth.grants WHERE id=$1 AND owner_id=$2 AND client_id=$3 AND scope=$4 AND resource=$5 AND revoked_at IS NULL AND expires_at>now() AND (NOT $6::boolean OR EXISTS (SELECT 1 FROM lego_auth.policy WHERE singleton=true AND epoch=$7))',[id,owner,client,scope,resource,this.enforcePolicy,this.epoch])).rowCount===1;
   }
   async revoke(token:string,client:string){
     await this.pool.query('UPDATE lego_auth.grants SET revoked_at=now() WHERE client_id=$1 AND revoked_at IS NULL AND id IN (SELECT grant_id FROM lego_auth.refresh WHERE token_hash=$2)',[client,hash(token)]);

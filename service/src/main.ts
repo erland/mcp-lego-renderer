@@ -30,7 +30,9 @@ async function main(){
     await assertRuntimeRole(pool);await assertAuthRole(authPool);await assertModalRole(modalPool);
     const check=await pool.query("SELECT relrowsecurity,relforcerowsecurity,pg_has_role(current_user,relowner,'MEMBER') AS can_own FROM pg_class WHERE oid='lego.settings'::regclass");
     if(check.rowCount!==1||!check.rows[0].relrowsecurity||!check.rows[0].relforcerowsecurity||check.rows[0].can_own)throw Error('Settings isolation missing');
-    const store=new AuthStore(authPool),tokens=await Tokens.create(store,cfg.origin,cfg.resource,cfg.key);
+    const store=new AuthStore(authPool,true);
+    // Validate signing material before changing the persistent access policy.
+    const tokens=await Tokens.create(store,cfg.origin,cfg.resource,cfg.key);
     await pool.query('SELECT source_stored,validation_summary FROM lego.models LIMIT 0');
     await pool.query('SELECT stored FROM lego.artifacts LIMIT 0');
     const repo=new Repositories(pool);
@@ -46,14 +48,16 @@ async function main(){
     const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
     const ready=async()=>{
       await Promise.all([pool.query('SELECT 1'),authPool.query('SELECT 1'),modalPool.query('SELECT 1'),assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES)]);
+      if(!await store.policyCurrent())throw Error('Authorization policy changed');
     };
-    await ready();
     await pool.query('SELECT deleted_at FROM lego.models LIMIT 0');
     await pool.query('SELECT account_revision FROM lego.jobs LIMIT 0');
     const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files,modal,lifecycle,ready);
     const host=process.env.HOST??'127.0.0.1',port=Number(process.env.PORT??3000);
     if(!['127.0.0.1','0.0.0.0'].includes(host)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid listener');
     if(host==='0.0.0.0'&&process.env.LEGO_TLS_PROXY_READY!=='1')throw Error('Explicit TLS proxy configuration required');
+    await store.initializePolicy(cfg.google.allowedEmails,cfg.redirects);
+    await ready();
     await app.listen({host,port});console.log('LEGO OAuth service listening');
     let maintenance:Promise<unknown>|undefined;
     const sweep=()=>{if(!maintenance)maintenance=lifecycle.sweepBatch().then(r=>{if(r.failed)console.error('Retention cleanup needs retry');},()=>{console.error('Retention cleanup needs retry');}).finally(()=>{maintenance=undefined;});};

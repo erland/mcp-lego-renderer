@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: in_progress
+selected_step: DEV-012A
+in_progress: DEV-012A
 completed_steps:
 - DEV-001
 - DEV-002
@@ -199,10 +199,18 @@ verification:
     worker_artifact_id: 15531098438
     regression_run_ids: [46728483064, 46728483212]
     evidence: docs/dev-011-verification.md
+  dev012a_release_readiness:
+    status: PENDING
+    authorization_policy_regression: NOT_RUN
+    release_guard_and_actual_scan: NOT_RUN
+    license_review: OWNER_APPROVAL_REQUIRED
+    actual_ghcr_publication: NOT_AUTHORIZED
+    live_deploy_modal: NOT_AUTHORIZED
+    evidence: docs/dev-012a-verification.md
 next:
-  recommended: DEV-012
+  recommended: DEV-012A
 execution:
-  next_action: DEV-012
+  next_action: DEV-012A
 steps:
   DEV-001:
     status: COMPLETE
@@ -251,7 +259,7 @@ steps:
     dependencies:
     - DEV-010
   DEV-012:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - DEV-011
   DEV-013:
