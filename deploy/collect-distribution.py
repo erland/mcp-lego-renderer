@@ -137,7 +137,8 @@ def main():
                     "npmMatchedLockPackageCount": len(npm_packages),
                     "npmPackages": npm_packages, "npmUnmatchedScanEntries": npm_unmatched}
         coverage_path = out / (name + ".coverage.json")
-        coverage_path.write_text(json.dumps(coverage, indent=2) + "\\n")
+        coverage_path.write_text(json.dumps(coverage, indent=2) + "\n")
+        assert json.loads(coverage_path.read_text()) == coverage
         records[name] = {"imageId": image_id, "noticeCount": len(names),
                          "osMissingCopyrightPaths": missing_os,
                          "npmMatchedLockPackageCount": len(npm_packages),
