@@ -61,6 +61,7 @@ requirements:
     - AC-008
   FR-010:
     steps:
+    - DEV-004
     - DEV-009
     - DEV-010
     acceptance:

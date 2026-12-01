@@ -1,13 +1,14 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: in_progress
-selected_step: DEV-004
-in_progress: DEV-004
+status: ready
+selected_step: null
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
 - DEV-003
+- DEV-004
 verification:
   planning_handoff:
     status: PASS
@@ -48,14 +49,28 @@ verification:
     regression_run_id: 46663246200
     evidence: docs/dev-003-verification.md
   dev004_worker:
-    status: PENDING
-    real_cli_regression: NOT_RUN
-    visual_review: NOT_RUN
+    status: PASS
+    unit_tests: PASS (10 in pinned Linux worker, both attempts)
+    prior_poc_regressions: PASS
+    real_cli_regression: PASS (16 cases, including 4 expected failures)
+    artifact_integrity: PASS (27 files in 12 manifests per attempt)
+    visual_review: PASS (11 PNGs, 15 PDF pages; warm PDF pixels and text identical)
+    output_quota: PASS (no result directory on failure)
+    isolation: PASS (restricted Docker configuration; saturation tests pending)
+    cache: PASS (cold save, warm restore on identical key)
+    verified_head_sha: 1185968514bccf1cd7bcb1341f0e3ee14f6aa4ff
+    verified_merge_sha: 7b4786cb2f59be938fd0510fc52045b1a1e56623
+    workflow_run_id: 46687428568
+    cold_job_id: 142785155469
+    cold_artifact_id: 15509617254
+    warm_job_id: 142807365995
+    warm_artifact_id: 15511823640
+    regression_run_ids: [46687428650, 46687429469]
     evidence: docs/dev-004-verification.md
 next:
-  recommended: DEV-004
+  recommended: DEV-005
 execution:
-  next_action: DEV-004
+  next_action: DEV-005
 steps:
   DEV-001:
     status: COMPLETE
@@ -70,7 +85,7 @@ steps:
     - DEV-001
     - DEV-002
   DEV-004:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-003
   DEV-005:
