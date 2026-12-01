@@ -1,11 +1,12 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: in_progress
-selected_step: DEV-002
-in_progress: DEV-002
+status: ready
+selected_step: null
+in_progress: null
 completed_steps:
 - DEV-001
+- DEV-002
 verification:
   planning_handoff:
     status: PASS
@@ -20,16 +21,28 @@ verification:
     artifact_id: 15459365035
     visual_review: PASS for PoC (tight framing is a production improvement)
     evidence: docs/dev-001-verification.md
+  dev002_pdf:
+    status: PASS
+    scope: trusted fixture PoC only; production parser and general rotations pending
+    verified_head_sha: 1839442ae6890a8496937d2d7872d44d44f93c9c
+    verified_merge_sha: 6080a47ae4ebcc8bf8486915c5e0199fb7532ec5
+    workflow_run_id: 46613001932
+    artifact_id: 15470646297
+    regression_run_id: 46613002981
+    unit_tests: PASS (3)
+    real_pdf: PASS
+    visual_review: PASS (7 pages; black background and tight crops are production improvements)
+    evidence: docs/dev-002-verification.md
 next:
-  recommended: DEV-002
+  recommended: DEV-003
 execution:
-  next_action: DEV-002
+  next_action: DEV-003
 steps:
   DEV-001:
     status: COMPLETE
     dependencies: []
   DEV-002:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-001
   DEV-003:

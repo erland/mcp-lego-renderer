@@ -1,9 +1,9 @@
 # MCP LEGO Renderer
 
-CREATE. Fristående tjänst för deterministisk rendering av LDraw MPD/LDR och PDF-bygganvisningar. DEV-001 har verifierat verklig Linux-rendering med LDView 4.7. Produktionsmotor, PDF och MCP-tjänst återstår.
+CREATE. Fristående tjänst för deterministisk rendering av LDraw MPD/LDR och PDF-bygganvisningar. DEV-001 har verifierat verklig Linux-rendering med LDView 4.7. DEV-002 har verifierat faktisk PDF-bygganvisning med LDView och ReportLab. Produktionsmotor och MCP-tjänst återstår.
 
 ## Starta nästa utvecklingssteg
-Utgå från aktuell GitHub-branch/PR och `.system-builder/work-status.yaml`. Nästa steg är **DEV-002** enligt `docs/development-plan.md`. Bifoga den ursprungliga `blender-workspace-main.zip` när källåteranvändning behövs. Sätt inte steg till COMPLETE utan verifiering.
+Utgå från aktuell GitHub-branch/PR och `.system-builder/work-status.yaml`. Nästa steg är **DEV-003** enligt `docs/development-plan.md`. Bifoga den ursprungliga `blender-workspace-main.zip` när källåteranvändning behövs. Sätt inte steg till COMPLETE utan verifiering.
 
 ## Dokument
 - [Funktionsspecifikation](docs/functional-specification.md)
@@ -18,3 +18,5 @@ Utgå från aktuell GitHub-branch/PR och `.system-builder/work-status.yaml`. Nä
 GitHub-repo: `erland/mcp-lego-renderer`.
 
 [DEV-001 verifiering](docs/dev-001-verification.md) · [Lokal PoC](poc/README.md)
+
+[DEV-002 verifiering](docs/dev-002-verification.md) · [PDF PoC](pdf-poc/README.md)
