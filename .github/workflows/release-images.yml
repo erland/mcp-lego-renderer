@@ -58,6 +58,7 @@ jobs:
           bash deploy/build-services.sh
           bash deploy/smoke-compose.sh
           bash deploy/scan-images.sh
+          python3 deploy/collect-distribution.py
           python3 -c 'import json; d=json.load(open("worker/output/deployment/security/scan-summary.json")); assert d["status"]=="NO_HIGH_CRITICAL_REPORTED" and d["highCriticalTotal"]==0, "Security review blocks release"'
       - name: Authenticate to GHCR only after all checks
         env:

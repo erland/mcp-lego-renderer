@@ -131,6 +131,8 @@ jobs:
           test -s worker/output/deployment/compose-report.json
       - name: DEV-012A scan actual local images (report, no publish)
         run: bash deploy/scan-images.sh
+      - name: DEV-012A collect actual distribution notices and source inventory
+        run: python3 deploy/collect-distribution.py
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

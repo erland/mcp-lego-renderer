@@ -220,6 +220,7 @@ verification:
     regression_run_ids: [46744957971, 46744958087]
     release_ready: BLOCKED_PENDING_DISTRIBUTION_APPROVAL_AND_REGISTRY_ACCESS_REVIEW
     license_review: SOURCE_AND_NOTICE_OBLIGATIONS_NOT_YET_VERIFIED_OWNER_APPROVAL_REQUIRED
+    distribution_evidence: PENDING_CI (actual notice archives and exact source inventory; no approval)
     actual_ghcr_publication: NOT_AUTHORIZED
     live_deploy_modal: NOT_AUTHORIZED
     evidence: docs/dev-012a-verification.md
