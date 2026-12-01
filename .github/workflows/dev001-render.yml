@@ -17,13 +17,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Acquire and record dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p poc/inputs poc/output
+          printf 'Revision: %s\n' "$GITHUB_SHA" > poc/output/ci-revision.txt
           asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
-          curl -fsSL --retry 3 https://api.github.com/repos/tcobbs/ldview/releases/tags/v4.7 -o /tmp/release.json
-          digest=$(jq -er --arg n "$asset" '.assets[] | select(.name==$n) | .digest | select(test("^sha256:[a-f0-9]{64}$"))' /tmp/release.json)
+          curl --fail-with-body --silent --show-error --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' https://api.github.com/repos/tcobbs/ldview/releases/tags/v4.7 -o poc/output/ldview-release.json
+          digest=$(jq -er --arg n "$asset" '.assets[] | select(.name==$n) | .digest | select(test("^sha256:[a-f0-9]{64}$"))' poc/output/ldview-release.json)
           curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
           echo "${digest#sha256:}  poc/inputs/$asset" | sha256sum -c -
           curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
@@ -37,6 +40,7 @@ jobs:
             base=$(docker image inspect ubuntu:24.04 --format '{{index .RepoDigests 0}}')
           fi
           [[ "$base" =~ ^ubuntu@sha256:[a-f0-9]{64}$ ]]
+          printf 'APT_SNAPSHOT=20261130T000000Z\n' > poc/output/apt-snapshot.env
           printf 'BASE_IMAGE=%s\nLDVIEW_SHA256=%s\nLDRAW_SHA256=%s\n' "$base" "${digest#sha256:}" "$ldraw" | tee poc/output/dependencies.env >> "$GITHUB_ENV"
           if [[ -z "$LDRAW_EXPECTED_SHA256" || -z "$BASE_EXPECTED" ]]; then
             echo 'BOOTSTRAP: observed hashes require review and locking before completion' | tee poc/output/lock-status.txt
@@ -49,9 +53,12 @@ jobs:
           set -euo pipefail
           docker build --platform linux/amd64 -f poc/Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg LDVIEW_SHA256="$LDVIEW_SHA256" --build-arg LDRAW_SHA256="$LDRAW_SHA256" -t lego-poc:dev001 poc 2>&1 | tee poc/output/build.log
           docker run --rm --entrypoint dpkg-query lego-poc:dev001 -W > poc/output/packages.txt
+          cat poc/output/dependencies.env poc/output/apt-snapshot.env
+          docker run --rm --network none --entrypoint sh lego-poc:dev001 -c 'ls /opt/ldraw; head -n 8 /opt/ldraw/LDConfig.ldr' > poc/output/library-info.txt
           docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/poc/output:/out" lego-poc:dev001
           test -s poc/output/model.png
           test -s poc/output/report.json
+          cat poc/output/report.json
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
