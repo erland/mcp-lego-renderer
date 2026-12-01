@@ -2,7 +2,7 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 complexity: medium
-source_mode: zip
+source_mode: github
 language:
 - Python
 - TypeScript

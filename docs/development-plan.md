@@ -1,5 +1,5 @@
 # Utvecklingsplan
-Ett steg per prompt. DEV-001 är nästa steg. Inga steg är genomförda. Om en obligatorisk gate misslyckas: REPAIR före nästa steg. Vid faktisk implementering granskas scope och verifiering, och status/traceability uppdateras.
+Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-builder/work-status.yaml`. Om en obligatorisk gate misslyckas: REPAIR före nästa steg. Vid faktisk implementering granskas scope och verifiering, och status/traceability uppdateras.
 
 ## DEV-001 – Linux-rendering PoC
 - Beroenden: Ingen

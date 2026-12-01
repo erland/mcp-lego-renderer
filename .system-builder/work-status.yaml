@@ -1,27 +1,32 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: blocked
-selected_step: DEV-001
-in_progress: DEV-001
-completed_steps: []
+status: ready
+selected_step: null
+in_progress: null
+completed_steps:
+- DEV-001
 verification:
   planning_handoff:
     status: PASS
     scope: document and ZIP integrity, step dependencies and state consistency only
   implementation:
-    status: PENDING
-    local_unit_tests: PASS (3 fixture and image gate tests; no actual geometry)
-    real_render: NOT_RUN
-    blocker: LDView and official LDraw library absent; Docker unavailable; DNS failure;
-      Agent Workspace profile probe internal error
+    status: PASS
+    local_unit_tests: PASS (3 fixture and image gate tests; prior ZIP verification)
+    real_render: PASS
+    verified_head_sha: 55ae8bfbabf1e614f5b7e909e995a9ef524402ef
+    verified_merge_sha: 5c9f1e4d5a1d320772765321514a5db53fd488c0
+    workflow_run_id: 46589527575
+    artifact_id: 15459365035
+    visual_review: PASS for PoC (tight framing is a production improvement)
+    evidence: docs/dev-001-verification.md
 next:
-  recommended: DEV-001
+  recommended: DEV-002
 execution:
-  next_action: DEV-001
+  next_action: DEV-002
 steps:
   DEV-001:
-    status: BLOCKED
+    status: COMPLETE
     dependencies: []
   DEV-002:
     status: PENDING
