@@ -25,9 +25,12 @@ ENTRYPOINT ["node"]
 CMD ["dist/main.js"]
 EXPOSE 3000
 
-FROM ${NODE_IMAGE} AS dispatcher
+# Use the validated Ubuntu dependency layer without LDView or LDraw.
+FROM lego-worker-deps:dev004 AS dispatcher
 USER root
-RUN groupadd --gid 10001 lego && useradd --uid 10001 --gid 10001 --no-create-home lego && mkdir -p /private /srv/lego && chown 10001:10001 /private && chmod 700 /private
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY --from=build /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
+RUN node --version && test ! -e /opt/ldraw && ! command -v npm && ! dpkg-query -W ldview-qt5 2>/dev/null && mkdir -p /private /srv/lego && chown 10001:10001 /private && chmod 700 /private
 COPY --from=build /build/dist /srv/lego/dist
 COPY --from=build /build/node_modules /srv/lego/node_modules
 COPY --from=build /build/package.json /srv/lego/package.json
