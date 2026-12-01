@@ -1,0 +1,19 @@
+import {ModalClient} from 'modal';
+import {parseCredentials} from './credentials.js';
+
+// Fixed read-only verifier subprocess. No user-controlled endpoint, script or CLI args.
+async function main(){
+  let bytes=0;const chunks:Buffer[]=[];
+  for await(const b of process.stdin){const c=Buffer.from(b);bytes+=c.length;if(bytes>2048)throw Error();chunks.push(c);}
+  const raw=Buffer.concat(chunks);
+  let credentials;
+  try{credentials=parseCredentials(JSON.parse(raw.toString('utf8')));}
+  finally{raw.fill(0);for(const chunk of chunks)chunk.fill(0);}
+  const client=new ModalClient({tokenId:credentials.tokenId,tokenSecret:credentials.tokenSecret,timeoutMs:10000,maxRetries:0});
+  try{
+    // Force an authenticated list RPC (not a local profile setting).
+    // No application, image, function, sandbox, or other compute resource is created.
+    for await(const _ of client.environments.objects.list()){break;}
+  }finally{client.close();}
+}
+main().catch(()=>{process.exitCode=1;});

@@ -6,12 +6,13 @@ import { Repositories } from './repositories.js';
 import { createTestAuth,type Principal } from './test-auth.js';
 import {FileError} from './files/errors.js';
 import {uploadShape,type Transfers} from './files/transfer.js';
+import type {ModalAccounts} from './modal/accounts.js';
 
 const uuid=z.string().uuid();
 const ok=(data:unknown)=>({content:[{type:'text' as const,text:JSON.stringify(data)}]});
 const fail=(code:string)=>({isError:true,...ok({code})});
 const readOnly={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
-function register(server:McpServer,repo:Repositories,principal:Principal,files?:Transfers) {
+function register(server:McpServer,repo:Repositories,principal:Principal,files?:Transfers,modal?:ModalAccounts) {
   const owner=principal.ownerId;
   const safe=async(work:()=>Promise<unknown>)=>{
     try {const result=await work();return result===null?fail('NOT_FOUND'):ok(result);}
@@ -41,6 +42,10 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     const a=await repo.getArtifact(owner,artifactId);
     return a?{...a,availability:'metadata_only'}:null;
   }));
+  if(modal)server.registerTool('lego_modal_status',{
+    description:'Read your personal Modal connection status. Credentials can only be managed in private browser settings. No sandbox or job starts.',
+    inputSchema:{},annotations:readOnly
+  },async()=>safe(()=>modal.status(owner)));
   if(files){
     server.registerTool('lego_upload_model',{
       description:'Validate and store original MPD/LDR bytes using exactly one of text, base64 or native file. Does not render or start a job.',
@@ -77,13 +82,13 @@ export function createInternalApp(repo:Repositories,credentials:unknown) {
   return app;
 }
 
-export function mountMcp(app:FastifyInstance,repo:Repositories,auth:(header:string|undefined)=>Principal|null|Promise<Principal|null>,challenge:(error:string)=>string,files?:Transfers){
+export function mountMcp(app:FastifyInstance,repo:Repositories,auth:(header:string|undefined)=>Principal|null|Promise<Principal|null>,challenge:(error:string)=>string,files?:Transfers,modal?:ModalAccounts){
   app.post('/mcp',async(req,reply)=>{
     const principal=await auth(req.headers.authorization);
     if(!principal)return reply.code(401).header('WWW-Authenticate',challenge('invalid_token')).send({error:'UNAUTHORIZED'});
     if(!principal.scopes.has('lego:read'))return reply.code(403).header('WWW-Authenticate',challenge('insufficient_scope')).send({error:'INSUFFICIENT_SCOPE'});
     const server=new McpServer({name:'mcp-lego-renderer',version:'0.1.0'});
-    register(server,repo,principal,files);
+    register(server,repo,principal,files,modal);
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined});
     let closed=false;
     const finish=()=>{if(closed)return;closed=true;void transport.close().catch(()=>{});void server.close().catch(()=>{});};

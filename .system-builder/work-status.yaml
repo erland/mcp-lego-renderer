@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
-status: ready
-selected_step: null
-in_progress: null
+status: in_progress
+selected_step: DEV-008
+in_progress: DEV-008
 completed_steps:
 - DEV-001
 - DEV-002
@@ -118,6 +118,13 @@ verification:
     worker_artifact_id: 15520656359
     regression_run_ids: [46708038275, 46708038332]
     evidence: docs/dev-007-verification.md
+  dev008_modal:
+    status: PENDING
+    typescript_build: NOT_RUN
+    encryption_postgresql_http: NOT_RUN
+    dependency_lock: PENDING_CI_MODAL_BOOTSTRAP
+    live_modal_credentials: DEFERRED_DEV_012
+    evidence: docs/dev-008-verification.md
 next:
   recommended: DEV-008
 execution:
@@ -152,7 +159,7 @@ steps:
     dependencies:
     - DEV-006
   DEV-008:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - DEV-006
   DEV-009:

@@ -10,16 +10,21 @@ import {PrivateStorage} from './files/storage.js';
 import {localPreflight} from './files/preflight.js';
 import {NativeDownloader} from './files/native.js';
 import {Transfers} from './files/transfer.js';
+import {CredentialCipher} from './modal/credentials.js';
+import {ModalAccounts,assertModalRole} from './modal/accounts.js';
+import {verifyModal} from './modal/verifier.js';
 
 async function main(){
   const cfg=configuration(process.env);
   if(process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH==='1')throw Error('Internal mode not allowed');
-  const db=process.env.DATABASE_URL,authDb=process.env.AUTH_DATABASE_URL;
-  if(!db||!authDb||db===authDb)throw Error('Separate runtime and auth database role URLs required');
+  const db=process.env.DATABASE_URL,authDb=process.env.AUTH_DATABASE_URL,modalDb=process.env.MODAL_DATABASE_URL;
+  if(!db||!authDb||!modalDb||new Set([db,authDb,modalDb]).size!==3)throw Error('Separate runtime, auth and Modal database role URLs required');
+  const cipher=new CredentialCipher(process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY??'');
   const pool=new pg.Pool({connectionString:db,max:8,connectionTimeoutMillis:5000,statement_timeout:5000});
   const authPool=new pg.Pool({connectionString:authDb,max:8,connectionTimeoutMillis:5000,statement_timeout:5000});
+  const modalPool=new pg.Pool({connectionString:modalDb,max:4,connectionTimeoutMillis:5000,statement_timeout:5000});
   try{
-    await assertRuntimeRole(pool);await assertAuthRole(authPool);
+    await assertRuntimeRole(pool);await assertAuthRole(authPool);await assertModalRole(modalPool);
     const check=await pool.query("SELECT relrowsecurity,relforcerowsecurity,pg_has_role(current_user,relowner,'MEMBER') AS can_own FROM pg_class WHERE oid='lego.settings'::regclass");
     if(check.rowCount!==1||!check.rows[0].relrowsecurity||!check.rows[0].relforcerowsecurity||check.rows[0].can_own)throw Error('Settings isolation missing');
     const store=new AuthStore(authPool),tokens=await Tokens.create(store,cfg.origin,cfg.resource,cfg.key);
@@ -32,13 +37,14 @@ async function main(){
     // Restrict production egress to explicitly configured file hosts. Empty means no native fetch.
     const downloader=new NativeDownloader(undefined,undefined,30000,hosts.size?hosts:new Set(['disabled.invalid']));
     const files=new Transfers(pool,repo,storage,inspect,downloader,cfg.origin);
-    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files);
+    const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal');
+    const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files,modal);
     const host=process.env.HOST??'127.0.0.1',port=Number(process.env.PORT??3000);
     if(!['127.0.0.1','0.0.0.0'].includes(host)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid listener');
     if(host==='0.0.0.0'&&process.env.LEGO_TLS_PROXY_READY!=='1')throw Error('Explicit TLS proxy configuration required');
     await app.listen({host,port});console.log('LEGO OAuth service listening');
-    let closing=false;const close=async()=>{if(closing)return;closing=true;await app.close();await Promise.all([pool.end(),authPool.end()]);};
+    let closing=false;const close=async()=>{if(closing)return;closing=true;await app.close();await Promise.all([pool.end(),authPool.end(),modalPool.end()]);};
     process.once('SIGINT',()=>void close());process.once('SIGTERM',()=>void close());
-  }catch{await Promise.all([pool.end(),authPool.end()]);throw Error('OAuth startup failed');}
+  }catch{await Promise.all([pool.end(),authPool.end(),modalPool.end()]);throw Error('OAuth startup failed');}
 }
 main().catch(()=>{console.error('OAuth startup failed');process.exitCode=1;});

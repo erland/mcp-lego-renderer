@@ -10,6 +10,8 @@ import type {Config} from './config.js';
 import {Settings} from './settings.js';
 import type {Transfers} from '../files/transfer.js';
 import {mountDownloads} from '../files/routes.js';
+import type {ModalAccounts} from '../modal/accounts.js';
+import {ModalError} from '../modal/credentials.js';
 
 const FLOW='__Host-lego-flow',SESSION='__Host-lego-session';
 const escape=(s:unknown)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -28,7 +30,7 @@ const error=(reply:FastifyReply,status:number,code:string)=>reply.code(status).s
 const clientId=z.string().regex(/^lego_[A-Za-z0-9_-]{43}$/);
 const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1).max(8),token_endpoint_auth_method:z.literal('none').optional(),grant_types:z.array(z.enum(['authorization_code','refresh_token'])).optional(),response_types:z.array(z.literal('code')).optional()});
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
-export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers){
+export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers,modal?:ModalAccounts){
   const app=Fastify({logger:false,trustProxy:false,bodyLimit:256*1024,requestTimeout:15000});
   const host=new URL(config.origin).host;
   const metadata=config.origin+'/.well-known/oauth-protected-resource/mcp';
@@ -146,7 +148,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     const b=await browser(req);
     if(!b)return reply.type('text/html').send(page('Private settings','<p><a href="/settings/login">Sign in with Google</a></p>'));
     const p=await settings.get(b.owner),c=csrf(b.token);
-    return reply.type('text/html').send(page('Private settings','<p>Rendering preferences. Modal configuration is not available yet.</p><form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
+    return reply.type('text/html').send(page('Private settings','<p>Rendering preferences.</p>'+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
   });
   app.post('/settings',async(req,reply)=>{
     const b=await browser(req),q=fields(req.body);
@@ -161,7 +163,43 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     await store.logout(b.token);reply.header('Set-Cookie',cookie(SESSION,'',0));
     return reply.redirect('/settings',303);
   });
+  if(modal){
+    app.get('/settings/modal',async(req,reply)=>{
+      const b=await browser(req);
+      if(!b)return reply.redirect('/settings',303);
+      const s=await modal.status(b.owner),c=csrf(b.token);
+      const hidden='<input type="hidden" name="csrf" value="'+c+'">';
+      return reply.type('text/html').send(page('Personal Modal account',
+        '<p>Status: '+escape(s.status)+'</p><p>Last successful verification: '+escape(s.verifiedAt??'Never')+'</p>'+
+        '<p>Only your own Modal credentials are used. Verification reads account information and does not start compute. Render jobs will require a separate request.</p>'+
+        '<form method="post" action="/settings/modal/connect" autocomplete="off">'+hidden+
+        '<label>Token ID <input name="tokenId" type="password" maxlength="256" required autocomplete="off"></label> '+
+        '<label>Token secret <input name="tokenSecret" type="password" maxlength="512" required autocomplete="new-password"></label><button>Verify and save</button></form>'+
+        (s.connected?'<form method="post" action="/settings/modal/test">'+hidden+'<button>Verify again</button></form>'+
+        '<form method="post" action="/settings/modal/disconnect">'+hidden+'<button>Disconnect</button></form>':'')+
+        '<p><a href="/settings">Back to settings</a></p>'));
+    });
+    for(const action of ['connect','test','disconnect'] as const){
+      app.post('/settings/modal/'+action,async(req,reply)=>{
+        const b=await browser(req),q=fields(req.body);
+        if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+        if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
+        const keys=action==='connect'?['csrf','tokenId','tokenSecret']:['csrf'];
+        if(Object.keys(q).some(k=>!keys.includes(k)))return error(reply,400,'invalid_request');
+        try{
+          if(action==='connect')await modal.connect(b.owner,{tokenId:q.tokenId,tokenSecret:q.tokenSecret});
+          else if(action==='test')await modal.retest(b.owner);
+          else await modal.disconnect(b.owner);
+          return reply.redirect('/settings/modal',303);
+        }catch(e){
+          const code=e instanceof ModalError?e.code:'MODAL_VERIFICATION_FAILED';
+          const status=code==='RESOURCE_LIMIT'?429:code==='MODAL_ACCOUNT_CONFLICT'?409:400;
+          return reply.code(status).type('text/html').send(page('Modal account not updated','<p>'+escape(code)+'</p><p><a href="/settings/modal">Return to account settings</a></p>'));
+        }
+      });
+    }
+  }
   if(files)mountDownloads(app,files,async req=>(await browser(req))?.owner??null);
-  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files);
+  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files,modal);
   return app;
 }

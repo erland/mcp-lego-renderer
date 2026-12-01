@@ -4,6 +4,8 @@ if(!process.env.TEST_MIGRATION_DATABASE_URL)throw Error('Disposable test databas
 try{
   await p.query("CREATE ROLE lego_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-runtime-only'");
   await p.query("CREATE ROLE lego_auth_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-auth-only'");
+  await p.query("CREATE ROLE lego_modal_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'local-ci-modal-only'");
+  await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_modal_runtime");
   await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_auth_runtime");
   await p.query("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
   await p.query("GRANT CONNECT ON DATABASE lego_test TO lego_runtime");
