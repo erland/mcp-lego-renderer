@@ -76,7 +76,7 @@ test "$(grep -c '^push ' "$FAKE_LOG")" = 3
 for mode in existing denied mismatch public later-public denied-marker; do
   : > "$FAKE_LOG"
   if FAKE_MODE="$mode" bash deploy/publish-images.sh; then exit 1; fi
-  ! grep -q '^push ' "$FAKE_LOG"
+  if grep -q '^push ' "$FAKE_LOG"; then echo "Unexpected registry push in $mode" >&2; exit 1; fi
 done
 : > "$FAKE_LOG"
 rm -f "$out/release-manifest.json"
@@ -97,7 +97,30 @@ rm -f "$FAKE_MARKERS/"*
 rm -f "$out/release-manifest.json"
 if FAKE_MODE=bootstrap-public bash deploy/publish-images.sh; then exit 1; fi
 test "$(grep -c '^push .*:pilot-access-check$' "$FAKE_LOG")" = 3
-! grep -q '^push .*:v0.5.0$' "$FAKE_LOG"
+if grep -q '^push .*:v0.5.0
+test ! -e "$out/release-manifest.json"
+rm -f "$FAKE_MARKERS/"*
+# Missing markers: only inert bootstrap writes precede all three privacy checks.
+: > "$FAKE_LOG"
+FAKE_MODE=missing-marker GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main GITHUB_SHA=1111111111111111111111111111111111111111 RELEASE_PROJECT_ROOT="$PWD" bash deploy/publish-images.sh
+test "$(grep -c '^push .*:pilot-access-check$' "$FAKE_LOG")" = 3
+test "$(grep -c '^push .*:v0.5.0$' "$FAKE_LOG")" = 3
+rm -f "$FAKE_MARKERS/"*
+: > "$FAKE_LOG"
+FAKE_MODE=fresh-denied bash deploy/publish-images.sh
+test "$(grep -c '^push .*:pilot-access-check$' "$FAKE_LOG")" = 3
+test "$(grep -c '^push .*:v0.5.0$' "$FAKE_LOG")" = 3
+python3 - "$out/release-manifest.json" "$RELEASE_REVISION" <<'PY'
+import json,sys
+m=json.load(open(sys.argv[1]))
+assert m["version"]=="v0.5.0" and m["revision"]==sys.argv[2]
+PY
+: > "$FAKE_LOG"
+printf '%s\n' '{"status":"REVIEW_REQUIRED","highCriticalTotal":1}' > "$out/security/scan-summary.json"
+if bash deploy/publish-images.sh; then exit 1; fi
+test ! -s "$FAKE_LOG"
+echo 'Owner release/retry, automatic inert bootstrap, private checks, tag version, no overwrite and digest manifest: PASS'
+ "$FAKE_LOG"; then echo 'Production push during public bootstrap' >&2; exit 1; fi
 test ! -e "$out/release-manifest.json"
 rm -f "$FAKE_MARKERS/"*
 # Missing markers: only inert bootstrap writes precede all three privacy checks.
