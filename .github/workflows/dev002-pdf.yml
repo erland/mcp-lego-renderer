@@ -4,6 +4,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      source_revision:
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -18,12 +23,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ inputs.source_revision || github.sha }}
       - name: Acquire and record dependencies
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p poc/inputs pdf-poc/output
-          printf 'Revision: %s\n' "$GITHUB_SHA" > pdf-poc/output/ci-revision.txt
+          printf 'Revision: %s\n' "$(git rev-parse HEAD)" > pdf-poc/output/ci-revision.txt
           asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
           digest="sha256:$LDVIEW_EXPECTED_SHA256"
           cp /etc/ssl/certs/ca-certificates.crt poc/inputs/ca-certificates.crt

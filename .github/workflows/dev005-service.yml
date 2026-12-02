@@ -4,6 +4,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      source_revision:
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -38,6 +43,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ inputs.source_revision || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
@@ -45,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p output
-          printf '%s\n' "$GITHUB_SHA" > output/revision.txt
+          printf '%s\n' "$(git rev-parse HEAD)" > output/revision.txt
           node --version | tee output/node-version.txt
           npm --version | tee output/npm-version.txt
           test -s package-lock.json
