@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012A
-in_progress: DEV-012A
+selected_step: DEV-012B
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -16,6 +16,7 @@ completed_steps:
 - DEV-009
 - DEV-010
 - DEV-011
+- DEV-012A
 verification:
   planning_handoff:
     status: PASS
@@ -200,12 +201,12 @@ verification:
     regression_run_ids: [46728483064, 46728483212]
     evidence: docs/dev-011-verification.md
   dev012a_release_readiness:
-    status: TECHNICALLY_VERIFIED
+    status: COMPLETE
     technical_verification: PASS
     authorization_policy_regression: PASS (36 service entries, zero failed/skipped)
     release_guard_and_actual_scan: PASS (all three images and npm lock scanned)
     security_findings: NO_HIGH_CRITICAL_REPORTED (79 previous report entries reduced to 0; npm audit total 0)
-    remaining_findings: 147 MEDIUM and 21 LOW per image; 15 MEDIUM and 1 LOW have fixed versions reported
+    remaining_findings: 234 MEDIUM and 21 LOW per image; 43 MEDIUM and 1 LOW have fixed versions reported (2026-12-02 scan)
     security_repair: DEV-012A-REPAIR-02
     security_repair_verification: PASS (all four workflows on 13f7ab9)
     repair: DEV-012A-REPAIR-01
@@ -218,11 +219,20 @@ verification:
     worker_run_id: 46744958090
     worker_artifact_id: 15541190008
     regression_run_ids: [46744957971, 46744958087]
-    release_ready: PRIVATE_PILOT_GATE_PENDING_CI_AND_OWNER_REGISTRY_APPROVAL
+    release_ready: PRIVATE_PILOT_TECHNICALLY_VERIFIED_OWNER_APPROVAL_REQUIRED
     release_scope: owner-private-pilot
     external_distribution: DEFERRED_NOT_AUTHORIZED
     own_code_license: DEFERRED_UNTIL_OWNER_ACCEPTANCE
-    pilot_gate_verification: PENDING_CI
+    pilot_gate_verification: PASS
+    pilot_verified_head_sha: fcacc6d4124b8c132cbfaa15e7ddb39edac2f273
+    pilot_verified_merge_sha: 3fe2f4541c81e55369412d111b822b03524c6234
+    pilot_verified_tree_sha: 29dce03a9d60a0b8aea2b36f491b29fdd5945364
+    pilot_run_ids: [46850475995, 46850475928, 46850475990, 46850476104]
+    pilot_ldview_job_id: 143394214312
+    pilot_ldview_artifact_id: 15594642356
+    pilot_worker_artifact_id: 15589197027
+    pilot_service_artifact_id: 15587878476
+    pilot_residual_risk: OWNER_ACCEPTANCE_REQUIRED
     pilot_registry_acl: OWNER_MANUAL_CONFIRMATION_REQUIRED
     license_review: THIRD_PARTY_EVIDENCE_PRESERVED_PILOT_APPLICABLE_TERMS_OWNER_REVIEW_REQUIRED
     distribution_evidence: PASS_COLLECTION_WITH_GAPS (130213c, actual notice archives and source inventory)
@@ -243,9 +253,9 @@ verification:
     live_deploy_modal: NOT_AUTHORIZED
     evidence: docs/dev-012a-verification.md
 next:
-  recommended: DEV-012A
+  recommended: DEV-012B
 execution:
-  next_action: DEV-012A
+  next_action: DEV-012B
 steps:
   DEV-001:
     status: COMPLETE
@@ -297,6 +307,18 @@ steps:
     status: IN_PROGRESS
     dependencies:
     - DEV-011
+  DEV-012A:
+    status: COMPLETE
+    dependencies:
+    - DEV-011
+  DEV-012B:
+    status: PENDING
+    dependencies:
+    - DEV-012A
+  DEV-012C:
+    status: PENDING
+    dependencies:
+    - DEV-012B
   DEV-013:
     status: PENDING
     dependencies:

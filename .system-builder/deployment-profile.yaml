@@ -27,4 +27,6 @@ release_scope: owner-private-pilot
 private_package_acl_owner_confirmation: required_before_pilot_release
 own_code_license: deferred
 external_distribution: not_authorized
-pilot_gate_verified: false
+pilot_gate_verified: true
+pilot_verified_revision: fcacc6d4124b8c132cbfaa15e7ddb39edac2f273
+pilot_release_authorized: false
