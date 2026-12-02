@@ -16,12 +16,12 @@ async function main(){
   // No automatic paid work merely by launching the API or building an image.
   if(process.env.LEGO_ENABLE_MODAL_DISPATCH!=='1')throw Error('Dispatcher disabled');
   if(process.env.NODE_ENV==='test'||process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH==='1')throw Error('No live dispatch in test mode');
-  if(Object.keys(process.env).some(k=>k.startsWith('MODAL_')&&!['MODAL_DATABASE_URL','MODAL_CREDENTIAL_ENCRYPTION_KEY'].includes(k)))throw Error('Global Modal configuration forbidden');
+  if(Object.keys(process.env).some(k=>k.startsWith('MODAL_')&&k!=='MODAL_CREDENTIAL_ENCRYPTION_KEY'))throw Error('Global Modal configuration forbidden');
   const release=releaseSchema.parse({image:process.env.LEGO_WORKER_IMAGE,rendererSourceSha256:process.env.LEGO_RENDERER_SOURCE_SHA256,ldrawSha256:process.env.LEGO_LDRAW_SHA256});
-  const db=process.env.DISPATCH_DATABASE_URL,modalDb=process.env.MODAL_DATABASE_URL;
-  if(!db||!modalDb||db===modalDb)throw Error('Separate dispatcher and Modal roles required');
+  const db=process.env.DISPATCH_DATABASE_URL||process.env.DATABASE_URL;
+  if(!db)throw Error('Dispatcher database URL required');
   const pool=new pg.Pool({connectionString:db,max:4,connectionTimeoutMillis:5000,statement_timeout:5000});
-  const modalPool=new pg.Pool({connectionString:modalDb,max:2,connectionTimeoutMillis:5000,statement_timeout:5000});
+  const modalPool=pool;
   const stop=new AbortController();
   process.once('SIGINT',()=>stop.abort());process.once('SIGTERM',()=>stop.abort());
   let home:string|undefined;
@@ -37,6 +37,6 @@ async function main(){
     const accounts=new ModalAccounts(modalPool,new CredentialCipher(process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY??''),async()=>{throw Error('Verification disabled in worker');},'');
     const controller=new ModalController(undefined,process.env.LEGO_MODAL_APP??'lego-renderer');
     await new Dispatcher(new DispatchQueue(pool,release,true),accounts,files,controller).run(stop.signal);
-  }finally{await Promise.all([pool.end(),modalPool.end()]);if(home)await rm(home,{recursive:true,force:true}).catch(()=>{});}
+  }finally{await pool.end();if(home)await rm(home,{recursive:true,force:true}).catch(()=>{});}
 }
 main().catch(()=>{console.error('Dispatcher stopped');process.exitCode=1;});

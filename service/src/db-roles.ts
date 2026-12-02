@@ -1,0 +1,77 @@
+import pg from 'pg';
+import type {Pool,PoolClient} from 'pg';
+
+export type RoleBinding={migration:string;runtime:string;auth:string;modal:string[];dispatch:string};
+type Queryable=Pool|PoolClient;
+
+export function databaseUrls(env:NodeJS.ProcessEnv){
+  const runtime=env.DATABASE_URL;
+  if(!runtime)throw Error('DATABASE_URL required');
+  return {runtime,migration:env.MIGRATION_DATABASE_URL||runtime,dispatch:env.DISPATCH_DATABASE_URL||runtime};
+}
+// All deployment URLs refer to one database endpoint, never separate servers.
+function endpoint(url:string){
+  const u=new URL(url);
+  if(!['postgres:','postgresql:'].includes(u.protocol)||!u.hostname||!u.username||!u.pathname.slice(1)||u.hash)throw Error('Invalid database URL');
+  for(const key of u.searchParams.keys()){
+    if(!['sslmode','sslrootcert','sslcert','sslkey','application_name','connect_timeout'].includes(key))throw Error('Unsupported database URL option');
+  }
+  return JSON.stringify([u.hostname.toLowerCase(),u.port||'5432',decodeURIComponent(u.pathname.slice(1))]);
+}
+export function assertSameEndpoint(urls:string[]){
+  if(new Set(urls.map(endpoint)).size!==1)throw Error('All database URLs must use the same host, port and database');
+}
+export async function identity(db:Queryable,allowTestAdmin=false):Promise<string>{
+  const r=(await db.query("SELECT current_user::text AS role, session_user::text AS login, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication FROM pg_roles WHERE rolname=current_user")).rows[0];
+  if(!r||r.role!==r.login||(!allowTestAdmin&&(r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb||r.rolreplication)))throw Error('Restricted database login required');
+  if(!allowTestAdmin){
+    const q=await db.query("SELECT 1 FROM pg_roles WHERE rolname<>current_user AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolname IN ('pg_read_all_data','pg_write_all_data','pg_read_server_files','pg_write_server_files','pg_execute_server_program')) AND pg_has_role(current_user,oid,'MEMBER')");
+    if(q.rowCount)throw Error('Privileged role membership forbidden');
+  }
+  return r.role;
+}
+async function identifyUrl(url:string){
+  const p=new pg.Pool({connectionString:url,max:1,connectionTimeoutMillis:5000,statement_timeout:5000});
+  try{return await identity(p);}finally{await p.end();}
+}
+export async function resolveBinding(urls:ReturnType<typeof databaseUrls>):Promise<RoleBinding>{
+  assertSameEndpoint([urls.migration,urls.runtime,urls.dispatch]);
+  const [migration,runtime,dispatch]=await Promise.all([identifyUrl(urls.migration),identifyUrl(urls.runtime),identifyUrl(urls.dispatch)]);
+  return {migration,runtime,auth:runtime,modal:[...new Set([runtime,dispatch])].sort(),dispatch};
+}
+// The existing regression suite retains its historical five-role fixture.
+// No production fallback to these fixture URLs or role names.
+export async function fixtureBinding(admin:Queryable):Promise<RoleBinding>{
+  if(process.env.NODE_ENV!=='test')throw Error('Explicit role binding required');
+  const env=process.env;
+  const urls=[env.TEST_DATABASE_URL,env.TEST_AUTH_DATABASE_URL,env.TEST_MODAL_DATABASE_URL,env.TEST_DISPATCH_DATABASE_URL];
+  if(urls.some(x=>!x))throw Error('Test role URLs required');
+  const [runtime,auth,modal,dispatch]=await Promise.all(urls.map(x=>identifyUrl(x!)));
+  return {migration:await identity(admin,true),runtime,auth,modal:[modal],dispatch};
+}
+export function roles(b:RoleBinding){return [...new Set([b.migration,b.runtime,b.auth,...b.modal,b.dispatch])];}
+export function quoteRole(name:string){
+  if(!name||name.includes('\0')||Buffer.byteLength(name)>63||name.toLowerCase()==='public')throw Error('Invalid role identifier');
+  return '"'+name.replace(/"/g,'""')+'"';
+}
+export async function validateBinding(db:Queryable,b:RoleBinding,fixture=false){
+  if(await identity(db,fixture)!==b.migration)throw Error('Migration identity mismatch');
+  const names=roles(b);
+  names.forEach(quoteRole);
+  const r=await db.query("SELECT rolname,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolreplication FROM pg_roles WHERE rolname=ANY($1::text[])",[names]);
+  if(r.rowCount!==names.length||r.rows.some(x=>!(fixture&&x.rolname===b.migration)&&(x.rolsuper||x.rolbypassrls||x.rolcreaterole||x.rolcreatedb||x.rolreplication)))throw Error('Invalid database roles');
+  for(const a of names)for(const z of names)if(a!==z&&!(fixture&&a===b.migration)&&(await db.query("SELECT pg_has_role($1::name,$2::name,'MEMBER') AS member",[a,z])).rows[0].member)throw Error('Configured distinct roles must not inherit or assume one another');
+}
+export async function boundRole(pool:Pool,kind:'runtime'|'auth'|'modal'|'dispatch'){
+  const role=await identity(pool);
+  const row=(await pool.query("SELECT binding FROM lego_config.role_binding WHERE singleton=true")).rows[0];
+  if(!row)throw Error('Database role binding missing');
+  const b=row.binding as RoleBinding;
+  if(!(kind==='modal'?b.modal.includes(role):b[kind]===role))throw Error('Unexpected database role');
+  for(const other of roles(b))if(other!==role&&(await pool.query("SELECT pg_has_role(current_user,$1::name,'MEMBER') AS member",[other])).rows[0].member)throw Error('Distinct role membership forbidden');
+  return {role,b,sharedOwner:role===b.migration};
+}
+export async function assertRls(pool:Pool,tables:string[],sharedOwner:boolean){
+  const q=await pool.query("SELECT relrowsecurity,relforcerowsecurity,pg_has_role(current_user,relowner,'MEMBER') AS can_own FROM pg_class WHERE oid=ANY($1::regclass[])",[tables]);
+  if(q.rowCount!==tables.length||q.rows.some(x=>!x.relrowsecurity||!x.relforcerowsecurity||(!sharedOwner&&x.can_own)))throw Error('Row isolation missing');
+}

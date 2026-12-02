@@ -1,3 +1,4 @@
+import {boundRole,assertRls} from '../db-roles.js';
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -8,10 +9,10 @@ export type Claim={id:string;owner_id:string;model_id:string;source_sha256:strin
 const uuid=z.string().uuid();
 const fields='id,owner_id,model_id,source_sha256,kind,options,release,claim_id,account_revision';
 export async function assertDispatchRole(pool:Pool){
-  const r=(await pool.query("SELECT current_user AS role,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,has_schema_privilege(current_user,'lego_auth','USAGE') AS auth,has_schema_privilege(current_user,'lego_modal','USAGE') AS modal FROM pg_roles WHERE rolname=current_user")).rows[0];
-  if(!r||r.role!=='lego_dispatch_runtime'||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb||r.auth||r.modal)throw Error('Restricted dispatcher role required');
-  const q=(await pool.query("SELECT relrowsecurity,relforcerowsecurity,pg_has_role(current_user,relowner,'MEMBER') AS can_own FROM pg_class WHERE oid IN ('lego.jobs'::regclass,'lego.models'::regclass,'lego.artifacts'::regclass)"));
-  if(q.rowCount!==3||q.rows.some(x=>!x.relrowsecurity||!x.relforcerowsecurity||x.can_own))throw Error('Dispatcher isolation missing');
+  const {role,b,sharedOwner}=await boundRole(pool,'dispatch');
+  const r=(await pool.query("SELECT has_schema_privilege(current_user,'lego_auth','USAGE') AS auth,has_schema_privilege(current_user,'lego_modal','USAGE') AS modal")).rows[0];
+  if(!sharedOwner&&((role!==b.auth&&r.auth)||(!b.modal.includes(role)&&r.modal)))throw Error('Unexpected dispatcher permissions');
+  await assertRls(pool,['lego.jobs','lego.models','lego.artifacts'],sharedOwner);
 }
 export class DispatchQueue{
   constructor(private readonly pool:Pool,private readonly release:Release,private readonly requireAccountBinding=false){releaseSchema.parse(release);}

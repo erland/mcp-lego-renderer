@@ -1,3 +1,4 @@
+import {boundRole,assertRls} from '../db-roles.js';
 import {randomUUID} from 'node:crypto';
 import type {Pool} from 'pg';
 import {owned} from '../repositories.js';
@@ -6,10 +7,10 @@ import {CredentialCipher,ModalError,parseCredentials,type ModalCredentials,type 
 export type Verify=(credentials:ModalCredentials)=>Promise<void>;
 type Row=Sealed&{revision:string;status:'verified'|'verification_failed'|'disconnected';verified_at:Date|null;updated_at:Date};
 export async function assertModalRole(pool:Pool){
-  const r=(await pool.query("SELECT current_user AS role,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,has_schema_privilege(current_user,'lego','USAGE') AS metadata_access,has_schema_privilege(current_user,'lego_auth','USAGE') AS auth_access FROM pg_roles WHERE rolname=current_user")).rows[0];
-  if(!r||r.role!=='lego_modal_runtime'||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb||r.metadata_access||r.auth_access)throw Error('Restricted Modal role required');
-  const q=(await pool.query("SELECT relrowsecurity,relforcerowsecurity,pg_has_role(current_user,relowner,'MEMBER') AS can_own FROM pg_class WHERE oid='lego_modal.accounts'::regclass")).rows[0];
-  if(!q||!q.relrowsecurity||!q.relforcerowsecurity||q.can_own)throw Error('Modal owner isolation missing');
+  const {role,b,sharedOwner}=await boundRole(pool,'modal');
+  const p=(await pool.query("SELECT has_schema_privilege(current_user,'lego','USAGE') AS metadata_access,has_schema_privilege(current_user,'lego_auth','USAGE') AS auth_access")).rows[0];
+  if(!sharedOwner&&((role!==b.runtime&&role!==b.dispatch&&p.metadata_access)||(role!==b.auth&&p.auth_access)))throw Error('Unexpected Modal permissions');
+  await assertRls(pool,['lego_modal.accounts'],sharedOwner);
 }
 export class ModalAccounts{
   private active=0;

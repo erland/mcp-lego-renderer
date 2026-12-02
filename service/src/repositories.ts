@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import {boundRole,assertRls} from './db-roles.js';
 import { z } from 'zod';
 import {plan,releaseSchema,type Release} from './jobs/contract.js';
 
@@ -15,11 +16,8 @@ function parse<T>(s:z.ZodType<T>, value:unknown):T {
 }
 // Validate runtime role independently of the migration credentials.
 export async function assertRuntimeRole(pool:Pool) {
-  const {rows}=await pool.query("SELECT current_user AS role, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname=current_user");
-  const r=rows[0];
-  if(!r||r.role!=='lego_runtime'||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb) throw new Error('Restricted runtime role required');
-  const q=await pool.query("SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,pg_has_role(current_user,c.relowner,'MEMBER') AS can_own FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='lego' AND c.relname IN ('models','jobs','artifacts')");
-  if(q.rowCount!==3||q.rows.some(x=>!x.relrowsecurity||!x.relforcerowsecurity||x.can_own)) throw new Error('Owner isolation is not enabled');
+  const {sharedOwner}=await boundRole(pool,'runtime');
+  await assertRls(pool,['lego.models','lego.jobs','lego.artifacts'],sharedOwner);
 }
 // Transaction-local owner context; explicit owner predicates are also required.
 export async function owned<T>(pool:Pool, owner:string, work:(db:PoolClient)=>Promise<T>):Promise<T> {

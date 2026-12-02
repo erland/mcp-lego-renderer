@@ -1,3 +1,4 @@
+import {boundRole} from '../db-roles.js';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 export const opaque=()=>randomBytes(32).toString('base64url');
@@ -7,12 +8,11 @@ export const opaquePattern=/^[A-Za-z0-9_-]{43}$/;
 export type Authorization={client_id:string;redirect_uri:string;challenge:string;scope:string;resource:string;state:string};
 type Grant={id:string;owner_id:string;client_id:string;scope:string;resource:string;expires_at:Date};
 export async function assertAuthRole(pool:Pool) {
-  const r=(await pool.query("SELECT current_user AS role,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb FROM pg_roles WHERE rolname=current_user")).rows[0];
-  if(!r||r.role!=='lego_auth_runtime'||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb)throw Error('Restricted auth role required');
+  const {role,b,sharedOwner}=await boundRole(pool,'auth');
   const q=(await pool.query("SELECT count(*)::int AS n,count(*) FILTER (WHERE pg_has_role(current_user,c.relowner,'MEMBER'))::int AS owned FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='lego_auth' AND c.relkind='r'")).rows[0];
-  if(q.n!==9||q.owned!==0)throw Error('Auth schema missing or auth role owns tables');
+  if(q.n!==9||(!sharedOwner&&q.owned!==0))throw Error('Auth schema missing or auth role owns tables');
   const p=(await pool.query("SELECT has_schema_privilege(current_user,'lego','USAGE') AS metadata_access")).rows[0];
-  if(p.metadata_access)throw Error('Auth role must not access metadata schema');
+  if(!sharedOwner&&role!==b.runtime&&role!==b.dispatch&&p.metadata_access)throw Error('Auth role must not access metadata schema');
 }
 export class AuthStore {
   private epoch:string|null=null;

@@ -2,7 +2,7 @@ import pg from 'pg';
 import {z} from 'zod';
 import {DispatchQueue,assertDispatchRole} from '../jobs/queue.js';
 const args=process.argv.slice(2);
-const url=process.env.DISPATCH_DATABASE_URL;
+const url=process.env.DISPATCH_DATABASE_URL||process.env.DATABASE_URL;
 if(!url||process.env.LEGO_ENABLE_MODAL_DISPATCH==='1'||process.env.LEGO_ENABLE_JOB_ADMISSION==='1')throw Error('Recovery requires offline admission and dispatcher');
 const pool=new pg.Pool({connectionString:url,max:1,connectionTimeoutMillis:5000,statement_timeout:5000});
 try{
