@@ -16,17 +16,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate release source and distribution approval
+      - name: Validate private pilot approval and release source
         env:
-          DISTRIBUTION_APPROVED: ${{ vars.LEGO_DISTRIBUTION_APPROVED }}
-          APPROVED_REVISION: ${{ vars.LEGO_DISTRIBUTION_APPROVED_REVISION }}
+          LEGO_RELEASE_SCOPE: ${{ vars.LEGO_RELEASE_SCOPE }}
+          LEGO_PILOT_APPROVED: ${{ vars.LEGO_PILOT_APPROVED }}
+          LEGO_PILOT_APPROVED_REVISION: ${{ vars.LEGO_PILOT_APPROVED_REVISION }}
         run: |
           set -euo pipefail
-          test "$DISTRIBUTION_APPROVED" = 1
-          test "$APPROVED_REVISION" = "$GITHUB_SHA"
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
-          test "$GITHUB_REF_NAME" = "$(cat VERSION)"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash deploy/check-pilot-approval.sh
           git merge-base --is-ancestor HEAD origin/main
   ldview:
     needs: gate
@@ -64,7 +61,11 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - name: Publish versioned images and digest manifest
+      - name: Publish private versioned images and digest manifest
+        env:
+          LEGO_RELEASE_SCOPE: ${{ vars.LEGO_RELEASE_SCOPE }}
+          LEGO_PILOT_APPROVED: ${{ vars.LEGO_PILOT_APPROVED }}
+          LEGO_PILOT_APPROVED_REVISION: ${{ vars.LEGO_PILOT_APPROVED_REVISION }}
         run: bash deploy/publish-images.sh
       - name: Attach immutable deployment manifest to release
         env:

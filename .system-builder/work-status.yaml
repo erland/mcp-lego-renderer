@@ -218,8 +218,13 @@ verification:
     worker_run_id: 46744958090
     worker_artifact_id: 15541190008
     regression_run_ids: [46744957971, 46744958087]
-    release_ready: BLOCKED_PENDING_DISTRIBUTION_APPROVAL_AND_REGISTRY_ACCESS_REVIEW
-    license_review: SOURCE_AND_NOTICE_OBLIGATIONS_NOT_YET_VERIFIED_OWNER_APPROVAL_REQUIRED
+    release_ready: PRIVATE_PILOT_GATE_PENDING_CI_AND_OWNER_REGISTRY_APPROVAL
+    release_scope: owner-private-pilot
+    external_distribution: DEFERRED_NOT_AUTHORIZED
+    own_code_license: DEFERRED_UNTIL_OWNER_ACCEPTANCE
+    pilot_gate_verification: PENDING_CI
+    pilot_registry_acl: OWNER_MANUAL_CONFIRMATION_REQUIRED
+    license_review: THIRD_PARTY_EVIDENCE_PRESERVED_PILOT_APPLICABLE_TERMS_OWNER_REVIEW_REQUIRED
     distribution_evidence: PASS_COLLECTION_WITH_GAPS (130213c, actual notice archives and source inventory)
     distribution_verified_head_sha: 130213c5d43823e543723aca757062975cebbf05
     distribution_verified_merge_sha: 3311df9cef100b4c240e8a6c817464779577547e

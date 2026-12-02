@@ -22,4 +22,9 @@ verified_revision: e65d082c651179aaee0cec8cb92545bbf65072c9
 local_compose_verified: true
 release_guard_verified: true
 actual_ghcr_publication: false
-third_party_distribution_approval: required_before_release
+third_party_distribution_approval: required_before_external_distribution
+release_scope: owner-private-pilot
+private_package_acl_owner_confirmation: required_before_pilot_release
+own_code_license: deferred
+external_distribution: not_authorized
+pilot_gate_verified: false

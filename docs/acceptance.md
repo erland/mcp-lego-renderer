@@ -14,3 +14,5 @@
 | AC-011 | Kvot, radering, staging cleanup och recovery fungerar. | FR-010–011 |
 
 CI utan live credentials måste köra verklig lokal Linux rendering. Auth/Modal simulering rapporteras som test, inte live. DEV-012 är obligatorisk live-gate för produktionsrelease; utgifter kräver separat uttryckligt godkännande.
+
+Privat pilot v0.1.0: DEV-012A kräver verifierad privat releasegrind med mockad registry och HTTP-feltest, oförändrade säkerhetsgrindar. DEV-012B kräver faktisk ägarbekräftad privat GHCR-ACL, separat releasegodkännande, autentiserad pull och anonym nekad åtkomst, endast eget Google-konto, inga Modal-jobb. Fullständig extern distribution är separat scope och inte godkänd. DEV-012C verifierar även villkor och mekanism för privat Modal-import före kostnad.

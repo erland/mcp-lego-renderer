@@ -57,9 +57,9 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 - Verifiering och done: Build all images, compose validation, migration, no secrets, version pinning, rollback/recovery docs.
 
 ## DEV-012 – Liveacceptans
-- DEV-012A: releaseberedskap, tillståndsändring av allowlist och återkallelse, licens/sårbarhetsgranskning, installationsguide och CI. Ingen release/deploy/Modal i detta delsteg.
-- DEV-012B: uttryckligt godkänd release och privat Coolify-installation, admission/dispatch av. Google/ChatGPT/native transfer och accesskontroller. Ingen Modal-kostnad.
-- DEV-012C: separat uttryckligt godkänd live Modal-acceptans och debiteringsisolering.
+- DEV-012A: releaseberedskap, tillståndsändring av allowlist och återkallelse, licens/sårbarhetsgranskning, installationsguide och CI, ägarbegränsad privat pilotgrind. Publikt repo, privat GHCR, egen licens och extern distribution uppskjutna. Ingen release/deploy/Modal i detta delsteg.
+- DEV-012B: uttryckligt godkänd privat pilotrelease v0.1.0 och egen Coolify-installation, endast ägarens åtkomst, admission/dispatch av. Google/ChatGPT/native transfer och accesskontroller. Ingen Modal-kostnad.
+- DEV-012C: separat uttryckligt godkänd live Modal-acceptans och debiteringsisolering efter verifierad privat image-import och tillämpliga licensvillkor för provideråtkomst.
 - Beroenden: DEV-011
 - Leverans: Godkänd Coolify-installation, Google/ChatGPT login, native MPD, en explicit ägarbetald Modal jobbkörning, PNG visual analysis och PDF hämtning.
 - Verifiering och done: Live evidence enligt acceptance; no paid run without authorization.
