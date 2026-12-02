@@ -62,7 +62,7 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     for(const name of all.slice(0,4))await cp(new URL('../migrations/'+name,import.meta.url),join(temp,name));
     assert.deepEqual(await migrate(m,temp,b),all.slice(0,4));
     const owner=randomUUID(),other=randomUUID(),model=randomUUID();
-    await owned(api,owner,c=>c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status) VALUES($1,$2,'prior version',$3,100,'valid')",[model,owner,'a'.repeat(64)]));
+    await owned(api,owner,c=>c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,'prior version',$3,100,'valid',true,'{}'::jsonb)",[model,owner,'a'.repeat(64)]));
     // Exercise actual production CLI to upgrade, then restart/idempotent run.
     assert.deepEqual(JSON.parse(runCli(env)).files,all);
     const history=(await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows;

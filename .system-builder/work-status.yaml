@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B
-in_progress: null
+selected_step: DEV-012A-SIMPLIFY-DB
+in_progress: DEV-012A-SIMPLIFY-DB
 completed_steps:
 - DEV-001
 - DEV-002
@@ -16,7 +16,6 @@ completed_steps:
 - DEV-009
 - DEV-010
 - DEV-011
-- DEV-012A
 verification:
   planning_handoff:
     status: PASS
@@ -201,7 +200,7 @@ verification:
     regression_run_ids: [46728483064, 46728483212]
     evidence: docs/dev-011-verification.md
   dev012a_release_readiness:
-    status: COMPLETE
+    status: REOPENED_FOR_DB_SIMPLIFICATION
     technical_verification: PASS
     authorization_policy_regression: PASS (36 service entries, zero failed/skipped)
     release_guard_and_actual_scan: PASS (all three images and npm lock scanned)
@@ -219,7 +218,7 @@ verification:
     worker_run_id: 46744958090
     worker_artifact_id: 15541190008
     regression_run_ids: [46744957971, 46744958087]
-    release_ready: PRIVATE_PILOT_TECHNICALLY_VERIFIED_OWNER_APPROVAL_REQUIRED
+    release_ready: BLOCKED_PENDING_DB_SIMPLIFICATION_CI
     release_scope: owner-private-pilot
     external_distribution: DEFERRED_NOT_AUTHORIZED
     own_code_license: DEFERRED_UNTIL_OWNER_ACCEPTANCE
@@ -252,10 +251,16 @@ verification:
     actual_ghcr_publication: NOT_AUTHORIZED
     live_deploy_modal: NOT_AUTHORIZED
     evidence: docs/dev-012a-verification.md
+  dev012a_simplify_db:
+    status: PENDING_CI
+    scope: one to three logins, automatic version migration, no automatic login provisioning
+    prior_verified_head_sha: c2eacf4a0cb3818030cc17c65214b62e0a187106
+    expected_checks: real PostgreSQL profile tests and full four-workflow regression
+    live_release_authorized: false
 next:
-  recommended: DEV-012B
+  recommended: DEV-012A-SIMPLIFY-DB
 execution:
-  next_action: DEV-012B
+  next_action: DEV-012A-SIMPLIFY-DB
 steps:
   DEV-001:
     status: COMPLETE
@@ -308,7 +313,11 @@ steps:
     dependencies:
     - DEV-011
   DEV-012A:
-    status: COMPLETE
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-011
+  DEV-012A-SIMPLIFY-DB:
+    status: IN_PROGRESS
     dependencies:
     - DEV-011
   DEV-012B:

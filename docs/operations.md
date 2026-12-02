@@ -3,7 +3,7 @@
 Se [driftsättningsrunbook](deployment.md) för migrationsgrind, backup/restore, nyckelrotation och recovery. Se installation.md för första privata pilot.
 
 ## Hälsa och felsökning
-- /healthz är liveness, /readyz kontrollerar de tre DB-anslutningarna, storage capacity och aktuell policy-epoch. 503 vid drift-/policyfel. Verifiera exakt Host och HTTPS. Migration måste vara exit 0 och API healthy. Första release, image pull, TLS och Coolify behöver verklig live-verifiering.
+- /healthz är liveness, /readyz kontrollerar API:s DB-pool, storage capacity och aktuell policy-epoch. 503 vid drift-/policyfel. Verifiera exakt Host och HTTPS. Migration måste vara exit 0 och API healthy. Första release, image pull, TLS och Coolify behöver verklig live-verifiering.
 - OAuth login_failed: kontrollera Google verified e-post, aktuell allowlist, Google consent/test audience och exakt Google callback. MCP invalid_request: kontrollera ChatGPT redirect, metadata issuer/resource, PKCE/registration. Koppla om klienten efter policyändring. Ingen wildcard eller no-auth som genväg.
 - Storage cap: kontrollera separat persistent mount, uid/gid 10001, mode 0700, faktiskt statfs; ingen ökning av cap för att råka använda root-disk. Inga filer får delas mellan ägare.
 - Job admission disabled: förväntat före live Modal-acceptans. Jobbkö ska inte aktiveras för felsökning av inloggning.

@@ -11,20 +11,29 @@ Följ [privat pilotrelease v0.1.0](private-pilot-release.md) för de tre privata
 - För privat GHCR: skapa en PAT classic med minsta nödvändiga read:packages och kontoåtkomst till de tre paketen (ingen write/delete). Använd Coolifys registry-konfiguration för deployment-servern, eller logga in på servern i det Docker-användarkontext Coolify faktiskt använder, via docker login ghcr.io -u <github-user> --password-stdin. För in token utan kommandoradsargument eller shellhistorik. Kontrollera att båda API/dispatcher-digests går att pull:a. Dokumentation: https://coolify.io/docs/applications/builds/docker-registries och https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry. Lagra token i godkänd secret store, rotera den vid behov. Ge inga GHCR-secrets till Modal-sandboxen.
 - Modal private image import är separat livegate: dagens fromRegistry-anrop har ingen explicit privat registry-secret. Verifiera godkänd importmekanism före DEV-012C; gör inte imaget publikt för att kringgå ett fel. Ingen Modal-credential krävs för DEV-012B.
 
-## 3. PostgreSQL
-Skapa en separat PostgreSQL 16-tjänst i Coolify eller använd en dedikerad extern server. Använd en dedikerad DB, exempelvis lego_renderer. Håll DB-port privat. Ge API/worker/migration åtkomst till rätt interna nät; om separat Coolify resource behöver extern Docker-nätverksanslutning, använd faktisk nätverksdefinition efter kontroll. Säkerställ verifierad TLS för extern DB och betrodd CA; lösa inte certifikatfel med rejectUnauthorized=false. Använd aldrig Blender Workspace-databasen eller samma databasroller.
+## 3. PostgreSQL – enkel installation (rekommenderad för privat pilot)
 
-Kör följande med psql som administratör i den nya databasen (provision.sql finns i releasens källkod):
+Använd en dedikerad PostgreSQL 16-databas, exempelvis lego_renderer. Håll DB-port privat. Ge migration/API/dispatcher åtkomst till samma interna DB-endpoint. För extern DB, verifiera TLS och certifikatkedja. Återanvänd aldrig en annan tjänsts databas eller roller.
+
+**Skapa en databas och en begränsad PostgreSQL-inloggning som äger databasen.** Om det redan finns en sådan användare i Coolify behöver du inte skapa fler. Kontrollera att den inte är superuser, har BYPASSRLS, CREATEROLE, CREATEDB, REPLICATION eller medlemskap i privilegierade roller. Observera att POSTGRES_USER i den officiella postgres-imagen normalt skapas som superuser vid initdb; använd inte den administrativa inloggningen i applikationen. Om du behöver skapa en separat login kan DB-administratören köra följande via psql (namn är exempel; inte automatiserad app-provisionering):
+
+    CREATE ROLE lego LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION NOINHERIT;
+    \password lego
+    CREATE DATABASE lego_renderer OWNER lego;
+    REVOKE ALL ON DATABASE lego_renderer FROM PUBLIC;
+
+I Coolify konfigurera endast DATABASE_URL=postgresql://lego:<encoded-password>@<private-db-host>:5432/lego_renderer. För extern TLS-server lägg till ?sslmode=verify-full och verifiera certifikatkedja/hostnamn. Lämna MIGRATION_DATABASE_URL och DISPATCH_DATABASE_URL tomma eller utelämnade. Ingen separat provision.sql behövs. Tabellen/schema skapas och uppgraderas automatiskt av migrate-containern innan API får starta; varje migration är transaktionell, låst och checksummeverifierad. Migrationen skapar inte inloggningar och hanterar inte lösenord. Samma roll äger tabeller och kör tjänsten: forced RLS och explicit ägarkontroll kvarstår vid normal körning, men tabellägaren kan ändra eller avaktivera RLS. Detta är inte likvärdigt med separerade rättigheter och rekommenderas endast för avgränsad egen pilot.
+
+### Valfritt: separerade inloggningar för härdad drift
+
+Två användare: en dedikerad migreringslogin med schema-CREATE/ägarskap och en runtime-login. Ange MIGRATION_DATABASE_URL separat, låt dispatch använda DATABASE_URL. Tre användare: kör exempelvis deploy/provision.sql en gång som DB-admin i en ny databas:
+
     psql -v ON_ERROR_STOP=1 -d lego_renderer -f deploy/provision.sql
-
-Om du arbetar i databasserverns terminal, överför skriptet till den terminalen eller kör samma SQL där. provision skapar fem roller en gång; granska befintliga roller före körning. Sätt fem olika lösenord med interaktiva psql-kommandon:
     \password lego_migrate
     \password lego_runtime
-    \password lego_auth_runtime
-    \password lego_modal_runtime
     \password lego_dispatch_runtime
 
-Skapa säkra connection strings med korrekt URL-kodning för specialtecken. Exempel för extern TLS-server: postgresql://lego_runtime:<encoded-password>@<private-db-host>:5432/lego_renderer?sslmode=verify-full. Kontrollera certifikatkedja/hostnamn och exakt Node pg TLS-beteende; privat nät ersätter inte verifierad extern TLS. Migration är engångscontainer och använder enbart MIGRATION_DATABASE_URL. API använder enbart runtime/auth/Modal-roller. Dispatcher använder separat dispatch/Modal-roller. API får aldrig admin- eller migrations-URL.
+Välj faktiska rollnamn fritt; skriptet använder endast exempel. Ge migration CREATE i databasen och alla tre CONNECT; inga medlemskap mellan distinkta roller. Ställ in DATABASE_URL, MIGRATION_DATABASE_URL och DISPATCH_DATABASE_URL med respektive login, samma databas-endpoint. API får bara sin egen URL, worker bara sin egen; migrate får även runtime/dispatcher-URL för att verifiera faktiska identiteter och lägga rätt grants. Dispatcher har inte OAuth-tabellåtkomst eller skrivrätt till Modal-konton när den är en separat icke-ägande login. Välj profil före första installationen; ändra inte rollnamn på en befintlig DB genom att bara byta URL. Versionsuppgraderingar med oförändrade roller hanteras automatiskt; rollbyte och eventuell tidigare prerelease-databas med den gamla femrollsmodellen kräver särskild offline-ACL/ägarskapsmigrering, alternativt ny tom pilot-DB. Ingen produktionsdatabas finns etablerad i projektet ännu.
 
 ## 4. Privat persistent lagringsyta
 Provisionera ett **separat storleksbegränsat persistent filesystem** på Coolify-servern, exempelvis 16 GiB. Undvik att skapa katalog på vanlig root-disk eller använda okvoterad standardvolym: tjänsten kontrollerar faktiskt statfs-kapacitet. Skapa först mounten med din servers lagringsverktyg (inga destruktiva formatkommandon i denna guide). Exempel där /srv/lego-storage redan är den dedikerade mounten:

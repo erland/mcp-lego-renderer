@@ -58,6 +58,7 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 
 ## DEV-012 – Liveacceptans
 - DEV-012A: releaseberedskap, tillståndsändring av allowlist och återkallelse, licens/sårbarhetsgranskning, installationsguide och CI, ägarbegränsad privat pilotgrind. Publikt repo, privat GHCR, egen licens och extern distribution uppskjutna. Ingen release/deploy/Modal i detta delsteg.
+- DEV-012A-SIMPLIFY-DB: före merge, ersätt fem manuella login-URL:er med DATABASE_URL samt två valfria overrides; verifiera nya profiler, uppgradering med oförändrade roller, omstart, RLS/grants och Compose. Ingen release/deploy. DEV-012A återverifieras före DEV-012B.
 - DEV-012B: uttryckligt godkänd privat pilotrelease v0.1.0 och egen Coolify-installation, endast ägarens åtkomst, admission/dispatch av. Google/ChatGPT/native transfer och accesskontroller. Ingen Modal-kostnad.
 - DEV-012C: separat uttryckligt godkänd live Modal-acceptans och debiteringsisolering efter verifierad privat image-import och tillämpliga licensvillkor för provideråtkomst.
 - Beroenden: DEV-011
