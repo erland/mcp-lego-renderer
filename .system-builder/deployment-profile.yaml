@@ -32,4 +32,7 @@ pilot_verified_revision: fcacc6d4124b8c132cbfaa15e7ddb39edac2f273
 pilot_release_authorized: false
 
 database_profile: flexible_one_to_three_logins
-db_profile_verification: pending_ci
+db_profile_verification: pass
+db_verified_revision: 823f9a3ad046cd87e52b117fdad38693691d79fb
+split_environment_verification: pass
+coolify_live_literal_handling: pending_dev_012b
