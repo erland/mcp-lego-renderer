@@ -1,0 +1,89 @@
+# Installation i Coolify – privat pilot
+
+**Läs innan release:** [DEV-012A-verifiering](dev-012a-verification.md), [tredjepartsgranskning](../deploy/third-party.md), [konfiguration](configuration.md) och [driftsättning](deployment.md). Ingen skarp installation är verifierad i DEV-012A. Exemplen använder linux/amd64, en dedikerad PostgreSQL 16 och en API-instans. Värden som lego.example.se, databasnamn och sökvägar är exempel, inte tilldelade resurser.
+
+## 1. Godkänn privat pilotrelease och publicera
+
+Följ [privat pilotrelease v0.1.0](private-pilot-release.md) för de tre privata GHCR-paketen, tomma marker-images, manuella ACL-kontroller, explicit godkännande av exakt main SHA och GitHub Release. Ingen egen licens väljs ännu. Extern distribution är avstängd; fullständigt tredjepartsunderlag bevaras och tillämpliga krav måste uppfyllas före överföring till andra mottagare. Ingen release förrän ägaren uttryckligen godkänt skarp körning. Hämta release-manifest.json först efter samtliga godkända releasejobb; kontrollera revision, version, releaseScope=owner-private-pilot, anonymousPullDenied=true och tre digestreferenser. Verifiera åter faktiska privata ACL och anonym nekad åtkomst. Inga tokens eller binärimages i publika release-assets. Partiell publicering är inte godkänd.
+
+## 2. Förbered server och privat registry access
+- Linux AMD64, Docker Compose v2 och Coolify. En HTTPS-domän, exempelvis lego.example.se, pekar på Coolify-servern. Endast mcp:3000 ska routas av proxy. Ingen separat offentlig host-port för PostgreSQL, dispatcher eller migration.
+- För privat GHCR: skapa en PAT classic med minsta nödvändiga read:packages och kontoåtkomst till de tre paketen (ingen write/delete). Använd Coolifys registry-konfiguration för deployment-servern, eller logga in på servern i det Docker-användarkontext Coolify faktiskt använder, via docker login ghcr.io -u <github-user> --password-stdin. För in token utan kommandoradsargument eller shellhistorik. Kontrollera att båda API/dispatcher-digests går att pull:a. Dokumentation: https://coolify.io/docs/applications/builds/docker-registries och https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry. Lagra token i godkänd secret store, rotera den vid behov. Ge inga GHCR-secrets till Modal-sandboxen.
+- Modal private image import är separat livegate: dagens fromRegistry-anrop har ingen explicit privat registry-secret. Verifiera godkänd importmekanism före DEV-012C; gör inte imaget publikt för att kringgå ett fel. Ingen Modal-credential krävs för DEV-012B.
+
+## 3. PostgreSQL – enkel installation (rekommenderad för privat pilot)
+
+Använd en dedikerad PostgreSQL 16-databas, exempelvis lego_renderer. Håll DB-port privat. Ge migration/API/dispatcher åtkomst till samma interna DB-endpoint. För extern DB, verifiera TLS och certifikatkedja. Återanvänd aldrig en annan tjänsts databas eller roller.
+
+**Skapa en databas och en begränsad PostgreSQL-inloggning som äger databasen.** Om det redan finns en sådan användare i Coolify behöver du inte skapa fler. Kontrollera att den inte är superuser, har BYPASSRLS, CREATEROLE, CREATEDB, REPLICATION eller medlemskap i privilegierade roller. Observera att POSTGRES_USER i den officiella postgres-imagen normalt skapas som superuser vid initdb; använd inte den administrativa inloggningen i applikationen. Om du behöver skapa en separat login kan DB-administratören köra följande via psql (namn är exempel; inte automatiserad app-provisionering):
+
+    CREATE ROLE lego LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION NOINHERIT;
+    \password lego
+    CREATE DATABASE lego_renderer OWNER lego;
+    REVOKE ALL ON DATABASE lego_renderer FROM PUBLIC;
+
+I Coolify, välj Environment Variables och ange separata runtime-variabler (exempel):
+
+    DB_HOST=postgres
+    DB_PORT=5432
+    DB_NAME=lego_renderer
+    DB_USER=lego
+    DB_PASSWORD=<ditt lösenord>
+    DB_SSLMODE=disable
+
+DB_PORT kan utelämnas (5432). DB_SSLMODE=disable är endast för betrott privat nät; vid extern server använd verify-full och verifiera certifikatkedja/hostnamn. Markera DB_PASSWORD och eventuella separata roll-lösenord som hemliga, runtime only och **Is Literal?** (eller motsvarande literal-interpolation i din Coolify-version). Ange själva lösenordet, inte URL-kodad text. Coolifys Developer view stöder # coolify: literal enligt aktuell dokumentation. I vanlig Docker Compose .env används enkelcitat för bokstavliga värden, exempelvis DB_PASSWORD='fake-$demo@:/?#%2F'. Citattecken tillhör filformatet och ska inte läggas till själva värdet i Coolifys individuella fält. Se https://coolify.io/docs/services/configuration/environment-variables och https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/. Testa faktisk literal-hantering i din Coolify-version före drift; skriv inte ut docker compose config eller container-env med riktiga hemligheter.
+
+Lämna DB_MIGRATION_USER, DB_MIGRATION_PASSWORD, DB_DISPATCH_USER och DB_DISPATCH_PASSWORD tomma. Som alternativ stöds tidigare DATABASE_URL=postgresql://lego:<encoded-password>@<private-db-host>:5432/lego_renderer (för extern TLS: ?sslmode=verify-full). I URL-läget måste alla DB_* värden vara tomma/utelämnade. I split-läget måste alla tre URL-variabler vara tomma/utelämnade; blandning avvisas i migrationsgrinden. Ingen separat provision.sql behövs. Tabellen/schema skapas och uppgraderas automatiskt av migrate-containern innan API får starta; varje migration är transaktionell, låst och checksummeverifierad. Migrationen skapar inte inloggningar och hanterar inte lösenord. Samma roll äger tabeller och kör tjänsten: forced RLS och explicit ägarkontroll kvarstår vid normal körning, men tabellägaren kan ändra eller avaktivera RLS. Detta är inte likvärdigt med separerade rättigheter och rekommenderas endast för avgränsad egen pilot.
+
+### Valfritt: separerade inloggningar för härdad drift
+
+Två användare: en dedikerad migreringslogin med schema-CREATE/ägarskap och en runtime-login. Ange DB_MIGRATION_USER och DB_MIGRATION_PASSWORD separat, låt dispatch använda basuppgifterna. Tre användare: kör exempelvis deploy/provision.sql en gång som DB-admin i en ny databas:
+
+    psql -v ON_ERROR_STOP=1 -d lego_renderer -f deploy/provision.sql
+    \password lego_migrate
+    \password lego_runtime
+    \password lego_dispatch_runtime
+
+Välj faktiska rollnamn fritt; skriptet använder endast exempel. Ge migration CREATE i databasen och alla tre CONNECT; inga medlemskap mellan distinkta roller. Ange DB_MIGRATION_USER/DB_MIGRATION_PASSWORD och DB_DISPATCH_USER/DB_DISPATCH_PASSWORD som tillägg till basuppgifterna; ett annat användarnamn kräver eget lösenord. Eller använd de tre tidigare URL-variablerna, utan DB_* värden. API får bara sina egna credentials, worker bara sina egna effektiva credentials; migrate får även runtime/dispatcher-uppgifterna för att verifiera identiteter och lägga rätt grants. Samma databas-endpoint för alla. Dispatcher har inte OAuth-tabellåtkomst eller skrivrätt till Modal-konton när den är en separat icke-ägande login. Välj profil före första installationen; ändra inte rollnamn på en befintlig DB genom att bara byta URL. Versionsuppgraderingar med oförändrade roller hanteras automatiskt; rollbyte och eventuell tidigare prerelease-databas med den gamla femrollsmodellen kräver särskild offline-ACL/ägarskapsmigrering, alternativt ny tom pilot-DB. Ingen produktionsdatabas finns etablerad i projektet ännu.
+
+## 4. Privat persistent lagringsyta
+Provisionera ett **separat storleksbegränsat persistent filesystem** på Coolify-servern, exempelvis 16 GiB. Undvik att skapa katalog på vanlig root-disk eller använda okvoterad standardvolym: tjänsten kontrollerar faktiskt statfs-kapacitet. Skapa först mounten med din servers lagringsverktyg (inga destruktiva formatkommandon i denna guide). Exempel där /srv/lego-storage redan är den dedikerade mounten:
+    findmnt -T /srv/lego-storage
+    df -B1 /srv/lego-storage
+    sudo install -d -o 10001 -g 10001 -m 0700 /srv/lego-storage/private
+    stat -c '%u:%g %a %n' /srv/lego-storage/private
+
+Verifiera mountens persistens vid omstart, nodev/nosuid/noexec och att inget annat projekt kan läsa den. LEGO_STORAGE_PATH=/srv/lego-storage/private; LEGO_STORAGE_CAP_BYTES=17179869184 för max 16 GiB, justera efter faktiskt vald capacity. API och worker vägrar starta vid större rapporterad capacity. Säkerhetskopiera privat och tillsammans med DB.
+
+## 5. Google OAuth och nycklar
+1. I Google Cloud Console skapa eller välj projekt, konfigurera Google Auth Platform (Branding, Audience, Data Access), för privat pilot välj lämplig audience/test users och lägg till de faktiska pilotkontona. Appen använder bara openid och email. Testläge och verifieringskrav styrs av Google; kontrollera aktuell konsol. Se https://developers.google.com/identity/openid-connect/openid-connect och https://developers.google.com/identity/protocols/oauth2/web-server.
+2. Skapa OAuth client av typen Web application. Authorized redirect URI exakt: https://lego.example.se/auth/google/callback (använd faktisk domän). Google client ID/secret förs direkt till Coolify. Detta är inte ChatGPT:s callback. 
+3. Generera två separata hemligheter lokalt på Mac eller server med OpenSSL (kopiera output direkt till secret store, dela inte i chatt, Git, screenshots eller loggar):
+    openssl genpkey -algorithm ED25519 -outform DER | openssl base64 -A
+    openssl rand -base64 32
+Första värdet är OAUTH_SIGNING_KEY; andra är MODAL_CREDENTIAL_ENCRYPTION_KEY. Båda krävs vid API-start, även utan anslutet Modal-konto. Använd separata nya nycklar, inte från Blender. Kontrollera att din OpenSSL-version stöder Ed25519 och att utdata är enradig base64. Spara krypterad backup separat.
+4. GOOGLE_ALLOWED_EMAILS är verifierade exakta adresser separerade med komma (max 128). För den beslutade ägarbegränsade piloten: endast ditt eget konto. OAUTH_ALLOWED_REDIRECT_URIS är exakta HTTPS redirect-URI:er från ChatGPT MCP management, inte Google-callback. Servern annonserar RFC 9207 issuer och returnerar iss i success/denial. OpenAI beskriver den stabila URI:n https://chatgpt.com/connector_platform_oauth_redirect för kompatibla servrar; använd den exakt om klientens management visar den, annars callback-ID-specifik URI som visas. Inga wildcard. Se https://developers.openai.com/plugins/build/auth. DCR med public client, PKCE S256; inte CIMD. Om ChatGPT ber om annan registreringsmetod verifiera live innan du ändrar kontraktet. 
+5. Sätt först LEGO_NATIVE_ALLOWED_HOSTS tomt: native hämtning avstängd, text/base64 kan användas enligt befintligt MCP-kontrakt. Aktivera bara faktiskt verifierade exakta HTTPS filhostar efter livekontroll. Skicka inte signed URLs i loggar.
+
+## 6. Skapa Coolify-resurs
+- Skapa nytt project/environment och Docker Compose application från repo eller klistra in releasens compose.yaml i en Compose-resource. Använd exakt releasefil, inte en flytande main efter release. Avaktivera auto-deploy; inga build: direkt i Coolify. Kontrollera Coolifys Deployable Compose efter normalisering: migration completed_successfully, mcp readiness, read-only/nonroot, bind mount, dispatch profile, inga host ports, inget automatiskt privileged/root. Se https://coolify.io/docs/applications/builds/docker-compose och https://coolify.io/docs/services/configuration/docker-compose.
+- Fyll miljövariabler enligt configuration.md och deploy/env.example. Image-värden kommer från release-manifest.json: LEGO_API_IMAGE=images.api.digest, LEGO_DISPATCH_IMAGE=images.dispatcher.digest, LEGO_WORKER_IMAGE=images.renderer.digest, LEGO_RENDERER_SOURCE_SHA256=rendererSourceSha256, LEGO_LDRAW_SHA256=ldrawSha256. Bokstavliga exempelvärden är inte giltiga digest-URI:er. Markera DB URLs, OAuth client secret, signer- och krypteringsnycklar som secrets/runtime only. Använd inte build variables för hemligheter.
+- Tilldela endast mcp (port 3000) den valda HTTPS-domänen. Konfigurera TLS proxy, bevara exakt Host, maskera query-string OAuth-koder och signed URLs, inga request-body logs. Kontrollera att Coolify inte exponerar interna tjänster. Sätt LEGO_TLS_PROXY_READY=1 först när konfigurationen är verifierad.
+- Initialt: LEGO_ENABLE_JOB_ADMISSION=0, LEGO_ENABLE_MODAL_DISPATCH=0, inget COMPOSE_PROFILES=dispatch. Om Coolify ändå försöker starta worker, vägrar entrypoint när enable=0; rätta profilhanteringen. Sätt inte globalt MODAL_TOKEN_ID eller MODAL_TOKEN_SECRET. Ingen Modal-verifiering eller kostnad för att starta API. Migrationsimage behövs även utan worker.
+- Starta deployment, kontrollera migrate exit 0 och mcp healthy. Vid fel, läs redigerade loggar och docs/operations.md; dela inga secrets. Använd aldrig omigration med superuser som genväg. Om Coolify inte respekterar migrationsgrinden: stoppa och rätta före drift.
+
+## 7. Första verifieringen utan Modal (DEV-012B)
+    curl --fail --silent https://lego.example.se/healthz
+    curl --fail --silent https://lego.example.se/readyz
+    curl --fail --silent https://lego.example.se/.well-known/oauth-authorization-server
+    curl --fail --silent https://lego.example.se/.well-known/oauth-protected-resource/mcp
+
+Förväntat healthz status ok, readyz status ready. Metadata issuer exakt PUBLIC_ORIGIN, resource exakt PUBLIC_ORIGIN/mcp, scopes lego:read och lego:write, S256 och RFC 9207. Anrop till MCP utan token ska ge 401 med WWW-Authenticate (använd POST med korrekt JSON-RPC, Content-Type application/json och Accept application/json,text/event-stream).
+
+Öppna /settings i webbläsaren. Logga in med en allowlistad Google-adress. Öppna /portal. Kontrollera att otillåtet konto nekas och obehörig nedladdning inte fungerar. Skapa MCP-anslutning i ChatGPT:s hantering för privata/custom plugins där funktionen är tillgänglig: URL https://lego.example.se/mcp, OAuth, följ aktuell redirect i management UI. Logga in, godkänn scopes, kör lego_check_renderer och lego_get_quota. Inga jobb ska kunna köas. Ladda upp ett litet MPD/LDR-exempel som text, lista modeller, kontrollera delantal, ladda ned original i privat session, radera testmodell efter bekräftelse. Testa två tillåtna konton om möjligt och bevisa ägarisolering. Native filtest kräver separat host allowlist enligt steg 5. Kontrollera omstart, readiness, filer och en ändrad allowlist: alla gamla sessioner/refresh grants ogiltiga, kvarvarande användare kan logga in på nytt. Se operations.md. Ingen ny PNG/PDF ska skapas när admission=0. Spara icke-känslig evidens och versionsinformation.
+
+## 8. Senare Modal-aktivering (DEV-012C, separat godkännande)
+Efter godkänd DEV-012B och uttryckligt godkännande av eventuell debitering: verifiera image import/registry access och workspace permissions, sätt samma release digest/hashes, be användaren ansluta eget konto via /settings/modal. Verifieringen listar miljöer skrivskyddat; inga gemensamma Modal-token. Befintlig Modal-app lego-renderer i ägarens workspace krävs. Aktivera dispatch profile och båda enable-flaggorna först när förutsättningar verifierats. Genomför ett explicit kostnadsgodkänt jobb, kontrollera verklig PNG/PDF, cleanup, ägarens billing och säker cancellation. Avbryt vid osäkerhet. Testa inte flera jobb automatiskt. Kvoter är inte ett monetärt tak. Följ docs/deployment.md för backup, recovery och rollback.
+
+## Godkännande
+Fyll i faktisk release SHA/digests, CI-länkar, scanner-rapport, privat package ACL, ägarens bedömning av tillämpliga licensvillkor, Coolify version, Google/MCP/filtest och beslut. DEV-012A är förberedelse, inte bevis på att någon liveinstallation eller release utförts.

@@ -1,0 +1,126 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import {boundRole,assertRls} from './db-roles.js';
+import { z } from 'zod';
+import {plan,releaseSchema,type Release} from './jobs/contract.js';
+
+const uuid=z.string().uuid();
+const sha=z.string().regex(/^[0-9a-f]{64}$/);
+export class RepoError extends Error {
+  constructor(public readonly code:'NOT_FOUND'|'INVALID_INPUT'|'JOB_CONFLICT'|'DB_UNAVAILABLE'|'MODAL_NOT_CONNECTED'|'RESOURCE_LIMIT'|'BUILD_SEQUENCE_REQUIRED') {super(code);}
+}
+function parse<T>(s:z.ZodType<T>, value:unknown):T {
+  const result=s.safeParse(value);
+  if(!result.success) throw new RepoError('INVALID_INPUT');
+  return result.data;
+}
+// Validate runtime role independently of the migration credentials.
+export async function assertRuntimeRole(pool:Pool) {
+  const {sharedOwner}=await boundRole(pool,'runtime');
+  await assertRls(pool,['lego.models','lego.jobs','lego.artifacts'],sharedOwner);
+}
+// Transaction-local owner context; explicit owner predicates are also required.
+export async function owned<T>(pool:Pool, owner:string, work:(db:PoolClient)=>Promise<T>):Promise<T> {
+  const id=parse(uuid,owner);
+  const c=await pool.connect();let destroy=false;
+  try {
+    await c.query('BEGIN');
+    await c.query("SELECT set_config('lego.owner_id',$1,true),set_config('statement_timeout','5000',true)",[id]);
+    const v=await work(c);
+    await c.query('COMMIT');return v;
+  } catch(e) {
+    try { await c.query('ROLLBACK'); } catch {destroy=true;}
+    throw e;
+  } finally {c.release(destroy);}
+}
+
+const modelInput=z.strictObject({name:z.string().trim().min(1).max(120).regex(/^[^\x00-\x1f\x7f]+$/),sourceSha256:sha,sourceBytes:z.number().int().min(1).max(8388608),validationStatus:z.enum(['pending','valid','invalid']).default('pending')});
+const renderOptions=z.strictObject({views:z.array(z.enum(['iso','front','side','top'])).min(1).max(4).refine(v=>new Set(v).size===v.length),width:z.number().int().min(128).max(2048),height:z.number().int().min(128).max(2048),step:z.number().int().min(1).max(200).optional()});
+const jobInput=z.discriminatedUnion('kind',[
+  z.strictObject({modelId:uuid,kind:z.literal('render'),options:renderOptions,idempotencyKey:z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/)}),
+  z.strictObject({modelId:uuid,kind:z.literal('instructions'),options:z.strictObject({pageSize:z.literal('A4')}),idempotencyKey:z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/)})
+]);
+const fileTypes={'model.png':'image/png','step.png':'image/png','instructions.pdf':'application/pdf','bom.csv':'text/csv','model.json':'application/json'} as const;
+const artifactInput=z.strictObject({jobId:uuid,fileName:z.enum(['model.png','step.png','instructions.pdf','bom.csv','model.json']),mediaType:z.string(),bytes:z.number().int().min(1).max(33554432),sha256:sha,provenance:z.strictObject({rendererSourceSha256:sha,ldrawSha256:sha,manifestVersion:z.literal(1)})}).refine(a=>fileTypes[a.fileName]===a.mediaType);
+const modelCols='id,name,source_sha256 AS "sourceSha256",source_bytes AS "sourceBytes",validation_status AS "validationStatus",created_at AS "createdAt"';
+const jobCols='id,model_id AS "modelId",source_sha256 AS "sourceSha256",kind,options,status,phase,safe_error AS "safeError",cancel_requested AS "cancelRequested",started_at AS "startedAt",finished_at AS "finishedAt",created_at AS "createdAt"';
+const artifactCols='id,job_id AS "jobId",file_name AS "fileName",media_type AS "mediaType",bytes,sha256,provenance,created_at AS "createdAt"';
+function conflict(e:unknown):never {
+  if(typeof e==='object'&&e!==null&&'code' in e) {
+    if(e.code==='23505') throw new RepoError('JOB_CONFLICT');
+    if(e.code==='23503') throw new RepoError('NOT_FOUND');
+  }
+  throw e;
+}
+export class Repositories {
+  constructor(private readonly pool:Pool) {}
+  // Internal metadata methods only. DEV-007 must actually verify bytes and preflight before marking valid.
+  async createModel(owner:string,input:unknown) {
+    const m=parse(modelInput,input);
+    return owned(this.pool,owner,async c=>(await c.query('INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status) VALUES($1,$2,$3,$4,$5,$6) RETURNING '+modelCols,[randomUUID(),owner,m.name,m.sourceSha256,m.sourceBytes,m.validationStatus])).rows[0]);
+  }
+  async getModel(owner:string,id:string) {
+    parse(uuid,id);
+    return owned(this.pool,owner,async c=>(await c.query('SELECT '+modelCols+' FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id])).rows[0]??null);
+  }
+  async listModels(owner:string,cursor?:string,limit=20) {
+    if(cursor!==undefined)parse(uuid,cursor);parse(z.number().int().min(1).max(100),limit);
+    return owned(this.pool,owner,async c=>{
+      const r=await c.query('SELECT '+modelCols+' FROM lego.models WHERE owner_id=$1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR id>$2::uuid) ORDER BY id LIMIT $3',[owner,cursor??null,limit+1]);
+      return {models:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
+    });
+  }
+  async reserveJob(owner:string,input:unknown,dispatchRelease?:Release,admission?:{accountRevision:string|null;dailyLimit:number}) {
+    const j=parse(jobInput,input);
+    const release=dispatchRelease===undefined?null:parse(releaseSchema,dispatchRelease);
+    if(release){try{plan(j.kind,j.options);}catch{throw new RepoError('INVALID_INPUT');}}
+    if(admission&&(!release||admission.dailyLimit!==10))throw new RepoError('INVALID_INPUT');
+    const fingerprint=createHash('sha256').update(JSON.stringify([j.modelId,j.kind,j.options])).digest('hex');
+    return owned(this.pool,owner,async c=>{
+      // Serialize reservations for one owner, not all users. Unique indexes remain the final guard.
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
+      const old=(await c.query('SELECT '+jobCols+',request_sha256,dispatch_authorized,account_revision FROM lego.jobs WHERE owner_id=$1 AND idempotency_key=$2',[owner,j.idempotencyKey])).rows[0];
+      if(old){if(old.request_sha256!==fingerprint||old.dispatch_authorized!==!!release||admission&&!old.account_revision)throw new RepoError('JOB_CONFLICT');const {request_sha256,dispatch_authorized,account_revision,...safe}=old;return safe;}
+      if(admission){
+        if(!admission.accountRevision)throw new RepoError('MODAL_NOT_CONNECTED');
+        parse(uuid,admission.accountRevision);
+        const n=(await c.query("SELECT count(*)::int AS n FROM lego.jobs WHERE owner_id=$1 AND dispatch_authorized AND created_at>now()-interval '24 hours'",[owner])).rows[0].n;
+        if(n>=admission.dailyLimit)throw new RepoError('RESOURCE_LIMIT');
+        const a=(await c.query("SELECT coalesce(sum(bytes),0)::text AS n FROM lego.artifacts WHERE owner_id=$1 AND stored",[owner])).rows[0];
+        if(Number(a.n)+64*1024*1024>256*1024*1024)throw new RepoError('RESOURCE_LIMIT');
+      }
+      const m=(await c.query('SELECT source_sha256,source_stored,validation_summary FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL AND validation_status=\'valid\'',[owner,j.modelId])).rows[0];
+      if(!m||release&&!m.source_stored)throw new RepoError('NOT_FOUND');
+      if(release){
+        const p=plan(j.kind,j.options),s=m.validation_summary;
+        if(!s)throw new RepoError('INVALID_INPUT');
+        if((p.command==='step'||p.command==='all')&&!s.hasSequence)throw new RepoError(admission?'BUILD_SEQUENCE_REQUIRED':'INVALID_INPUT');
+        if(p.step!==null&&p.step>s.steps)throw new RepoError('INVALID_INPUT');
+      }
+      try {
+        return (await c.query('INSERT INTO lego.jobs(id,owner_id,model_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release,account_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release,admission?.accountRevision??null])).rows[0];
+      }catch(e){return conflict(e);}
+    });
+  }
+  async getJob(owner:string,id:string) {
+    parse(uuid,id);
+    return owned(this.pool,owner,async c=>{
+      const j=(await c.query('SELECT '+jobCols+' FROM lego.jobs WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0];
+      if(!j)return null;
+      const a=await c.query('SELECT id FROM lego.artifacts WHERE owner_id=$1 AND job_id=$2 ORDER BY id',[owner,id]);
+      return {...j,artifactIds:a.rows.map(r=>r.id)};
+    });
+  }
+  async recordArtifact(owner:string,input:unknown) {
+    const a=parse(artifactInput,input);
+    return owned(this.pool,owner,async c=>{
+      const j=await c.query('SELECT id FROM lego.jobs WHERE owner_id=$1 AND id=$2 AND NOT dispatch_authorized',[owner,a.jobId]);
+      if(!j.rowCount)throw new RepoError('NOT_FOUND');
+      try{return (await c.query('INSERT INTO lego.artifacts(id,owner_id,job_id,file_name,media_type,bytes,sha256,provenance) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING '+artifactCols,[randomUUID(),owner,a.jobId,a.fileName,a.mediaType,a.bytes,a.sha256,a.provenance])).rows[0];}catch(e){return conflict(e);}
+    });
+  }
+  async getArtifact(owner:string,id:string) {
+    parse(uuid,id);
+    return owned(this.pool,owner,async c=>(await c.query('SELECT '+artifactCols+' FROM lego.artifacts WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0]??null);
+  }
+}

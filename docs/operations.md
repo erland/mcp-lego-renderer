@@ -1,0 +1,31 @@
+# Drift och underhåll
+
+Se [driftsättningsrunbook](deployment.md) för migrationsgrind, backup/restore, nyckelrotation och recovery. Se installation.md för första privata pilot.
+
+## Hälsa och felsökning
+- /healthz är liveness, /readyz kontrollerar API:s DB-pool, storage capacity och aktuell policy-epoch. 503 vid drift-/policyfel. Verifiera exakt Host och HTTPS. Migration måste vara exit 0 och API healthy. Första release, image pull, TLS och Coolify behöver verklig live-verifiering.
+- OAuth login_failed: kontrollera Google verified e-post, aktuell allowlist, Google consent/test audience och exakt Google callback. MCP invalid_request: kontrollera ChatGPT redirect, metadata issuer/resource, PKCE/registration. Koppla om klienten efter policyändring. Ingen wildcard eller no-auth som genväg.
+- Storage cap: kontrollera separat persistent mount, uid/gid 10001, mode 0700, faktiskt statfs; ingen ökning av cap för att råka använda root-disk. Inga filer får delas mellan ägare.
+- Job admission disabled: förväntat före live Modal-acceptans. Jobbkö ska inte aktiveras för felsökning av inloggning.
+- Vid denied GHCR pull: rätt package visibility, repository Actions access, classic read:packages och deployment-server registry login. Vid release deny/manifest ambiguous, avbryt och undersök; ingen overwrite eller latest. 
+- Exponerade endpoints för OAuth metadata/registration och health är avsiktligt offentliga. Fastify har pilotnivå global rate guard/persistent registration cap; extern rate/connection limiting, loggredaktion, egressregler, DNS/IPv6 och verklig proxy/TLS behöver verifieras före bredare drift. En API-instans. 
+- Vid fel i auth-/storage-/DB-grind, stäng admission/dispatch och ta tjänsten ur trafik. Exponera inte debugfel eller secrets.
+
+## Ändra vem som har åtkomst
+1. Stäng admission, dränera/cancel jobb; verifiera att alla tidigare sandboxes och outstanding create-operationer är avslutade. Stoppa dispatcher och samtliga API-repliker. 
+2. Uppdatera GOOGLE_ALLOWED_EMAILS och/eller OAUTH_ALLOWED_REDIRECT_URIS, återskapa API med ny miljö (inte vanlig restart). Båda listor måste vara icke-tomma. Vid akut total avstängning, stoppa tjänsten eller blockera ingress; tom lista hindrar startup.
+3. Vid första start efter migration 007 eller ändring av normaliserade listor återkallas alla webbsessioner och OAuth grants, koder, consent och flöden atomiskt. Oförändrad lista bevarar dem. Alla användare behöver logga in igen vid ändring; data och owner IDs finns kvar. Epoch-fence förhindrar att gamla repliker fortsätter autentisera eller utfärda credentials. Använd aldrig rollback till API utan epoch-skydd. In-flight requests och redan beställda jobb återkallas inte genom denna auth-ändring; därför stopp/dränering först. 
+4. Verifiera gammal cookie och gammalt bearer/refresh-token avvisas, borttagen användare nekas ny Google-login och kvarvarande användare kan logga in igen. Återläggning återaktiverar inte gamla sessions. Återaktivera inte dispatcher förrän separat godkänd.
+5. Ingen garanterad momentan spärr vid ändring i Coolify innan container återskapats. Policyhash är inte ett anonymiseringsskydd för gissningsbara email-listor; DB access begränsad.
+
+## Restore och återkallelse
+Följ deployment.md. Efter offline restore med stoppade API/worker, verifiera current provider cleanup, kör restore-fence. Som offline DB-admin i återställd databas:
+    BEGIN;
+    DELETE FROM lego_auth.sessions;
+    DELETE FROM lego_auth.codes;
+    DELETE FROM lego_auth.flows;
+    UPDATE lego_auth.grants SET revoked_at=now() WHERE revoked_at IS NULL;
+    DELETE FROM lego_auth.policy;
+    COMMIT;
+
+Consent cascade, gamla grant receipts kvar, ny policy-epoch vid start med aktuell allowlist. Kör först efter migration 007 och verifiera rätt återställd DB; använd aldrig auth-admin i runtime. Säkerställ att inget äldre API körs. Vid incident rotera signing key/credentials, återkalla externa provider tokens separat och bedöm återställda Modal-konton. Bekräfta att gamla jobb inte återköas. Testa auth efter restore; ingen produktionstest utförd i DEV-012A.

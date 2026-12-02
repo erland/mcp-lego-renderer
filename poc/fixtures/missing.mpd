@@ -1,0 +1,10 @@
+0 FILE model.ldr
+0 DEV-001 test: blue base with red and rotated yellow bricks
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat
+1 4 -20 -24 0 1 0 0 0 1 0 0 0 1 3003.dat
+1 16 20 -24 0 0 0 1 0 1 0 -1 0 0 right.ldr
+0 NOFILE
+0 FILE right.ldr
+0 Yellow 1x2 brick rotated by parent
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 zz-dev001-missing.dat
+0 NOFILE

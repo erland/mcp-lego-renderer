@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+root="$PWD"
+out="$root/worker/output/deployment"
+mkdir -p "$out"
+work="$(mktemp -d)"
+project="lego-ci-$RANDOM-$$"
+mkdir "$work/mount"
+mounted=0
+dc(){ docker compose --project-name "$project" --env-file "$work/config.env" -f "$root/compose.yaml" -f "$root/deploy/compose.ci.yaml" "$@"; }
+cleanup(){
+  status=$?
+  if [ -f "$work/config.env" ]; then
+    dc ps -a > "$out/compose-final-status.txt" 2>&1 || true
+    dc logs --no-color postgres > "$out/compose-postgres.log" 2>&1 || true
+    dc logs --no-color migrate mcp > "$out/compose-service.log" 2>&1 || true
+    dc --profile dispatch down --volumes --remove-orphans --timeout 15 >/dev/null 2>&1 || true
+  fi
+  if [ "$mounted" = 1 ]; then sudo umount "$work/mount" || true; fi
+  rm -rf "$work"
+  exit "$status"
+}
+trap cleanup EXIT
+# Dedicated bounded filesystem, not the runner root disk. The CI mount is disposable tmpfs;
+# production uses a dedicated persistent quota-limited filesystem.
+sudo mount -t tmpfs -o size=512m,nosuid,nodev,noexec tmpfs "$work/mount"
+mounted=1
+sudo install -d -o 10001 -g 10001 -m 0700 "$work/mount/private"
+signing="$(openssl genpkey -algorithm ED25519 -outform DER | base64 -w0)"
+key="$(openssl rand -base64 32)"
+cat > "$work/config.env" <<EOF
+LEGO_API_IMAGE=lego-api:dev011
+LEGO_DISPATCH_IMAGE=lego-dispatch:dev011
+LEGO_STORAGE_PATH=$work/mount/private
+LEGO_STORAGE_CAP_BYTES=536870912
+PUBLIC_ORIGIN=https://lego.example.test
+GOOGLE_CLIENT_ID=ci-fixture
+GOOGLE_CLIENT_SECRET=ci-fixture
+GOOGLE_ALLOWED_EMAILS=test@example.test
+OAUTH_ALLOWED_REDIRECT_URIS=https://client.example.test/callback
+OAUTH_SIGNING_KEY=$signing
+MODAL_CREDENTIAL_ENCRYPTION_KEY=$key
+MIGRATION_DATABASE_URL=postgres://lego_migrate:ci-migrate-only@postgres:5432/lego_test
+DATABASE_URL=postgres://lego_runtime:ci-runtime-only@postgres:5432/lego_test
+DISPATCH_DATABASE_URL=postgres://lego_dispatch_runtime:ci-dispatch-only@postgres:5432/lego_test
+LEGO_ENABLE_JOB_ADMISSION=0
+LEGO_ENABLE_MODAL_DISPATCH=0
+LEGO_TLS_PROXY_READY=1
+EOF
+unset signing key
+docker compose version | tee "$out/compose-version.txt"
+dc --profile dispatch config --quiet
+dc up -d postgres
+# The official image briefly starts a socket-only server during initdb.
+# Wait for the final TCP listener, not that temporary initialization server.
+ready=0
+for i in $(seq 1 60); do
+  if dc exec -T -e PGPASSWORD=ci-only-postgres-fixture postgres psql -h 127.0.0.1 -U postgres -d lego_test -v ON_ERROR_STOP=1 -tAc 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
+  sleep 1
+done
+if [ "$ready" != 1 ]; then echo 'PostgreSQL TCP readiness timed out' >&2; exit 1; fi
+printf '%s\n' 'Final PostgreSQL TCP listener ready' > "$out/postgres-readiness.txt"
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test < deploy/provision.sql
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test <<'SQL'
+ALTER ROLE lego_migrate PASSWORD 'ci-migrate-only';
+ALTER ROLE lego_runtime PASSWORD 'ci-runtime-only';
+ALTER ROLE lego_dispatch_runtime PASSWORD 'ci-dispatch-only';
+SQL
+# Negative gate: invalid migration credential must not start API.
+if MIGRATION_DATABASE_URL=postgres://lego_migrate:invalid@postgres:5432/lego_test dc up -d mcp > "$out/migration-negative.log" 2>&1; then
+  echo 'Migration gate unexpectedly passed' >&2; exit 1
+fi
+id="$(dc ps -a -q mcp)"
+if [ -n "$id" ]; then test "$(docker inspect "$id" --format '{{.State.Running}}')" = false; fi
+dc rm -f migrate mcp
+dc up -d --wait --wait-timeout 90 mcp
+test "$(docker inspect "$(dc ps -a -q migrate)" --format '{{.State.ExitCode}}')" = 0
+test "$(docker inspect "$(dc ps -q mcp)" --format '{{.State.Health.Status}}')" = healthy
+test "$(docker inspect "$(dc ps -q mcp)" --format '{{.HostConfig.ReadonlyRootfs}}')" = true
+bindings="$(docker inspect "$(dc ps -q mcp)" --format '{{json .HostConfig.PortBindings}}')"
+[[ "$bindings" = '{}' || "$bindings" = null ]]
+# Profile is disabled: no renderer/dispatcher can start automatically.
+test -z "$(dc --profile dispatch ps -q job-worker)"
+dc exec -T mcp node dist/ops/health.js
+dc exec -T mcp node --input-type=module < deploy/seed-smoke.mjs | tee "$out/compose-seed.log"
+if dc run --rm --no-deps job-worker > "$out/disabled-dispatch.log" 2>&1; then
+  echo 'Disabled dispatcher unexpectedly started' >&2; exit 1
+fi
+grep -q 'Dispatcher stopped' "$out/disabled-dispatch.log"
+# The production dispatcher image can verify both restricted roles and the shared bytes,
+# without entering dispatch-main or importing any external credentials.
+dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/compose-volume.log"
+# Restart API and verify the actual storage survives container replacement.
+dc stop mcp
+dc rm -f mcp
+dc up -d --wait --wait-timeout 90 mcp
+dc exec -T mcp node dist/ops/health.js
+dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs
+# Same hardened database, alternate split configuration. Verify credentials are
+# assigned only to the appropriate service, without printing Compose secrets.
+cp "$work/config.env" "$work/url-config.env"
+sed -i '/^DATABASE_URL=/d; /^MIGRATION_DATABASE_URL=/d; /^DISPATCH_DATABASE_URL=/d' "$work/config.env"
+cat >> "$work/config.env" <<'ENV'
+DB_HOST=postgres
+DB_NAME=lego_test
+DB_USER=lego_runtime
+DB_PASSWORD=ci-runtime-only
+DB_MIGRATION_USER=lego_migrate
+DB_MIGRATION_PASSWORD=ci-migrate-only
+DB_DISPATCH_USER=lego_dispatch_runtime
+DB_DISPATCH_PASSWORD=ci-dispatch-only
+ENV
+dc --profile dispatch config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; a=s["mcp"]["environment"]; w=s["job-worker"]["environment"]; m=s["migrate"]["environment"]; assert a["DB_USER"]=="lego_runtime" and a["DB_PASSWORD"]=="ci-runtime-only"; assert w["DB_USER"]=="lego_dispatch_runtime" and w["DB_PASSWORD"]=="ci-dispatch-only"; assert m["DB_MIGRATION_PASSWORD"]=="ci-migrate-only"; assert not any(k.startswith(("DB_MIGRATION_","DB_DISPATCH_")) for k in a); assert not any(k.startswith(("DB_MIGRATION_","DB_DISPATCH_")) for k in w)'
+dc rm -sf mcp migrate
+dc up -d --wait --wait-timeout 90 mcp
+dc exec -T mcp node dist/ops/health.js
+dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/split-three-login-volume.log"
+dc stop mcp
+cp "$work/url-config.env" "$work/config.env"
+# Simulate a consistent offline backup/restore with disposable fixture rows, not provider jobs.
+dc stop mcp
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test <<'SQL'
+UPDATE lego.jobs SET status='running',phase='rendering',claim_id='44444444-4444-4444-8444-444444444444',heartbeat_at=now() WHERE owner_id='33333333-3333-4333-8333-333333333333';
+SQL
+dc exec -T postgres pg_dump -U postgres -Fc lego_test > "$work/db.dump"
+sudo tar --numeric-owner -C "$work/mount/private" -cf "$work/files.tar" .
+sudo install -d -o 10001 -g 10001 -m 0700 "$work/mount/restored"
+sudo tar --numeric-owner --same-owner -xpf "$work/files.tar" -C "$work/mount/restored"
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+CREATE DATABASE lego_restored;
+REVOKE ALL ON DATABASE lego_restored FROM PUBLIC;
+GRANT CONNECT ON DATABASE lego_restored TO lego_migrate,lego_runtime,lego_dispatch_runtime;
+GRANT CREATE ON DATABASE lego_restored TO lego_migrate;
+SQL
+dc exec -T postgres pg_restore -U postgres -d lego_restored --exit-on-error < "$work/db.dump"
+restored_dispatch=postgres://lego_dispatch_runtime:ci-dispatch-only@postgres:5432/lego_restored
+dc run --rm --no-deps -e DATABASE_URL=postgres://lego_runtime:ci-runtime-only@postgres:5432/lego_restored -e DISPATCH_DATABASE_URL="$restored_dispatch" -e MIGRATION_DATABASE_URL=postgres://lego_migrate:ci-migrate-only@postgres:5432/lego_restored migrate
+LEGO_STORAGE_PATH="$work/mount/restored" dc run --rm --no-deps -T -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/restore-volume.log"
+dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js restore-fence confirmed_all_compute_stopped | tee "$out/restore-fence.log"
+sql(){ dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_restored -tAc "$1"; }
+test "$(sql "SELECT count(*) FROM lego.jobs WHERE status IN ('queued','running')")" = 0
+test "$(sql "SELECT count(*) FROM lego.jobs WHERE status='needs_recovery'")" = 1
+jid="$(sql "SELECT id FROM lego.jobs WHERE status='needs_recovery'")"
+if dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js acknowledge 33333333-3333-4333-8333-333333333333 "$jid" 55555555-5555-4555-8555-555555555555 confirmed_stopped; then exit 1; fi
+dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js acknowledge 33333333-3333-4333-8333-333333333333 "$jid" 44444444-4444-4444-8444-444444444444 confirmed_stopped | tee "$out/restore-ack.log"
+test "$(sql "SELECT count(*) FROM lego.jobs WHERE status='cancelled'")" = 3
+# Fresh single-login split configuration, literal Compose dotenv password; no provisioning by the app.
+dc rm -sf mcp migrate
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+CREATE ROLE pilot_only LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'ci-$literal@:/?#%2F space';
+CREATE DATABASE lego_pilot OWNER pilot_only;
+REVOKE ALL ON DATABASE lego_pilot FROM PUBLIC;
+SQL
+sudo install -d -o 10001 -g 10001 -m 0700 "$work/mount/pilot"
+sed -i '/^DATABASE_URL=/d; /^MIGRATION_DATABASE_URL=/d; /^DISPATCH_DATABASE_URL=/d; s|^LEGO_STORAGE_PATH=.*|LEGO_STORAGE_PATH='"$work"'/mount/pilot|' "$work/config.env"
+cat >> "$work/config.env" <<'ENV'
+DB_HOST=postgres
+DB_NAME=lego_pilot
+DB_USER=pilot_only
+DB_PASSWORD='ci-$literal@:/?#%2F space'
+ENV
+# A mixed configuration must stop at the migration gate, not silently choose a mode.
+if DATABASE_URL=postgres://pilot_only:invalid@postgres:5432/lego_pilot dc up -d mcp > "$out/mixed-db-negative.log" 2>&1; then
+  echo 'Mixed database config unexpectedly passed' >&2; exit 1
+fi
+id="$(dc ps -a -q mcp)"
+if [ -n "$id" ]; then test "$(docker inspect "$id" --format '{{.State.Running}}')" = false; fi
+dc rm -f migrate mcp
+dc up -d --wait --wait-timeout 90 mcp
+test "$(docker inspect "$(dc ps -a -q migrate)" --format '{{.State.ExitCode}}')" = 0
+dc exec -T mcp node --input-type=module < deploy/seed-smoke.mjs | tee "$out/single-login-seed.log"
+dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/single-login-volume.log"
+dc rm -sf mcp migrate
+dc up -d --wait --wait-timeout 90 mcp
+dc exec -T mcp node dist/ops/health.js
+dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs
+printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"disabledDispatcher":true,"privateSharedStorage":true,"boundedFilesystem":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"

@@ -1,0 +1,97 @@
+schema_version: 1
+requirements:
+  FR-001:
+    steps:
+    - DEV-003
+    - DEV-007
+    acceptance:
+    - AC-001
+    - AC-004
+  FR-002:
+    steps:
+    - DEV-003
+    - DEV-007
+    acceptance:
+    - AC-001
+    - AC-004
+  FR-003:
+    steps:
+    - DEV-001
+    - DEV-004
+    - DEV-009
+    - DEV-010
+    acceptance:
+    - AC-001
+    - AC-010
+  FR-004:
+    steps:
+    - DEV-002
+    - DEV-003
+    acceptance:
+    - AC-002
+    - AC-003
+  FR-005:
+    steps:
+    - DEV-002
+    - DEV-004
+    - DEV-010
+    acceptance:
+    - AC-002
+    - AC-003
+  FR-006:
+    steps:
+    - DEV-005
+    - DEV-007
+    - DEV-010
+    acceptance:
+    - AC-005
+    - AC-006
+  FR-007:
+    steps:
+    - DEV-005
+    - DEV-006
+    acceptance:
+    - AC-007
+  FR-008:
+    steps:
+    - DEV-008
+    - DEV-009
+    acceptance:
+    - AC-005
+    - AC-007
+    - AC-008
+  FR-009:
+    steps:
+    - DEV-005
+    - DEV-009
+    - DEV-010
+    acceptance:
+    - AC-008
+    - AC-011
+  FR-010:
+    steps:
+    - DEV-004
+    - DEV-007
+    - DEV-009
+    - DEV-010
+    acceptance:
+    - AC-005
+    - AC-008
+  FR-011:
+    steps:
+    - DEV-007
+    - DEV-010
+    - DEV-011
+    acceptance:
+    - AC-011
+  FR-012:
+    steps:
+    - DEV-003
+    - DEV-004
+    - DEV-009
+    - DEV-010
+    acceptance:
+    - AC-002
+  FR-013:
+    steps: []
+    acceptance: []

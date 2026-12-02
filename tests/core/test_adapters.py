@@ -1,0 +1,56 @@
+"""Layout-only smoke tests with fake raster input; never count as real renderer PASS."""
+import unittest
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from PIL import Image, ImageDraw
+from renderer.adapters import instructions, LDView, PDF_RENDER_SIZE
+from renderer.core import Ref
+from unittest.mock import patch
+import subprocess
+from renderer.core import Library, ModelError, preflight
+
+ROOT=Path(__file__).resolve().parents[2]
+LIB=Library(Path('/dummy'),frozenset({'3020.dat','3003.dat','3004.dat'}),frozenset({1,4,7,14}))
+class FakeBackend:
+    def __init__(self,path):
+        self.path=path;self.calls=0;self.sizes=[]
+        im=Image.new('RGB',(128,128),'white');ImageDraw.Draw(im).rectangle((25,35,100,90),fill='red');im.save(path)
+    def render(self,*args,**kwargs):
+        self.calls+=1
+        self.sizes.append(kwargs.get('size', PDF_RENDER_SIZE))
+        return self.path
+class AdapterTest(unittest.TestCase):
+    def test_layout_only(self):
+        with TemporaryDirectory() as d:
+            p=Path(d);backend=FakeBackend(p/'fake.png')
+            model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
+            result=instructions(model,backend,p/'test.pdf')
+            self.assertEqual(result['pages'],7)
+            self.assertTrue(backend.sizes)
+            self.assertEqual(set(backend.sizes), {(1000,800)})
+            self.assertTrue((p/'test.pdf').read_bytes().startswith(b'%PDF-'))
+    def test_no_sequence_never_calls_backend(self):
+        with TemporaryDirectory() as d:
+            p=Path(d);backend=FakeBackend(p/'fake.png')
+            model=preflight((ROOT/'pdf-poc/fixtures/no-steps.mpd').read_bytes(),LIB)
+            with self.assertRaisesRegex(ModelError,'BUILD_SEQUENCE_REQUIRED'): instructions(model,backend,p/'test.pdf')
+            self.assertEqual(backend.calls,0);self.assertFalse((p/'test.pdf').exists())
+    def test_page_limit_no_partial_output(self):
+        with TemporaryDirectory() as d:
+            p=Path(d);backend=FakeBackend(p/'fake.png')
+            model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
+            with self.assertRaisesRegex(ModelError,'RESOURCE_LIMIT'): instructions(model,backend,p/'test.pdf',max_pages=1)
+            self.assertFalse((p/'test.pdf').exists())
+    def test_bad_snapshot_reports_actual_dimensions(self):
+        with TemporaryDirectory() as d:
+            engine=LDView(LIB,Path(d)/'renders')
+            def fake_run(cmd,**kwargs):
+                path=Path(next(a.split('=',1)[1] for a in cmd if a.startswith('-SaveSnapshot=')))
+                Image.new('RGB',(512,510),'white').save(path)
+                return subprocess.CompletedProcess(cmd,0,b'',b'')
+            with patch('renderer.adapters.subprocess.run',side_effect=fake_run):
+                with self.assertRaisesRegex(ModelError,'expected PNG 512x512, got PNG 512x510'):
+                    engine.render((Ref('3003.dat',4),),size=(512,512))
+            self.assertFalse(list(engine.output.glob('*.png')))
+if __name__=='__main__': unittest.main()
+

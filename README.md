@@ -1,2 +1,44 @@
-# mcp-lego-renderer
-MCP Lego Renderer
+# MCP LEGO Renderer
+
+CREATE. Fristående tjänst för deterministisk rendering av LDraw MPD/LDR och PDF-bygganvisningar. DEV-001 har verifierat verklig Linux-rendering med LDView 4.7. DEV-002 har verifierat faktisk PDF-bygganvisning med LDView och ReportLab. DEV-003 har verifierat den gemensamma renderingskärnan med 25 kärntester, verklig PNG/PDF-regression och visuell acceptans av båda testmodellerna på Linux. DEV-004 produktions-CLI och worker-image är verifierade på Linux med faktiska PNG/PDF/CSV, artefaktmanifest, resurskvoter och cold/warm CI-cache. DEV-005 har verifierat MCP-grund och privat metadata med verklig PostgreSQL/HTTP MCP, ägarisolering och incheckat npm-beroendelås. DEV-006 har verifierat Google OIDC med simulerad upstream, separat OAuth-server, resursbundna JWT, refresh-rotation och privata inställningar i verklig PostgreSQL/HTTP CI med incheckat npm-lås. Liveacceptans och produktionshärdning återstår. DEV-007 har verifierat tre inmatningstransporter, SSRF/TLS-policy, privat immutable storage och byte-exakt leverans av faktiska worker-artefakter via PostgreSQL/OAuth/MCP/HTTP. Live native host/egress och storage-livscykel återstår. DEV-008 har verifierat personliga Modal-konton, owner-bound AES-256-GCM, separat RLS-roll, privat settings/CSRF och MCP-status med verklig PostgreSQL/HTTP och simulerad provider. Faktisk Modal-liveacceptans återstår. DEV-009 har verifierat dispatcher, ägarbunden Modal-controller, fast CLI och säker resultatpublicering med verklig PostgreSQL, simulerad SDK och två faktiska offline Docker-renderingar. Live Modal återstår.
+
+## Starta nästa utvecklingssteg
+Utgå från aktuell GitHub-branch/PR och `.system-builder/work-status.yaml`. DEV-012A-SIMPLIFY-DB och DEV-012A är COMPLETE: separata DB_HOST/DB_NAME/DB_USER/DB_PASSWORD med valfria roll-overrides, alternativt DATABASE_URL och valfria URL-overrides. Alla fyra workflows PASS, 43/43 servicetester, faktisk Compose och säkerhetsskanning verifierade. Merge och separat ägargodkännande återstår för **DEV-012B** (privat release v0.1.0 och egen Coolify-installation; ingen Modal eller extern distribution) enligt `docs/development-plan.md`. Bifoga den ursprungliga `blender-workspace-main.zip` när källåteranvändning behövs. Sätt inte steg till COMPLETE utan verifiering.
+
+## Dokument
+- [Funktionsspecifikation](docs/functional-specification.md)
+- [Arkitektur](docs/architecture.md)
+- [Källanalys och återanvändning](docs/source-reuse.md)
+- [Gränssnitt](docs/interface-contract.md)
+- [Risker och genomförbarhet](docs/risk-feasibility.md)
+- [Utvecklingsplan](docs/development-plan.md)
+- [Acceptans](docs/acceptance.md)
+- [Driftsättningsprofil](docs/deployment.md)
+
+GitHub-repo: `erland/mcp-lego-renderer`.
+
+[DEV-001 verifiering](docs/dev-001-verification.md) · [Lokal PoC](poc/README.md)
+
+[DEV-002 verifiering](docs/dev-002-verification.md) · [PDF PoC](pdf-poc/README.md)
+
+[DEV-003 verifiering](docs/dev-003-verification.md) · [Renderer core](renderer/README.md)
+
+[DEV-004 verifiering](docs/dev-004-verification.md) · [Worker CLI](worker/README.md)
+
+[DEV-005 verifiering](docs/dev-005-verification.md) · [Service](service/README.md)
+
+[DEV-006 verifiering](docs/dev-006-verification.md)
+
+[DEV-007 verifiering](docs/dev-007-verification.md)
+
+[DEV-008 verifiering](docs/dev-008-verification.md)
+
+[DEV-009 verifiering](docs/dev-009-verification.md)
+
+DEV-010 har verifierat privat portal, explicita MCP-jobbeställningar, kvoter och retention med verklig PostgreSQL/HTTP MCP och två faktiska offline Docker-renderingar. Se [DEV-010 verifiering](docs/dev-010-verification.md). Inget live Modal-jobb startat.
+
+DEV-011 har verifierat tre verkliga produktionsimages, lokal Compose/migrationsgrind, backup/restore, recovery och retention. Releaseflödet är testat utan skarp GHCR-publicering. Se [DEV-011 verifiering](docs/dev-011-verification.md) och [driftsättning](docs/deployment.md). Ingen skarp release/deploy eller debiterbar körning.
+
+[Installationsguide för Coolify](docs/installation.md) · [Konfiguration](docs/configuration.md) · [Drift och underhåll](docs/operations.md) · [Releaseberedskap](docs/dev-012a-verification.md)
+
+REPAIR-02: Fastify 5.12.8 och Ubuntu-baserad dispatcher. Verkliga image scans och npm audit utan HIGH/CRITICAL; samtliga fyra workflows PASS. Se [verifieringsresultat](docs/dev-012a-verification.md). Första release är avgränsad till ägarbegränsad privat pilot enligt [privat pilotrelease](docs/private-pilot-release.md); full extern distribution och egen licens avvaktar. Skarp release kräver separat ägarbeslut och faktisk privat GHCR-ACL.

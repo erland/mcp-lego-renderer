@@ -1,0 +1,38 @@
+schema_version: 1
+target: coolify-external-postgresql
+status: local_verified
+services:
+- migrate
+- mcp
+- job-worker
+compute: owner-billed Modal sandbox
+storage: dedicated PostgreSQL and bounded persistent private filesystem
+platform: linux/amd64
+compose: compose.yaml
+release_workflow: .github/workflows/release-images.yml
+migration_gate: service_completed_successfully
+admission_default: disabled
+dispatch_default: disabled
+runtime_uid: 10001
+provision: deploy/provision.sql
+operations: docs/deployment.md
+live_verified: false
+
+verified_revision: e65d082c651179aaee0cec8cb92545bbf65072c9
+local_compose_verified: true
+release_guard_verified: true
+actual_ghcr_publication: false
+third_party_distribution_approval: required_before_external_distribution
+release_scope: owner-private-pilot
+private_package_acl_owner_confirmation: required_before_pilot_release
+own_code_license: deferred
+external_distribution: not_authorized
+pilot_gate_verified: true
+pilot_verified_revision: fcacc6d4124b8c132cbfaa15e7ddb39edac2f273
+pilot_release_authorized: false
+
+database_profile: flexible_one_to_three_logins
+db_profile_verification: pass
+db_verified_revision: 823f9a3ad046cd87e52b117fdad38693691d79fb
+split_environment_verification: pass
+coolify_live_literal_handling: pending_dev_012b

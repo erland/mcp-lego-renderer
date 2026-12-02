@@ -1,0 +1,143 @@
+name: DEV-004 production worker Linux
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lego_test_admin
+          POSTGRES_PASSWORD: local-ci-admin-only
+          POSTGRES_DB: lego_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lego_test_admin -d lego_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
+      TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
+      TEST_MODAL_DATABASE_URL: postgres://lego_modal_runtime:local-ci-modal-only@127.0.0.1:5432/lego_test
+      TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
+      NODE_ENV: test
+      BASE_IMAGE: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+      APT_SNAPSHOT: 20261130T000000Z
+      LDVIEW_SHA256: f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad
+      LDRAW_SHA256: 5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Acquire locked inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p poc/inputs worker/output
+          echo "$GITHUB_SHA" > worker/output/revision.txt
+          asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
+          curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
+          echo "$LDVIEW_SHA256  poc/inputs/$asset" | sha256sum -c -
+          curl -fsSL --retry 3 https://library.ldraw.org/library/updates/complete.zip -o poc/inputs/complete.zip
+          echo "$LDRAW_SHA256  poc/inputs/complete.zip" | sha256sum -c -
+          cp /etc/ssl/certs/ca-certificates.crt poc/inputs/ca-certificates.crt
+          deps=$(dpkg-deb -f "poc/inputs/$asset" Depends)
+          pre=$(dpkg-deb -f "poc/inputs/$asset" Pre-Depends)
+          if [[ -n "$pre" ]]; then deps="$deps, $pre"; fi
+          test -n "$deps"
+          printf 'LDVIEW_DEPENDS=%s\n' "$deps" >> "$GITHUB_ENV"
+          printf '%s\n' "$deps" > worker/output/ldview-depends.txt
+          key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$BASE_IMAGE" "$APT_SNAPSHOT" "$LDVIEW_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
+          echo "DEPS_KEY=$key" >> "$GITHUB_ENV"
+      - name: Cache Ubuntu dependency image only
+        id: deps-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /tmp/lego-worker-deps.tar
+          key: lego-ubuntu-deps-amd64-${{ env.DEPS_KEY }}
+      - name: Restore or build dependency layers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s /tmp/lego-worker-deps.tar ]]; then
+            docker load -i /tmp/lego-worker-deps.tar
+            echo "cache restored" > worker/output/cache.txt
+          else
+            docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg APT_SNAPSHOT="$APT_SNAPSHOT" --build-arg LDVIEW_DEPENDS="$LDVIEW_DEPENDS" -t lego-worker-deps:dev004 poc/inputs 2>&1 | tee worker/output/deps-build.log
+            docker save -o /tmp/lego-worker-deps.tar lego-worker-deps:dev004
+            echo "cache populated" > worker/output/cache.txt
+          fi
+          docker run --rm --network none --entrypoint sh lego-worker-deps:dev004 -c 'test ! -e /opt/ldraw && ! dpkg-query -W ldview-qt5 2>/dev/null'
+      - name: Build worker offline from locked inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --network none --platform linux/amd64 -f worker/Dockerfile -t lego-worker:dev004 . 2>&1 | tee worker/output/build.log
+          docker image inspect lego-worker:dev004 --format '{{.Id}}' > worker/output/image-id.txt
+          docker run --rm --network none --entrypoint cat lego-worker:dev004 /opt/renderer-provenance.json > worker/output/provenance.json
+      - name: Unit tests in worker image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,size=512m,mode=1777 -v "$PWD/tests:/app/tests:ro" -v "$PWD/pdf-poc/fixtures:/app/pdf-poc/fixtures:ro" --entrypoint python3 lego-worker:dev004 -m unittest discover -s tests/worker -v 2>&1 | tee worker/output/unit-tests.log
+      - name: Real isolated CLI regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
+          test -s worker/output/cli/report.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: DEV-007 transfer regression and DEV-010 MCP portal dispatch E2E
+        shell: bash
+        run: |
+          set -euo pipefail
+          lib=$(mktemp -d)
+          trap 'rm -rf "$lib"' EXIT
+          echo "$LDRAW_SHA256  poc/inputs/complete.zip" | sha256sum -c -
+          unzip -q poc/inputs/complete.zip -d "$lib"
+          export LEGO_LDRAW_DIR="$lib/ldraw"
+          export LEGO_INSPECT_SCRIPT="$PWD/renderer/inspect_upload.py"
+          export TEST_WORKER_RESULT="$PWD/worker/output/cli/all/result"
+          export TEST_TRANSFER_REPORT="$PWD/worker/output/transfer-report.json"
+          test -s "$TEST_WORKER_RESULT/manifest.json"
+          cd service
+          npm ci --ignore-scripts --no-audit --no-fund
+          node tests/provision-ci.mjs
+          npm run build
+          node --test --test-reporter=spec tests/transfer.integration.mjs 2>&1 | tee ../worker/output/transfer-tests.log
+          test -s "$TEST_TRANSFER_REPORT"
+          export TEST_DISPATCH_REPORT="$PWD/../worker/output/dispatch-report.json"
+          node --test --test-reporter=spec tests/dispatch.integration.mjs 2>&1 | tee ../worker/output/dispatch-tests.log
+          test -s "$TEST_DISPATCH_REPORT"
+      - name: DEV-011 build production images and exercise Compose
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in deploy/*.sh; do bash -n "$script"; done
+          bash deploy/test-release.sh | tee worker/output/release-guard.log
+          bash deploy/build-services.sh
+          bash deploy/smoke-compose.sh
+          test -s worker/output/deployment/compose-report.json
+      - name: DEV-012A scan actual local images (report, no publish)
+        run: bash deploy/scan-images.sh
+      - name: DEV-012A collect actual distribution notices and source inventory
+        run: python3 deploy/collect-distribution.py
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dev004-worker-evidence-${{ github.run_id }}
+          path: worker/output/
+          if-no-files-found: error
+          retention-days: 14

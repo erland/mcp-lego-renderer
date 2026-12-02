@@ -1,0 +1,350 @@
+schema_version: 1
+project: mcp-lego-renderer
+mode: CREATE
+status: in_progress
+selected_step: DEV-012B
+in_progress: null
+completed_steps:
+- DEV-001
+- DEV-002
+- DEV-003
+- DEV-004
+- DEV-005
+- DEV-006
+- DEV-007
+- DEV-008
+- DEV-009
+- DEV-010
+- DEV-011
+- DEV-012A-SIMPLIFY-DB
+- DEV-012A
+verification:
+  planning_handoff:
+    status: PASS
+    scope: document and ZIP integrity, step dependencies and state consistency only
+  implementation:
+    status: PASS
+    local_unit_tests: PASS (3 fixture and image gate tests; prior ZIP verification)
+    real_render: PASS
+    verified_head_sha: 55ae8bfbabf1e614f5b7e909e995a9ef524402ef
+    verified_merge_sha: 5c9f1e4d5a1d320772765321514a5db53fd488c0
+    workflow_run_id: 46589527575
+    artifact_id: 15459365035
+    visual_review: PASS for PoC (tight framing is a production improvement)
+    evidence: docs/dev-001-verification.md
+  dev002_pdf:
+    status: PASS
+    scope: trusted fixture PoC only; production parser and general rotations pending
+    verified_head_sha: 1839442ae6890a8496937d2d7872d44d44f93c9c
+    verified_merge_sha: 6080a47ae4ebcc8bf8486915c5e0199fb7532ec5
+    workflow_run_id: 46613001932
+    artifact_id: 15470646297
+    regression_run_id: 46613002981
+    unit_tests: PASS (3)
+    real_pdf: PASS
+    visual_review: PASS (7 pages; black background and tight crops are production
+      improvements)
+    evidence: docs/dev-002-verification.md
+  dev003_core:
+    status: PASS
+    unit_tests: PASS (25 in pinned Linux container)
+    prior_poc_regressions: PASS
+    real_png_pdf_regression: PASS
+    visual_review: PASS (both fixture PDFs, 15 pages; all 16 core renders)
+    verified_head_sha: 22930a808b7583827324804036eb819c4c93d980
+    verified_merge_sha: 6b6daa020eb7ecf79d54eb76b29b338dc0f6c30e
+    workflow_run_id: 46663246137
+    artifact_id: 15496655419
+    regression_run_id: 46663246200
+    evidence: docs/dev-003-verification.md
+  dev004_worker:
+    status: PASS
+    unit_tests: PASS (10 in pinned Linux worker, both attempts)
+    prior_poc_regressions: PASS
+    real_cli_regression: PASS (16 cases, including 4 expected failures)
+    artifact_integrity: PASS (27 files in 12 manifests per attempt)
+    visual_review: PASS (11 PNGs, 15 PDF pages; warm PDF pixels and text identical)
+    output_quota: PASS (no result directory on failure)
+    isolation: PASS (restricted Docker configuration; saturation tests pending)
+    cache: PASS (cold save, warm restore on identical key)
+    verified_head_sha: 1185968514bccf1cd7bcb1341f0e3ee14f6aa4ff
+    verified_merge_sha: 7b4786cb2f59be938fd0510fc52045b1a1e56623
+    workflow_run_id: 46687428568
+    cold_job_id: 142785155469
+    cold_artifact_id: 15509617254
+    warm_job_id: 142807365995
+    warm_artifact_id: 15511823640
+    regression_run_ids: [46687428650, 46687429469]
+    evidence: docs/dev-004-verification.md
+  dev005_service:
+    status: PASS
+    typescript_build: PASS
+    postgresql_mcp_integration: PASS (7 test entries, six subtests and parent, zero skipped)
+    dependency_lock: PASS (committed npm ci, unchanged SHA-256 and exact Git blob)
+    owner_isolation: PASS (real PostgreSQL RLS and HTTP MCP cross-owner tests)
+    prior_regressions: PASS
+    verified_head_sha: 0f94130b47725a18e44ea53827b34403623820e5
+    verified_merge_sha: d6dd9b3594a0c8ecf3ea375c9532be96a7fe72f5
+    workflow_run_id: 46697015052
+    artifact_id: 15514866771
+    regression_run_ids: [46697014977, 46697015042, 46697015233]
+    evidence: docs/dev-005-verification.md
+  dev006_oauth:
+    status: PASS
+    typescript_build: PASS
+    postgresql_oidc_oauth: PASS (14 test entries, 12 subtests and two parent tests, zero skipped)
+    dependency_lock: PASS (committed npm ci, SHA-256 and exact Git blob independently verified)
+    owner_scope_csrf_refresh: PASS (real PostgreSQL and HTTP integration, simulated Google OIDC)
+    prior_regressions: PASS
+    live_google_chatgpt: DEFERRED_DEV_012
+    production_hardening: DEFERRED_BEFORE_PUBLIC_DEPLOYMENT
+    verified_head_sha: 7c8bc00eb65e0caf7bb9138f4c46ee918eff5768
+    verified_merge_sha: f5469f6aabc64cefa5d0967227957a94a50a0f08
+    workflow_run_id: 46700582753
+    artifact_id: 15514977649
+    regression_run_ids: [46700583060, 46700582903, 46700582959]
+    evidence: docs/dev-006-verification.md
+  dev007_files:
+    status: PASS
+    typescript_build: PASS
+    native_tls_ssrf: PASS (actual local TLS, simulated DNS, checked socket pinning options)
+    actual_worker_transfer: PASS (three source transports, four real worker artifacts)
+    artifact_integrity: PASS (verified ZIPs, source/manifest and artifact hashes)
+    service_tests: PASS (15 test entries, zero skipped)
+    transfer_tests: PASS (4 test entries, zero skipped)
+    dependency_lock: PASS (unchanged committed npm lock)
+    prior_regressions: PASS
+    live_native_chatgpt: DEFERRED_DEV_012
+    production_egress_storage_hardening: DEFERRED_BEFORE_PUBLIC_DEPLOYMENT
+    verified_head_sha: 9e2f18ecce91d0e948e464e6cb8cf0eae8321f41
+    verified_merge_sha: 2499424c316933c5f2ead8badd7baccd07fabac8
+    service_run_id: 46708038324
+    service_artifact_id: 15520056581
+    worker_run_id: 46708038186
+    worker_artifact_id: 15520656359
+    regression_run_ids: [46708038275, 46708038332]
+    evidence: docs/dev-007-verification.md
+  dev008_modal:
+    status: PASS
+    typescript_build: PASS
+    encryption_postgresql_http: PASS (21 test entries, six new, zero skipped)
+    owner_role_rls_csrf: PASS
+    dependency_lock: PASS (committed npm ci, exact SHA-256 and Git blob)
+    prior_regressions: PASS
+    actual_worker_transfer_regression: PASS (4 test entries and 27 manifest file hashes verified)
+    live_modal_credentials: DEFERRED_DEV_012
+    production_key_rotation_and_billing: DEFERRED_BEFORE_PUBLIC_DEPLOYMENT
+    verified_head_sha: 1cc945f2561fab7b561e95e00878e0bd5a5cf574
+    verified_merge_sha: df7a079fc7c0ef9b401dcb95c2c92899331a575a
+    service_run_id: 46712185334
+    service_artifact_id: 15523481952
+    worker_run_id: 46712185471
+    worker_artifact_id: 15521322353
+    regression_run_ids: [46712185407, 46712185483]
+    evidence: docs/dev-008-verification.md
+  dev009_dispatch:
+    status: PASS
+    typescript_build: PASS
+    postgresql_fake_sdk: PASS (28 service test entries, seven new, zero skipped)
+    actual_local_dispatch: PASS (two offline Docker jobs, two confirmed terminations)
+    actual_worker_transfer_regression: PASS (4 test entries and 27 manifest file hashes verified)
+    dependency_lock: PASS (unchanged committed npm ci, SHA-256 and Git blob)
+    prior_regressions: PASS
+    live_modal: DEFERRED_DEV_012
+    production_recovery_billing: DEFERRED_BEFORE_PUBLIC_DEPLOYMENT
+    verified_head_sha: 1bd050ccbc82f62febbb83030d18b8360281fd4e
+    verified_merge_sha: f2326e7efc039f2e19cb8e2a67b8e06b410600e1
+    service_run_id: 46716057649
+    service_artifact_id: 15525745090
+    worker_run_id: 46716057655
+    worker_artifact_id: 15525170360
+    regression_run_ids: [46716057706, 46716057679]
+    evidence: docs/dev-009-verification.md
+  dev010_portal:
+    status: PASS
+    repair: DEV-010-REPAIR-01
+    failed_followup_run_id: 46720147721
+    repair_verification: PASS (four workflows, both previously failing tests pass)
+    typescript_build: PASS
+    postgresql_lifecycle: PASS (34 service test entries, six new, zero skipped)
+    actual_mcp_portal_dispatch: PASS (two actual offline jobs, authenticated HTTP and MCP)
+    actual_worker_transfer_regression: PASS (4 test entries and 27 manifest file hashes verified)
+    actual_dispatch_artifact_review: PASS (five repair output files hash-verified; original DEV-010 visual and pixel review preserved in evidence)
+    dependency_lock: PASS (unchanged committed npm ci, SHA-256 and Git blob)
+    prior_regressions: PASS
+    live_modal: DEFERRED_DEV_012
+    production_disk_backup_receipts_and_recovery: DEFERRED_BEFORE_PUBLIC_DEPLOYMENT
+    verified_head_sha: f9288e3b66915103992d42c4003fba8aefa76cf8
+    verified_merge_sha: 33a9411daac6bc464bb6971761e20649c47fb305
+    service_run_id: 46721678287
+    service_artifact_id: 15527935037
+    worker_run_id: 46721678342
+    worker_artifact_id: 15526479521
+    regression_run_ids: [46721678277, 46721678424]
+    evidence: docs/dev-010-verification.md
+  dev011_deploy:
+    status: PASS
+    production_image_build: PASS (three actual amd64 images, UID/GID 10001, pinned inputs)
+    compose_migration_restore: PASS (actual local Compose and PostgreSQL backup/restore)
+    artifact_retention_boundary: PASS (35 service test entries, zero skipped)
+    release_guard: PASS (fake registry, no actual GHCR publish)
+    dependency_lock: PASS (unchanged committed npm ci, SHA-256 and Git blob)
+    actual_worker_transfer_regression: PASS (27 CLI and 5 dispatcher file hashes verified)
+    prior_regressions: PASS
+    live_release_coolify_modal: DEFERRED_DEV_012
+    third_party_distribution_and_vulnerability_approval: REQUIRED_BEFORE_RELEASE
+    verified_head_sha: e65d082c651179aaee0cec8cb92545bbf65072c9
+    verified_merge_sha: f2310af44d53d2e4cde20c4ed9ec8b49820428f1
+    service_run_id: 46728483356
+    service_artifact_id: 15532696144
+    worker_run_id: 46728483292
+    worker_artifact_id: 15531098438
+    regression_run_ids: [46728483064, 46728483212]
+    evidence: docs/dev-011-verification.md
+  dev012a_release_readiness:
+    status: COMPLETE
+    technical_verification: PASS
+    authorization_policy_regression: PASS (36 service entries, zero failed/skipped)
+    release_guard_and_actual_scan: PASS (all three images and npm lock scanned)
+    security_findings: NO_HIGH_CRITICAL_REPORTED (79 previous report entries reduced to 0; npm audit total 0)
+    remaining_findings: 234 MEDIUM and 21 LOW per image; 43 MEDIUM and 1 LOW have fixed versions reported (2026-12-02 scan)
+    security_repair: DEV-012A-REPAIR-02
+    security_repair_verification: PASS (all four workflows on 13f7ab9)
+    repair: DEV-012A-REPAIR-01
+    repair_verification: PASS (all four workflows on b4718e7)
+    committed_lock: PASS (Fastify 5.12.8; npm ci; verified Git blob af7a319f0a124a0576c365f829ffecc809765c3c)
+    verified_head_sha: 13f7ab986028fff186be19590aab6855241976fc
+    verified_merge_sha: 2a0c2a77b481e12538a60d57ed7870fbf67678cb
+    service_run_id: 46744957963
+    service_artifact_id: 15539427051
+    worker_run_id: 46744958090
+    worker_artifact_id: 15541190008
+    regression_run_ids: [46744957971, 46744958087]
+    release_ready: PRIVATE_PILOT_TECHNICALLY_VERIFIED_OWNER_APPROVAL_REQUIRED
+    release_scope: owner-private-pilot
+    external_distribution: DEFERRED_NOT_AUTHORIZED
+    own_code_license: DEFERRED_UNTIL_OWNER_ACCEPTANCE
+    pilot_gate_verification: PASS
+    pilot_verified_head_sha: fcacc6d4124b8c132cbfaa15e7ddb39edac2f273
+    pilot_verified_merge_sha: 3fe2f4541c81e55369412d111b822b03524c6234
+    pilot_verified_tree_sha: 29dce03a9d60a0b8aea2b36f491b29fdd5945364
+    pilot_run_ids: [46850475995, 46850475928, 46850475990, 46850476104]
+    pilot_ldview_job_id: 143394214312
+    pilot_ldview_artifact_id: 15594642356
+    pilot_worker_artifact_id: 15589197027
+    pilot_service_artifact_id: 15587878476
+    pilot_residual_risk: OWNER_ACCEPTANCE_REQUIRED
+    pilot_registry_acl: OWNER_MANUAL_CONFIRMATION_REQUIRED
+    license_review: THIRD_PARTY_EVIDENCE_PRESERVED_PILOT_APPLICABLE_TERMS_OWNER_REVIEW_REQUIRED
+    distribution_evidence: PASS_COLLECTION_WITH_GAPS (130213c, actual notice archives and source inventory)
+    distribution_verified_head_sha: 130213c5d43823e543723aca757062975cebbf05
+    distribution_verified_merge_sha: 3311df9cef100b4c240e8a6c817464779577547e
+    distribution_worker_artifact_id: 15545224478
+    distribution_service_artifact_id: 15544672570
+    distribution_run_ids: [46755896645, 46755896600, 46755896689, 46755896680]
+    distribution_repair: DEV-012A-REPAIR-03_PASS (all four workflows, actual coverage reviewed)
+    distribution_repair_verified_head_sha: e28783f48eac399f221dac77e3fc548262f61be5
+    distribution_repair_verified_merge_sha: 83cf5fb7fb969ad19a597467f29c01109f211535
+    distribution_repair_run_ids: [46761243909, 46761243925, 46761243964, 46761243912]
+    distribution_repair_worker_artifact_id: 15547448355
+    distribution_repair_service_artifact_id: 15546092790
+    distribution_coverage: ALL_OS_COPYRIGHT_PATHS_PRESENT_NPM_REVIEW_DOCUMENTED
+    agent_workspace_rights: OWNER_ASSERTED (named project only; no blanket third-party approval)
+    actual_ghcr_publication: NOT_AUTHORIZED
+    live_deploy_modal: NOT_AUTHORIZED
+    evidence: docs/dev-012a-verification.md
+  dev012a_simplify_db:
+    status: COMPLETE
+    scope: one to three logins, automatic version migration, no automatic login provisioning
+    prior_verified_head_sha: c2eacf4a0cb3818030cc17c65214b62e0a187106
+    prior_db_profiles_verified_head_sha: deb84b29404b51052797a1436e37abb44f311aaf
+    prior_db_profiles_run_ids: [46913189982, 46913196201, 46913195851, 46913190627]
+    split_environment_config: PASS
+    verified_head_sha: 823f9a3ad046cd87e52b117fdad38693691d79fb
+    verified_merge_sha: 666d86658278f53c3bf9306b703ce4a93ae88342
+    verified_tree_sha: ebd1b7f2bbcb010a761e94978137862db3e3ddb6
+    run_ids: [46930735873, 46930736060, 46930735850, 46930736293]
+    additional_pass_run_ids: [46929890452, 46929890486, 46929890462, 46929890519]
+    service_artifact_id: 15633592604
+    worker_artifact_id: 15633523299
+    service_tests: PASS (43 passed, 0 failed or skipped)
+    compose: PASS (one/three logins, split/URL, literal password, migration gate, restart and restore)
+    scan: PASS (0 HIGH/CRITICAL, npm audit 0; residual findings require owner acceptance)
+    coolify_live_literal_handling: PENDING_DEV_012B
+    expected_checks: real PostgreSQL profiles in split and URL modes, literal credentials, conflict gate, actual Compose and full four-workflow regression
+    live_release_authorized: false
+next:
+  recommended: DEV-012B
+execution:
+  next_action: DEV-012B
+steps:
+  DEV-001:
+    status: COMPLETE
+    dependencies: []
+  DEV-002:
+    status: COMPLETE
+    dependencies:
+    - DEV-001
+  DEV-003:
+    status: COMPLETE
+    dependencies:
+    - DEV-001
+    - DEV-002
+  DEV-004:
+    status: COMPLETE
+    dependencies:
+    - DEV-003
+  DEV-005:
+    status: COMPLETE
+    dependencies:
+    - DEV-004
+  DEV-006:
+    status: COMPLETE
+    dependencies:
+    - DEV-005
+  DEV-007:
+    status: COMPLETE
+    dependencies:
+    - DEV-006
+  DEV-008:
+    status: COMPLETE
+    dependencies:
+    - DEV-006
+  DEV-009:
+    status: COMPLETE
+    dependencies:
+    - DEV-004
+    - DEV-007
+    - DEV-008
+  DEV-010:
+    status: COMPLETE
+    dependencies:
+    - DEV-009
+  DEV-011:
+    status: COMPLETE
+    dependencies:
+    - DEV-010
+  DEV-012:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-011
+  DEV-012A:
+    status: COMPLETE
+    dependencies:
+    - DEV-011
+  DEV-012A-SIMPLIFY-DB:
+    status: COMPLETE
+    dependencies:
+    - DEV-011
+  DEV-012B:
+    status: PENDING
+    dependencies:
+    - DEV-012A
+  DEV-012C:
+    status: PENDING
+    dependencies:
+    - DEV-012B
+  DEV-013:
+    status: PENDING
+    dependencies:
+    - DEV-012

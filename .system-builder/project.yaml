@@ -1,0 +1,12 @@
+schema_version: 1
+project: mcp-lego-renderer
+mode: CREATE
+complexity: medium
+source_mode: github
+language:
+- Python
+- TypeScript
+reference_source:
+  filename: blender-workspace-main.zip
+  sha256: ce395d6fe22ff1fb32692aa55a862e0a1dfcc71a7e7d7f7926fbcf4837e3f9a1
+target_repository: erland/mcp-lego-renderer

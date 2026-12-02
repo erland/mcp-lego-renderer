@@ -1,0 +1,116 @@
+# Deploy this file with immutable release image references; no automatic build or pull from latest.
+x-hardening: &hardening
+  platform: linux/amd64
+  user: "10001:10001"
+  read_only: true
+  init: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+  pids_limit: 128
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+x-private: &private
+  type: bind
+  source: ${LEGO_STORAGE_PATH:?Dedicated quota-limited host storage path required}
+  target: /private
+  bind:
+    create_host_path: false
+services:
+  migrate:
+    <<: *hardening
+    image: ${LEGO_DISPATCH_IMAGE:?Pinned dispatcher image required}
+    command: ["dist/migrate-cli.js"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+      DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_SSLMODE: ${DB_SSLMODE:-}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:-}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-}
+      DB_DISPATCH_USER: ${DB_DISPATCH_USER:-}
+      DB_DISPATCH_PASSWORD: ${DB_DISPATCH_PASSWORD:-}
+    restart: "no"
+    mem_limit: 256m
+    cpus: 1
+  mcp:
+    <<: *hardening
+    image: ${LEGO_API_IMAGE:?Pinned API image required}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Canonical HTTPS origin required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Google client required}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Google secret required}
+      GOOGLE_ALLOWED_EMAILS: ${GOOGLE_ALLOWED_EMAILS:?Explicit pilot allowlist required}
+      OAUTH_ALLOWED_REDIRECT_URIS: ${OAUTH_ALLOWED_REDIRECT_URIS:?Exact redirect allowlist required}
+      OAUTH_SIGNING_KEY: ${OAUTH_SIGNING_KEY:?Separate Ed25519 key required}
+      MODAL_CREDENTIAL_ENCRYPTION_KEY: ${MODAL_CREDENTIAL_ENCRYPTION_KEY:?Separate encryption key required}
+      DATABASE_URL: ${DATABASE_URL:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_SSLMODE: ${DB_SSLMODE:-}
+      LEGO_NATIVE_ALLOWED_HOSTS: ${LEGO_NATIVE_ALLOWED_HOSTS:-}
+      LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
+      LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
+      LEGO_WORKER_IMAGE: ${LEGO_WORKER_IMAGE:-}
+      LEGO_RENDERER_SOURCE_SHA256: ${LEGO_RENDERER_SOURCE_SHA256:-}
+      LEGO_LDRAW_SHA256: ${LEGO_LDRAW_SHA256:-}
+      HOST: 0.0.0.0
+      PORT: "3000"
+      LEGO_TLS_PROXY_READY: ${LEGO_TLS_PROXY_READY:-0}
+    expose: ["3000"]
+    volumes: [*private]
+    healthcheck:
+      test: ["CMD", "node", "dist/ops/health.js"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 2
+    stop_grace_period: 45s
+  job-worker:
+    <<: *hardening
+    profiles: [dispatch]
+    image: ${LEGO_DISPATCH_IMAGE:?Pinned dispatcher image required}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mcp:
+        condition: service_healthy
+    environment:
+      DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:-${DATABASE_URL:-}}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_DISPATCH_USER:-${DB_USER:-}}
+      DB_PASSWORD: ${DB_DISPATCH_PASSWORD:-${DB_PASSWORD:-}}
+      DB_SSLMODE: ${DB_SSLMODE:-}
+      MODAL_CREDENTIAL_ENCRYPTION_KEY: ${MODAL_CREDENTIAL_ENCRYPTION_KEY:?Separate encryption key required}
+      LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
+      LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
+      LEGO_ENABLE_MODAL_DISPATCH: ${LEGO_ENABLE_MODAL_DISPATCH:-0}
+      LEGO_WORKER_IMAGE: ${LEGO_WORKER_IMAGE:-}
+      LEGO_RENDERER_SOURCE_SHA256: ${LEGO_RENDERER_SOURCE_SHA256:-}
+      LEGO_LDRAW_SHA256: ${LEGO_LDRAW_SHA256:-}
+      LEGO_MODAL_APP: ${LEGO_MODAL_APP:-lego-renderer}
+    volumes: [*private]
+    restart: "no"
+    mem_limit: 768m
+    cpus: 1
+    stop_grace_period: 60s
