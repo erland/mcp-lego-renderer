@@ -1,0 +1,20 @@
+name: Release control regression
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  release-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify release orchestration without registry writes
+        run: |
+          set -euo pipefail
+          bash -n deploy/check-pilot-approval.sh deploy/resolve-release.sh deploy/publish-images.sh deploy/test-release.sh deploy/test-release-source.sh
+          bash deploy/test-release-source.sh
+          bash deploy/test-release.sh

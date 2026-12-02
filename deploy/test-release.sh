@@ -14,7 +14,7 @@ import os,sys
 mode = os.environ.get("FAKE_MODE")
 role = sys.argv[1].rsplit("-", 1)[-1]
 ref = sys.argv[2]
-if mode == "public" or (mode == "later-public" and role == "renderer") or (mode == "post-public" and ref.startswith("sha256:")):
+if mode == "public" or (mode in ("later-public","bootstrap-public") and role == "renderer") or (mode == "post-public" and ref.startswith("sha256:")):
     sys.exit(1)
 PY
 cd "$work/project"
@@ -42,7 +42,7 @@ if [ "$1 $2" = "manifest inspect" ]; then
     *@sha256:*) exit 0 ;;
     *:pilot-access-check)
       if [ "$FAKE_MODE" = denied-marker ]; then echo denied >&2; exit 1; fi
-      if [ "$FAKE_MODE" = missing-marker ] && [ ! -e "$FAKE_MARKERS/${3##*/}" ]; then echo 'manifest unknown' >&2; exit 1; fi
+      if [[ "$FAKE_MODE" = missing-marker || "$FAKE_MODE" = bootstrap-public ]] && [ ! -e "$FAKE_MARKERS/${3##*/}" ]; then echo 'manifest unknown' >&2; exit 1; fi
       exit 0 ;;
   esac
   case "$FAKE_MODE" in
@@ -90,21 +90,27 @@ if GITHUB_EVENT_NAME=push bash deploy/publish-images.sh; then exit 1; fi
 if RELEASE_TAG=latest bash deploy/publish-images.sh; then exit 1; fi
 if GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/feature bash deploy/publish-images.sh; then exit 1; fi
 test ! -s "$FAKE_LOG"
+# Public package during bootstrap: no production payload pushed.
+rm -f "$FAKE_MARKERS/"*
+: > "$FAKE_LOG"
+rm -f "$out/release-manifest.json"
+if FAKE_MODE=bootstrap-public bash deploy/publish-images.sh; then exit 1; fi
+test "$(grep -c '^push .*:pilot-access-check$' "$FAKE_LOG")" = 3
+! grep -q '^push .*:v0.5.0$' "$FAKE_LOG"
+test ! -e "$out/release-manifest.json"
+rm -f "$FAKE_MARKERS/"*
 # Missing markers: only inert bootstrap writes precede all three privacy checks.
 : > "$FAKE_LOG"
-FAKE_MODE=missing-marker GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main bash deploy/publish-images.sh
-test "$(grep -c '^push .*:pilot-access-check '%s\n' '{"status":"REVIEW_REQUIRED","highCriticalTotal":1}' > "$out/security/scan-summary.json"
-if bash deploy/publish-images.sh; then exit 1; fi
-test ! -s "$FAKE_LOG"
-echo 'Owner release/retry, automatic inert bootstrap, private checks, tag version, no overwrite and digest manifest: PASS'
- "$FAKE_LOG")" = 3
-test "$(grep -c '^push .*:v0.5.0 '%s\n' '{"status":"REVIEW_REQUIRED","highCriticalTotal":1}' > "$out/security/scan-summary.json"
-if bash deploy/publish-images.sh; then exit 1; fi
-test ! -s "$FAKE_LOG"
-echo 'Private pilot approval, privacy checks, release event, version, no overwrite, registry-error fail-closed and digest manifest: PASS'
- "$FAKE_LOG")" = 3
+FAKE_MODE=missing-marker GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main GITHUB_SHA=1111111111111111111111111111111111111111 RELEASE_PROJECT_ROOT="$PWD" bash deploy/publish-images.sh
+test "$(grep -c '^push .*:pilot-access-check$' "$FAKE_LOG")" = 3
+test "$(grep -c '^push .*:v0.5.0$' "$FAKE_LOG")" = 3
+python3 - "$out/release-manifest.json" "$RELEASE_REVISION" <<'PY'
+import json,sys
+m=json.load(open(sys.argv[1]))
+assert m["version"]=="v0.5.0" and m["revision"]==sys.argv[2]
+PY
 : > "$FAKE_LOG"
 printf '%s\n' '{"status":"REVIEW_REQUIRED","highCriticalTotal":1}' > "$out/security/scan-summary.json"
 if bash deploy/publish-images.sh; then exit 1; fi
 test ! -s "$FAKE_LOG"
-echo 'Private pilot approval, privacy checks, release event, version, no overwrite, registry-error fail-closed and digest manifest: PASS'
+echo 'Owner release/retry, automatic inert bootstrap, private checks, tag version, no overwrite and digest manifest: PASS'

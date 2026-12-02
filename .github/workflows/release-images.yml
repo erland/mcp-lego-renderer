@@ -102,7 +102,12 @@ jobs:
       - name: Attach immutable deployment manifest to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$RELEASE_TAG" source/worker/output/deployment/release-manifest.json --repo "$GITHUB_REPOSITORY"
+          EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
+        working-directory: release-control
+        run: |
+          set -euo pipefail
+          bash deploy/resolve-release.sh "$RELEASE_TAG"
+          gh release upload "$RELEASE_TAG" ../source/worker/output/deployment/release-manifest.json --repo "$GITHUB_REPOSITORY"
       - name: Logout
         if: always()
         run: docker logout ghcr.io

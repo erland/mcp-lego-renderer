@@ -36,17 +36,6 @@ check_private() {
   fi
   python3 "$script_dir/check-private-package.py" "${package#ghcr.io/}" "$reference"
 }
-# Check all version tags before writing production data. Existing release tags cannot be overwritten.
-# Unknown package/manifest is expected for a first publication; other registry errors fail closed.
-for role in api dispatcher renderer; do
-  image="$repo-$role:$tag"
-  if docker manifest inspect "$image" > "$out/manifest-check-$role.txt" 2>&1; then
-    echo "Version tag already exists: $role" >&2; exit 1
-  fi
-  grep -Eiq 'manifest unknown|name unknown|no such manifest|manifest not found' "$out/manifest-check-$role.txt" || {
-    echo "Could not establish that release tag is unused: $role" >&2; exit 1;
-  }
-done
 # Bootstrap only an inert scratch image, containing no project code or labels.
 # GHCR creates new packages private by default. Existing public packages are
 # never changed to private automatically. Require authenticated marker reads
@@ -65,6 +54,17 @@ for role in api dispatcher renderer; do
     docker push "$marker" > "$out/marker-push-$role.log"
   fi
   check_private "$role" pilot-access-check
+done
+# Check all version tags before writing production data. Existing release tags cannot be overwritten.
+# Unknown package/manifest is expected for a first publication; other registry errors fail closed.
+for role in api dispatcher renderer; do
+  image="$repo-$role:$tag"
+  if docker manifest inspect "$image" > "$out/manifest-check-$role.txt" 2>&1; then
+    echo "Version tag already exists: $role" >&2; exit 1
+  fi
+  grep -Eiq 'manifest unknown|name unknown|no such manifest|manifest not found' "$out/manifest-check-$role.txt" || {
+    echo "Could not establish that release tag is unused: $role" >&2; exit 1;
+  }
 done
 : > "$out/release-images.tsv"
 for role in api dispatcher renderer; do
