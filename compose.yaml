@@ -26,9 +26,19 @@ services:
     image: ${LEGO_DISPATCH_IMAGE:?Pinned dispatcher image required}
     command: ["dist/migrate-cli.js"]
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Application database URL required}
+      DATABASE_URL: ${DATABASE_URL:-}
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
       DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_SSLMODE: ${DB_SSLMODE:-}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:-}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-}
+      DB_DISPATCH_USER: ${DB_DISPATCH_USER:-}
+      DB_DISPATCH_PASSWORD: ${DB_DISPATCH_PASSWORD:-}
     restart: "no"
     mem_limit: 256m
     cpus: 1
@@ -46,7 +56,13 @@ services:
       OAUTH_ALLOWED_REDIRECT_URIS: ${OAUTH_ALLOWED_REDIRECT_URIS:?Exact redirect allowlist required}
       OAUTH_SIGNING_KEY: ${OAUTH_SIGNING_KEY:?Separate Ed25519 key required}
       MODAL_CREDENTIAL_ENCRYPTION_KEY: ${MODAL_CREDENTIAL_ENCRYPTION_KEY:?Separate encryption key required}
-      DATABASE_URL: ${DATABASE_URL:?Application database URL required}
+      DATABASE_URL: ${DATABASE_URL:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_SSLMODE: ${DB_SSLMODE:-}
       LEGO_NATIVE_ALLOWED_HOSTS: ${LEGO_NATIVE_ALLOWED_HOSTS:-}
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
@@ -78,7 +94,13 @@ services:
       mcp:
         condition: service_healthy
     environment:
-      DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:-${DATABASE_URL:?Application database URL required}}
+      DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:-${DATABASE_URL:-}}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_DISPATCH_USER:-${DB_USER:-}}
+      DB_PASSWORD: ${DB_DISPATCH_PASSWORD:-${DB_PASSWORD:-}}
+      DB_SSLMODE: ${DB_SSLMODE:-}
       MODAL_CREDENTIAL_ENCRYPTION_KEY: ${MODAL_CREDENTIAL_ENCRYPTION_KEY:?Separate encryption key required}
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}

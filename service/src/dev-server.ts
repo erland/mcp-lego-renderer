@@ -1,11 +1,11 @@
 import pg from 'pg';
+import {databaseUrls} from './db-roles.js';
 import { createInternalApp } from './app.js';
 import { assertRuntimeRole,Repositories } from './repositories.js';
 
 if(process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH!=='1'||process.env.NODE_ENV==='production')throw new Error('Explicit non-production internal test mode required');
 if(process.env.HOST&&process.env.HOST!=='127.0.0.1')throw new Error('Internal mode is loopback-only');
-const url=process.env.DATABASE_URL;
-if(!url)throw new Error('DATABASE_URL required');
+const url=databaseUrls(process.env).runtime;
 const port=Number(process.env.PORT??3000);
 if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid port');
 const pool=new pg.Pool({connectionString:url,max:8,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});

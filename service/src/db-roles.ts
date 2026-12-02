@@ -1,17 +1,62 @@
 import pg from 'pg';
+import {isIP} from 'node:net';
 import type {Pool,PoolClient} from 'pg';
 
 export type RoleBinding={migration:string;runtime:string;auth:string;modal:string[];dispatch:string};
 type Queryable=Pool|PoolClient;
 
+const splitKeys=['DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASSWORD','DB_SSLMODE','DB_MIGRATION_USER','DB_MIGRATION_PASSWORD','DB_DISPATCH_USER','DB_DISPATCH_PASSWORD'] as const;
+const urlKeys=['DATABASE_URL','MIGRATION_DATABASE_URL','DISPATCH_DATABASE_URL'] as const;
+const present=(value:string|undefined)=>value!==undefined&&value!=='';
+export function hasSplitDatabaseConfig(env:NodeJS.ProcessEnv){
+  return splitKeys.some(key=>present(env[key]));
+}
+function rejectMixed(env:NodeJS.ProcessEnv){
+  if(hasSplitDatabaseConfig(env)&&urlKeys.some(key=>present(env[key])))throw Error('Use either database URLs or DB_* variables, not both');
+}
+// Encode exactly once. Never interpolate passwords into shell commands or log URLs.
+// Do not use the URL password setter: a literal percent sequence must stay literal.
+function encodePart(value:string){
+  return encodeURIComponent(value).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+}
+function splitUrls(env:NodeJS.ProcessEnv){
+  const {DB_HOST:host,DB_NAME:name,DB_USER:user,DB_PASSWORD:password}=env;
+  if(!host||!name||!user||!password)throw Error('DB_HOST, DB_NAME, DB_USER and DB_PASSWORD required');
+  if([host,name,user,password,...splitKeys.map(k=>env[k]??'')].some(s=>s.includes('\0')))throw Error('Invalid database configuration');
+  // Literal DNS names (including Docker aliases) or IPv4/IPv6, not a URI.
+  const unbracketed=host.startsWith('[')&&host.endsWith(']')?host.slice(1,-1):host;
+  const ipv6=isIP(unbracketed)===6;
+  if(!ipv6&&!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(host))throw Error('Invalid DB_HOST');
+  const port=env.DB_PORT||'5432';
+  if(!/^[0-9]{1,5}$/.test(port)||Number(port)<1||Number(port)>65535)throw Error('Invalid DB_PORT');
+  const sslmode=env.DB_SSLMODE||'disable';
+  if(!['disable','verify-full'].includes(sslmode))throw Error('DB_SSLMODE must be disable or verify-full');
+  const make=(u:string,p:string)=>'postgresql://'+encodePart(u)+':'+encodePart(p)+'@'+(ipv6?'['+unbracketed+']':host)+':'+Number(port)+'/'+encodePart(name)+'?sslmode='+sslmode;
+  function role(overrideUser:string|undefined,overridePassword:string|undefined){
+    const u=overrideUser||user!;
+    if(u!==user&&!present(overridePassword))throw Error('A different database user requires its own password');
+    return make(u,overridePassword||password!);
+  }
+  return {runtime:make(user,password),migration:role(env.DB_MIGRATION_USER,env.DB_MIGRATION_PASSWORD),dispatch:role(env.DB_DISPATCH_USER,env.DB_DISPATCH_PASSWORD)};
+}
 export function databaseUrls(env:NodeJS.ProcessEnv){
+  rejectMixed(env);
+  if(hasSplitDatabaseConfig(env))return splitUrls(env);
   const runtime=env.DATABASE_URL;
-  if(!runtime)throw Error('DATABASE_URL required');
+  if(!runtime)throw Error('DATABASE_URL or DB_* configuration required');
   return {runtime,migration:env.MIGRATION_DATABASE_URL||runtime,dispatch:env.DISPATCH_DATABASE_URL||runtime};
+}
+// The worker receives only its effective credentials in Compose. Keep the
+// existing direct DISPATCH_DATABASE_URL contract for recovery and CLI callers.
+export function dispatchDatabaseUrl(env:NodeJS.ProcessEnv){
+  rejectMixed(env);
+  if(!hasSplitDatabaseConfig(env)&&!env.DATABASE_URL&&env.DISPATCH_DATABASE_URL&&!env.MIGRATION_DATABASE_URL)return env.DISPATCH_DATABASE_URL;
+  return databaseUrls(env).dispatch;
 }
 // All deployment URLs refer to one database endpoint, never separate servers.
 function endpoint(url:string){
-  const u=new URL(url);
+  let u:URL;
+  try{u=new URL(url);}catch{throw Error('Invalid database URL');}
   if(!['postgres:','postgresql:'].includes(u.protocol)||!u.hostname||!u.username||!u.pathname.slice(1)||u.hash)throw Error('Invalid database URL');
   for(const key of u.searchParams.keys()){
     if(!['sslmode','sslrootcert','sslcert','sslkey','application_name','connect_timeout'].includes(key))throw Error('Unsupported database URL option');

@@ -1,4 +1,5 @@
 import pg from 'pg';
+import {dispatchDatabaseUrl} from './db-roles.js';
 import {z} from 'zod';
 import {CredentialCipher} from './modal/credentials.js';
 import {ModalAccounts,assertModalRole} from './modal/accounts.js';
@@ -18,8 +19,7 @@ async function main(){
   if(process.env.NODE_ENV==='test'||process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH==='1')throw Error('No live dispatch in test mode');
   if(Object.keys(process.env).some(k=>k.startsWith('MODAL_')&&k!=='MODAL_CREDENTIAL_ENCRYPTION_KEY'))throw Error('Global Modal configuration forbidden');
   const release=releaseSchema.parse({image:process.env.LEGO_WORKER_IMAGE,rendererSourceSha256:process.env.LEGO_RENDERER_SOURCE_SHA256,ldrawSha256:process.env.LEGO_LDRAW_SHA256});
-  const db=process.env.DISPATCH_DATABASE_URL||process.env.DATABASE_URL;
-  if(!db)throw Error('Dispatcher database URL required');
+  const db=dispatchDatabaseUrl(process.env);
   const pool=new pg.Pool({connectionString:db,max:4,connectionTimeoutMillis:5000,statement_timeout:5000});
   const modalPool=pool;
   const stop=new AbortController();

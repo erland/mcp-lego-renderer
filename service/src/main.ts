@@ -1,5 +1,5 @@
 import pg from 'pg';
-import {boundRole,assertRls} from './db-roles.js';
+import {boundRole,assertRls,databaseUrls} from './db-roles.js';
 import {configuration} from './auth/config.js';
 import {AuthStore,assertAuthRole} from './auth/store.js';
 import {Tokens} from './auth/tokens.js';
@@ -21,8 +21,7 @@ import {releaseSchema} from './jobs/contract.js';
 async function main(){
   const cfg=configuration(process.env);
   if(process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH==='1')throw Error('Internal mode not allowed');
-  const db=process.env.DATABASE_URL;
-  if(!db)throw Error('DATABASE_URL required');
+  const db=databaseUrls(process.env).runtime;
   const cipher=new CredentialCipher(process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY??'');
   const pool=new pg.Pool({connectionString:db,max:8,connectionTimeoutMillis:5000,statement_timeout:5000});
   const authPool=pool,modalPool=pool;

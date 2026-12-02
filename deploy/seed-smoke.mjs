@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {databaseUrls} from './dist/db-roles.js';
 import {Repositories} from './dist/repositories.js';
 import {PrivateStorage,sha256} from './dist/files/storage.js';
 import {Transfers} from './dist/files/transfer.js';
@@ -8,7 +9,7 @@ import {Lifecycle} from './dist/jobs/lifecycle.js';
 import {assertVolumeCapacity} from './dist/ops/volume.js';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',third='33333333-3333-4333-8333-333333333333';
 const source='0 compose fixture\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\n';
-const db=new pg.Pool({connectionString:process.env.DATABASE_URL,max:2});
+const db=new pg.Pool({connectionString:databaseUrls(process.env).runtime,max:2});
 try{
   const repo=new Repositories(db),storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE);
   await assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES);
