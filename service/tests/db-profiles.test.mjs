@@ -45,7 +45,7 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     let created=false;
     t.after(async()=>{
       await Promise.all(pools.map(p=>p.end()));
-      if(created)await admin.query('DROP DATABASE '+quoteRole(db)+' WITH (FORCE)');
+      if(created)await admin.query('DROP DATABASE '+quoteRole(db));
       for(const id of ids)await admin.query('DROP ROLE IF EXISTS '+quoteRole(id));
       await admin.end();await rm(temp,{recursive:true,force:true});
     });

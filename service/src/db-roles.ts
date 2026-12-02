@@ -36,7 +36,11 @@ async function identifyUrl(url:string){
 }
 export async function resolveBinding(urls:ReturnType<typeof databaseUrls>):Promise<RoleBinding>{
   assertSameEndpoint([urls.migration,urls.runtime,urls.dispatch]);
-  const [migration,runtime,dispatch]=await Promise.all([identifyUrl(urls.migration),identifyUrl(urls.runtime),identifyUrl(urls.dispatch)]);
+  // Resolve serially so a rejected login never leaves another probe running
+  // after resolveBinding returns. Reuse an identical URL within this startup.
+  const migration=await identifyUrl(urls.migration);
+  const runtime=urls.runtime===urls.migration?migration:await identifyUrl(urls.runtime);
+  const dispatch=urls.dispatch===urls.migration?migration:urls.dispatch===urls.runtime?runtime:await identifyUrl(urls.dispatch);
   return {migration,runtime,auth:runtime,modal:[...new Set([runtime,dispatch])].sort(),dispatch};
 }
 // The existing regression suite retains its historical five-role fixture.
