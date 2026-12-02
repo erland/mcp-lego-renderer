@@ -24,7 +24,10 @@ function urlFor(role,db){
   return u.toString();
 }
 function runCli(env){
-  return execFileSync(process.execPath,['dist/migrate-cli.js'],{env:{...process.env,NODE_ENV:'production',...env},encoding:'utf8',stdio:['ignore','pipe','pipe']});
+  // The legacy CI step sets MIGRATION_DATABASE_URL for its separate fixture CLI.
+  // Never inherit another profile's credentials into a production-config test.
+  const clean=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('DB_')&&!['DATABASE_URL','MIGRATION_DATABASE_URL','DISPATCH_DATABASE_URL'].includes(key)));
+  return execFileSync(process.execPath,['dist/migrate-cli.js'],{env:{...clean,NODE_ENV:'production',...env},encoding:'utf8',stdio:['ignore','pipe','pipe']});
 }
 test('DB URL defaults and endpoint rejection',()=>{
   const base='postgresql://one:pass@db/lego';
