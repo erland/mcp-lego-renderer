@@ -41,7 +41,8 @@ if [ "$1 $2" = "manifest inspect" ]; then
   case "$3" in
     *@sha256:*) exit 0 ;;
     *:pilot-access-check)
-      if [ "$FAKE_MODE" = denied-marker ]; then echo denied >&2; exit 1; fi
+      if [ "$FAKE_MODE" = denied-marker ]; then echo "registry timeout" >&2; exit 1; fi
+      if [ "$FAKE_MODE" = fresh-denied ] && [ ! -e "$FAKE_MARKERS/${3##*/}" ]; then echo "denied: denied" >&2; exit 1; fi
       if [[ "$FAKE_MODE" = missing-marker || "$FAKE_MODE" = bootstrap-public ]] && [ ! -e "$FAKE_MARKERS/${3##*/}" ]; then echo 'manifest unknown' >&2; exit 1; fi
       exit 0 ;;
   esac
@@ -102,6 +103,11 @@ rm -f "$FAKE_MARKERS/"*
 # Missing markers: only inert bootstrap writes precede all three privacy checks.
 : > "$FAKE_LOG"
 FAKE_MODE=missing-marker GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main GITHUB_SHA=1111111111111111111111111111111111111111 RELEASE_PROJECT_ROOT="$PWD" bash deploy/publish-images.sh
+test "$(grep -c '^push .*:pilot-access-check$' "$FAKE_LOG")" = 3
+test "$(grep -c '^push .*:v0.5.0$' "$FAKE_LOG")" = 3
+rm -f "$FAKE_MARKERS/"*
+: > "$FAKE_LOG"
+FAKE_MODE=fresh-denied bash deploy/publish-images.sh
 test "$(grep -c '^push .*:pilot-access-check$' "$FAKE_LOG")" = 3
 test "$(grep -c '^push .*:v0.5.0$' "$FAKE_LOG")" = 3
 python3 - "$out/release-manifest.json" "$RELEASE_REVISION" <<'PY'

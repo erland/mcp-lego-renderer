@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B
-in_progress: null
+selected_step: DEV-012B-REPAIR
+in_progress: DEV-012B-REPAIR
 completed_steps:
 - DEV-001
 - DEV-002
@@ -273,10 +273,18 @@ verification:
     coolify_live_literal_handling: PENDING_DEV_012B
     expected_checks: real PostgreSQL profiles in split and URL modes, literal credentials, conflict gate, actual Compose and full four-workflow regression
     live_release_authorized: false
+  dev012b_release_repair:
+    status: PENDING_CI
+    observed_release: v0.5.0
+    observed_tag_revision: 607e53be54755a3aaa5fd1c131d1b2614826f392
+    observed_release_trigger: NO_RUN_RETURNED_BY_GITHUB_API
+    confirmed_blocker: tag_VERSION_mismatch
+    scope: published tag and owner retry, private inert bootstrap, existing security gates
+    live_registry_verified: false
 next:
-  recommended: DEV-012B
+  recommended: DEV-012B-REPAIR
 execution:
-  next_action: DEV-012B
+  next_action: DEV-012B-REPAIR
 steps:
   DEV-001:
     status: COMPLETE
@@ -336,10 +344,15 @@ steps:
     status: COMPLETE
     dependencies:
     - DEV-011
+  DEV-012B-REPAIR:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012A
   DEV-012B:
     status: PENDING
     dependencies:
     - DEV-012A
+    - DEV-012B-REPAIR
   DEV-012C:
     status: PENDING
     dependencies:

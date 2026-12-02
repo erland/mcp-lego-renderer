@@ -15,6 +15,6 @@ jobs:
       - name: Verify release orchestration without registry writes
         run: |
           set -euo pipefail
-          bash -n deploy/check-pilot-approval.sh deploy/resolve-release.sh deploy/publish-images.sh deploy/test-release.sh deploy/test-release-source.sh
+          for script in deploy/check-pilot-approval.sh deploy/resolve-release.sh deploy/publish-images.sh deploy/test-release.sh deploy/test-release-source.sh; do bash -n "$script"; done
           bash deploy/test-release-source.sh
           bash deploy/test-release.sh

@@ -37,7 +37,8 @@ check_private() {
   python3 "$script_dir/check-private-package.py" "${package#ghcr.io/}" "$reference"
 }
 # Bootstrap only an inert scratch image, containing no project code or labels.
-# GHCR creates new packages private by default. Existing public packages are
+# GHCR creates new packages private by default. Some fresh packages report denied;
+# only the inert marker may be pushed on that response, never a production image. Existing public packages are
 # never changed to private automatically. Require authenticated marker reads
 # AND independent anonymous denial for all three before any production push.
 marker_dir="$(mktemp -d)"
@@ -47,7 +48,7 @@ printf 'FROM scratch\nCOPY marker.txt /pilot-access-check\n' > "$marker_dir/Dock
 for role in api dispatcher renderer; do
   marker="$repo-$role:pilot-access-check"
   if ! docker manifest inspect "$marker" > "$out/marker-check-$role.txt" 2>&1; then
-    grep -Eiq 'manifest unknown|name unknown|no such manifest|manifest not found' "$out/marker-check-$role.txt" || {
+    grep -Eiq 'manifest unknown|name unknown|no such manifest|manifest not found|(^|[[:space:]])denied(:|$)' "$out/marker-check-$role.txt" || {
       echo "Cannot establish marker absence: $role" >&2; exit 1;
     }
     docker build --platform linux/amd64 -t "$marker" "$marker_dir"

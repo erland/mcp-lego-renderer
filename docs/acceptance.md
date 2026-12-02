@@ -15,7 +15,7 @@
 
 CI utan live credentials måste köra verklig lokal Linux rendering. Auth/Modal simulering rapporteras som test, inte live. DEV-012 är obligatorisk live-gate för produktionsrelease; utgifter kräver separat uttryckligt godkännande.
 
-Privat pilot v0.1.0: DEV-012A kräver verifierad privat releasegrind med mockad registry och HTTP-feltest, oförändrade säkerhetsgrindar. DEV-012B kräver faktisk ägarbekräftad privat GHCR-ACL, separat releasegodkännande, autentiserad pull och anonym nekad åtkomst, endast eget Google-konto, inga Modal-jobb. Fullständig extern distribution är separat scope och inte godkänd. DEV-012C verifierar även villkor och mekanism för privat Modal-import före kostnad.
+Privat pilot: DEV-012B-REPAIR kräver verifierad ägarrelease och manuell retry för befintlig tag, exakt källrevision, inert bootstrap och privat/negativ registry-grind i CI. DEV-012B kräver faktisk ägarbekräftad privat GHCR-ACL, autentiserad pull och anonym nekad åtkomst, endast eget Google-konto, inga Modal-jobb. Fullständig extern distribution och DEV-012C Modal-import kvarstår separat.
 
 DEV-012A-SIMPLIFY-DB: verklig PostgreSQL 16-test för alla fem partitioner av tre logiska loginroller, godtyckliga identifierare, initial migration/prefix-uppgradering med bevarad data och historik, produktions-CLI med oförändrade roller, default-URL, superuser/olika DB/ändrad rollbindning nekas, owner-scope och dispatch-claim/cancel, separerad roll får inte ändra RLS eller role_binding, separat dispatcher får inte läsa OAuth eller uppdatera Modal. Faktisk Compose med tre logins samt en login (endast DATABASE_URL), API-start och omstart, restore-regression, inga kostnader eller externa tjänster. Ägarprofilens begränsning är dokumenterad; ingen automatisk ombindning av befintlig DB.
 
