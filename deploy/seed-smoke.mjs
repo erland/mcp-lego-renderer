@@ -24,9 +24,9 @@ try{
     const job=await repo.reserveJob(id,input,release);
     if(n===1){
       assert.equal(await lifecycle.cancel(other,job.id),null);
-      // The SECURITY DEFINER function is owned by a non-superuser migration role.
+      // The SECURITY DEFINER function is owned by the restricted migration login.
       assert.equal((await lifecycle.cancel(id,job.id)).status,'cancelled');
     }
   }
-  console.log('actual preflight, capacity rejection, separate roles and owner cancel: PASS');
+  console.log('actual preflight, capacity rejection and owner cancel: PASS');
 }finally{await db.end();}

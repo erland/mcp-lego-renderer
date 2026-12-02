@@ -6,7 +6,7 @@ import {assertDispatchRole} from './dist/jobs/queue.js';
 import {assertModalRole} from './dist/modal/accounts.js';
 import {assertVolumeCapacity} from './dist/ops/volume.js';
 const owner='11111111-1111-4111-8111-111111111111';
-const db=new pg.Pool({connectionString:process.env.DISPATCH_DATABASE_URL,max:1}),modal=new pg.Pool({connectionString:process.env.MODAL_DATABASE_URL,max:1});
+const db=new pg.Pool({connectionString:process.env.DISPATCH_DATABASE_URL,max:1}),modal=new pg.Pool({connectionString:process.env.DISPATCH_DATABASE_URL||process.env.DATABASE_URL,max:1});
 try{
   await assertDispatchRole(db);await assertModalRole(modal);
   const repo=new Repositories(db),s=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE);

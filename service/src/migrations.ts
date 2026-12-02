@@ -9,8 +9,12 @@ import {fixtureBinding,validateBinding,roles,quoteRole,type RoleBinding} from '.
 // Resolve historical GRANT/TO placeholders against authenticated identities.
 function bindSql(sql:string,b:RoleBinding){
   const map:Record<string,string>={lego_runtime:quoteRole(b.runtime),lego_auth_runtime:quoteRole(b.auth),lego_modal_runtime:b.modal.map(quoteRole).join(', '),lego_dispatch_runtime:quoteRole(b.dispatch)};
-  return sql.replace(/\b(lego_runtime|lego_auth_runtime|lego_modal_runtime|lego_dispatch_runtime)\b/g,k=>map[k])
+  const bound=sql.replace(/\bTO (lego_runtime|lego_auth_runtime|lego_modal_runtime|lego_dispatch_runtime)\b/g,(_match,k)=>'TO '+map[k])
     .replace('USING(dispatch_authorized) WITH CHECK(dispatch_authorized)',"USING(dispatch_authorized AND nullif(current_setting('lego.owner_id',true),'') IS NULL) WITH CHECK(dispatch_authorized AND nullif(current_setting('lego.owner_id',true),'') IS NULL)");
+  if(b.modal.includes(b.runtime)&&b.dispatch!==b.runtime){
+    return bound.replace('GRANT SELECT, INSERT, UPDATE ON lego_modal.accounts TO '+map.lego_modal_runtime+';', 'GRANT SELECT, INSERT, UPDATE ON lego_modal.accounts TO '+quoteRole(b.runtime)+';\nGRANT SELECT ON lego_modal.accounts TO '+quoteRole(b.dispatch)+';');
+  }
+  return bound;
 }
 export async function migrate(admin: Pool, dir = fileURLToPath(new URL('../migrations/',import.meta.url)), binding?:RoleBinding) {
   const b=binding??await fixtureBinding(admin);

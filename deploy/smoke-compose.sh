@@ -44,8 +44,6 @@ OAUTH_SIGNING_KEY=$signing
 MODAL_CREDENTIAL_ENCRYPTION_KEY=$key
 MIGRATION_DATABASE_URL=postgres://lego_migrate:ci-migrate-only@postgres:5432/lego_test
 DATABASE_URL=postgres://lego_runtime:ci-runtime-only@postgres:5432/lego_test
-AUTH_DATABASE_URL=postgres://lego_auth_runtime:ci-auth-only@postgres:5432/lego_test
-MODAL_DATABASE_URL=postgres://lego_modal_runtime:ci-modal-only@postgres:5432/lego_test
 DISPATCH_DATABASE_URL=postgres://lego_dispatch_runtime:ci-dispatch-only@postgres:5432/lego_test
 LEGO_ENABLE_JOB_ADMISSION=0
 LEGO_ENABLE_MODAL_DISPATCH=0
@@ -68,8 +66,6 @@ dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test < deploy/pr
 dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test <<'SQL'
 ALTER ROLE lego_migrate PASSWORD 'ci-migrate-only';
 ALTER ROLE lego_runtime PASSWORD 'ci-runtime-only';
-ALTER ROLE lego_auth_runtime PASSWORD 'ci-auth-only';
-ALTER ROLE lego_modal_runtime PASSWORD 'ci-modal-only';
 ALTER ROLE lego_dispatch_runtime PASSWORD 'ci-dispatch-only';
 SQL
 # Negative gate: invalid migration credential must not start API.
@@ -114,14 +110,13 @@ sudo tar --numeric-owner --same-owner -xpf "$work/files.tar" -C "$work/mount/res
 dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
 CREATE DATABASE lego_restored;
 REVOKE ALL ON DATABASE lego_restored FROM PUBLIC;
-GRANT CONNECT ON DATABASE lego_restored TO lego_migrate,lego_runtime,lego_auth_runtime,lego_modal_runtime,lego_dispatch_runtime;
+GRANT CONNECT ON DATABASE lego_restored TO lego_migrate,lego_runtime,lego_dispatch_runtime;
 GRANT CREATE ON DATABASE lego_restored TO lego_migrate;
 SQL
 dc exec -T postgres pg_restore -U postgres -d lego_restored --exit-on-error < "$work/db.dump"
 restored_dispatch=postgres://lego_dispatch_runtime:ci-dispatch-only@postgres:5432/lego_restored
-restored_modal=postgres://lego_modal_runtime:ci-modal-only@postgres:5432/lego_restored
-dc run --rm --no-deps -e MIGRATION_DATABASE_URL=postgres://lego_migrate:ci-migrate-only@postgres:5432/lego_restored migrate
-LEGO_STORAGE_PATH="$work/mount/restored" dc run --rm --no-deps -T -e DISPATCH_DATABASE_URL="$restored_dispatch" -e MODAL_DATABASE_URL="$restored_modal" job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/restore-volume.log"
+dc run --rm --no-deps -e DATABASE_URL=postgres://lego_runtime:ci-runtime-only@postgres:5432/lego_restored -e DISPATCH_DATABASE_URL="$restored_dispatch" -e MIGRATION_DATABASE_URL=postgres://lego_migrate:ci-migrate-only@postgres:5432/lego_restored migrate
+LEGO_STORAGE_PATH="$work/mount/restored" dc run --rm --no-deps -T -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/restore-volume.log"
 dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js restore-fence confirmed_all_compute_stopped | tee "$out/restore-fence.log"
 sql(){ dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_restored -tAc "$1"; }
 test "$(sql "SELECT count(*) FROM lego.jobs WHERE status IN ('queued','running')")" = 0
@@ -130,4 +125,21 @@ jid="$(sql "SELECT id FROM lego.jobs WHERE status='needs_recovery'")"
 if dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js acknowledge 33333333-3333-4333-8333-333333333333 "$jid" 55555555-5555-4555-8555-555555555555 confirmed_stopped; then exit 1; fi
 dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js acknowledge 33333333-3333-4333-8333-333333333333 "$jid" 44444444-4444-4444-8444-444444444444 confirmed_stopped | tee "$out/restore-ack.log"
 test "$(sql "SELECT count(*) FROM lego.jobs WHERE status='cancelled'")" = 3
-printf '%s\n' '{"status":"PASS","migrationGate":true,"nonSuperuserMigration":true,"readiness":true,"disabledDispatcher":true,"privateSharedStorage":true,"boundedFilesystem":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"
+# Fresh single-login install with only DATABASE_URL set; no role provisioning by the app.
+dc rm -sf mcp migrate
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+CREATE ROLE pilot_only LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'ci-pilot-only';
+CREATE DATABASE lego_pilot OWNER pilot_only;
+REVOKE ALL ON DATABASE lego_pilot FROM PUBLIC;
+SQL
+sudo install -d -o 10001 -g 10001 -m 0700 "$work/mount/pilot"
+sed -i '/^MIGRATION_DATABASE_URL=/d; /^DISPATCH_DATABASE_URL=/d; s|^DATABASE_URL=.*|DATABASE_URL=postgres://pilot_only:ci-pilot-only@postgres:5432/lego_pilot|; s|^LEGO_STORAGE_PATH=.*|LEGO_STORAGE_PATH='"$work"'/mount/pilot|' "$work/config.env"
+dc up -d --wait --wait-timeout 90 mcp
+test "$(docker inspect "$(dc ps -a -q migrate)" --format '{{.State.ExitCode}}')" = 0
+dc exec -T mcp node --input-type=module < deploy/seed-smoke.mjs | tee "$out/single-login-seed.log"
+dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/single-login-volume.log"
+dc rm -sf mcp migrate
+dc up -d --wait --wait-timeout 90 mcp
+dc exec -T mcp node dist/ops/health.js
+dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs
+printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"nonSuperuserMigration":true,"readiness":true,"disabledDispatcher":true,"privateSharedStorage":true,"boundedFilesystem":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"

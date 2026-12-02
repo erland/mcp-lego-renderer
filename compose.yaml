@@ -26,7 +26,9 @@ services:
     image: ${LEGO_DISPATCH_IMAGE:?Pinned dispatcher image required}
     command: ["dist/migrate-cli.js"]
     environment:
-      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Dedicated migration URL required}
+      DATABASE_URL: ${DATABASE_URL:?Application database URL required}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+      DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:-}
     restart: "no"
     mem_limit: 256m
     cpus: 1
@@ -44,9 +46,7 @@ services:
       OAUTH_ALLOWED_REDIRECT_URIS: ${OAUTH_ALLOWED_REDIRECT_URIS:?Exact redirect allowlist required}
       OAUTH_SIGNING_KEY: ${OAUTH_SIGNING_KEY:?Separate Ed25519 key required}
       MODAL_CREDENTIAL_ENCRYPTION_KEY: ${MODAL_CREDENTIAL_ENCRYPTION_KEY:?Separate encryption key required}
-      DATABASE_URL: ${DATABASE_URL:?Runtime DB role required}
-      AUTH_DATABASE_URL: ${AUTH_DATABASE_URL:?Auth DB role required}
-      MODAL_DATABASE_URL: ${MODAL_DATABASE_URL:?Modal DB role required}
+      DATABASE_URL: ${DATABASE_URL:?Application database URL required}
       LEGO_NATIVE_ALLOWED_HOSTS: ${LEGO_NATIVE_ALLOWED_HOSTS:-}
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
@@ -78,8 +78,7 @@ services:
       mcp:
         condition: service_healthy
     environment:
-      DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:?Dispatcher DB role required}
-      MODAL_DATABASE_URL: ${MODAL_DATABASE_URL:?Modal DB role required}
+      DISPATCH_DATABASE_URL: ${DISPATCH_DATABASE_URL:-${DATABASE_URL:?Application database URL required}}
       MODAL_CREDENTIAL_ENCRYPTION_KEY: ${MODAL_CREDENTIAL_ENCRYPTION_KEY:?Separate encryption key required}
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
