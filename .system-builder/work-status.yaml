@@ -255,7 +255,10 @@ verification:
     status: PENDING_CI
     scope: one to three logins, automatic version migration, no automatic login provisioning
     prior_verified_head_sha: c2eacf4a0cb3818030cc17c65214b62e0a187106
-    expected_checks: real PostgreSQL profile tests and full four-workflow regression
+    prior_db_profiles_verified_head_sha: deb84b29404b51052797a1436e37abb44f311aaf
+    prior_db_profiles_run_ids: [46913189982, 46913196201, 46913195851, 46913190627]
+    split_environment_config: PENDING_CI
+    expected_checks: real PostgreSQL profiles in split and URL modes, literal credentials, conflict gate, actual Compose and full four-workflow regression
     live_release_authorized: false
 next:
   recommended: DEV-012A-SIMPLIFY-DB

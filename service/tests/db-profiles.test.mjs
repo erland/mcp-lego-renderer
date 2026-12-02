@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import pg from 'pg';
-import {databaseUrls,resolveBinding,quoteRole,assertSameEndpoint,assertRls} from '../dist/db-roles.js';
+import {databaseUrls,dispatchDatabaseUrl,resolveBinding,quoteRole,assertSameEndpoint,assertRls} from '../dist/db-roles.js';
 import {migrate} from '../dist/migrations.js';
 import {assertRuntimeRole,Repositories,owned} from '../dist/repositories.js';
 import {assertAuthRole} from '../dist/auth/store.js';
@@ -15,11 +15,12 @@ import {DispatchQueue,assertDispatchRole} from '../dist/jobs/queue.js';
 
 const adminUrl=process.env.TEST_MIGRATION_DATABASE_URL;
 if(!adminUrl)throw Error('Real PostgreSQL required');
-const fixturePassword='local-ci-flex-only';
+// Disposable, deliberately difficult credentials. Never use real secrets in CI.
+const passwordFor=role=>'ci-$VAR @:/?#%2F %ZZ \'"\\ å '+role;
 const release={image:'ghcr.io/example/fixture@sha256:'+'1'.repeat(64),rendererSourceSha256:'2'.repeat(64),ldrawSha256:'3'.repeat(64)};
 function urlFor(role,db){
   const u=new URL(adminUrl);
-  u.username=role;u.password=fixturePassword;u.pathname='/'+db;
+  u.username=encodeURIComponent(role);u.password=encodeURIComponent(passwordFor(role));u.pathname='/'+db;
   return u.toString();
 }
 function runCli(env){
@@ -31,6 +32,29 @@ test('DB URL defaults and endpoint rejection',()=>{
   assert.equal(quoteRole('a"b'),'"a""b"');
   assert.throws(()=>assertSameEndpoint([base,'postgresql://one:pass@db/other']));
   assert.throws(()=>assertSameEndpoint([base,'postgresql://one:pass@db/lego?user=other']));
+});
+test('split configuration defaults, literal credentials, strict conflict and validation',()=>{
+  const base={DB_HOST:'postgres',DB_NAME:'lego renderer',DB_USER:'user@%2F',DB_PASSWORD:passwordFor('literal')};
+  const u=databaseUrls(base);
+  assert.equal(u.runtime,u.migration);assert.equal(u.runtime,u.dispatch);
+  const parsed=new URL(u.runtime);
+  assert.equal(parsed.port,'5432');assert.equal(parsed.searchParams.get('sslmode'),'disable');
+  assert.equal(decodeURIComponent(parsed.username),base.DB_USER);
+  assert.equal(decodeURIComponent(parsed.password),base.DB_PASSWORD);
+  assert.equal(decodeURIComponent(parsed.pathname.slice(1)),base.DB_NAME);
+  const sep=databaseUrls({...base,DB_MIGRATION_USER:'ddl user',DB_MIGRATION_PASSWORD:'ddl:secret',DB_DISPATCH_USER:'worker',DB_DISPATCH_PASSWORD:'worker#secret',DB_SSLMODE:'verify-full',DB_PORT:'5433'});
+  assert.equal(new URL(sep.migration).username,'ddl%20user');
+  assert.equal(decodeURIComponent(new URL(sep.dispatch).password),'worker#secret');
+  assert.equal(new URL(sep.runtime).searchParams.get('sslmode'),'verify-full');
+  assert.equal(dispatchDatabaseUrl({...base,DB_DISPATCH_PASSWORD:'another'}),databaseUrls({...base,DB_DISPATCH_PASSWORD:'another'}).dispatch);
+  assert.equal(dispatchDatabaseUrl({DISPATCH_DATABASE_URL:'postgres://u:p@db/name'}),'postgres://u:p@db/name');
+  assert.equal(new URL(databaseUrls({...base,DB_HOST:'2001:db8::1'}).runtime).hostname,'[2001:db8::1]');
+  for(const extra of [{DATABASE_URL:'postgres://u:p@db/name'},{MIGRATION_DATABASE_URL:'postgres://u:p@db/name'},{DISPATCH_DATABASE_URL:'postgres://u:p@db/name'},{DB_MIGRATION_USER:'other'},{DB_DISPATCH_USER:'other'},{DB_PORT:'0'},{DB_PORT:'65536'},{DB_PORT:'abc'},{DB_HOST:'db?user=other'},{DB_SSLMODE:'prefer'},{DB_PASSWORD:''}]){
+    assert.throws(()=>databaseUrls({...base,...extra}));
+  }
+  assert.throws(()=>databaseUrls({DATABASE_URL:'postgres://u:p@db/name',DB_PORT:'5432'}));
+  assert.throws(()=>dispatchDatabaseUrl({DISPATCH_DATABASE_URL:'postgres://u:p@db/name',DB_HOST:'db'}));
+  assert.throws(()=>databaseUrls({DB_HOST:'postgres'}));
 });
 for(const profile of ['one','two','three','migration-shared','dispatch-migration-shared']){
   test('real PostgreSQL profile: '+profile,async t=>{
@@ -49,12 +73,21 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
       for(const id of ids)await admin.query('DROP ROLE IF EXISTS '+quoteRole(id));
       await admin.end();await rm(temp,{recursive:true,force:true});
     });
-    for(const id of ids)await admin.query('CREATE ROLE '+quoteRole(id)+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT PASSWORD '"+fixturePassword+"'");
+    for(const id of ids){
+      const literal=(await admin.query('SELECT quote_literal($1::text) AS value',[passwordFor(id)])).rows[0].value;
+      await admin.query('CREATE ROLE '+quoteRole(id)+' LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT PASSWORD '+literal);
+    }
     await admin.query('CREATE DATABASE '+quoteRole(db)+' OWNER '+quoteRole(mg));created=true;
     await admin.query('REVOKE ALL ON DATABASE '+quoteRole(db)+' FROM PUBLIC');
     await admin.query('GRANT CONNECT ON DATABASE '+quoteRole(db)+' TO '+ids.map(quoteRole).join(', '));
     const env={DATABASE_URL:urlFor(rt,db),MIGRATION_DATABASE_URL:mg===rt?'':urlFor(mg,db),DISPATCH_DATABASE_URL:dp===rt?'':urlFor(dp,db)};
-    const urls=databaseUrls(env),b=await resolveBinding(urls);
+    const base=new URL(adminUrl);
+    const split={DB_HOST:base.hostname,DB_PORT:base.port,DB_NAME:db,DB_USER:rt,DB_PASSWORD:passwordFor(rt),DB_SSLMODE:'disable',
+      ...(mg===rt?{}:{DB_MIGRATION_USER:mg,DB_MIGRATION_PASSWORD:passwordFor(mg)}),
+      ...(dp===rt?{}:{DB_DISPATCH_USER:dp,DB_DISPATCH_PASSWORD:passwordFor(dp)})};
+    const urls=databaseUrls(split),b=await resolveBinding(urls);
+    assert.deepEqual(await resolveBinding(databaseUrls(env)),b);
+    assert.throws(()=>runCli({...split,DATABASE_URL:env.DATABASE_URL}),e=>e.status===1&&!String(e.stderr).includes(passwordFor(rt)));
     const open=url=>{const p=new pg.Pool({connectionString:url,max:2});pools.push(p);return p;};
     const m=open(urls.migration),api=open(urls.runtime),dispatch=open(urls.dispatch);
     // Initial version with actual historical migration prefix; retain a real row.
@@ -64,7 +97,7 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     const owner=randomUUID(),other=randomUUID(),model=randomUUID();
     await owned(api,owner,c=>c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,'prior version',$3,100,'valid',true,'{}'::jsonb)",[model,owner,'a'.repeat(64)]));
     // Exercise actual production CLI to upgrade, then restart/idempotent run.
-    assert.deepEqual(JSON.parse(runCli(env)).files,all);
+    assert.deepEqual(JSON.parse(runCli(split)).files,all);
     const history=(await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows;
     assert.deepEqual(JSON.parse(runCli(env)).files,all);
     assert.deepEqual((await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows,history);
