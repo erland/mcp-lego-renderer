@@ -23,6 +23,17 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):m.check_dscs(p,{("acl","1")})
             (p/"acl.dsc").write_text("Source: acl\nVersion: 1\nChecksums-Sha256:\n "+"a"*64+" 1 ../file\n")
             with self.assertRaises(ValueError):m.check_dscs(p,{("acl","1")})
+    def test_snapshot_selection_is_exact(self):
+        old = ("glibc", "2.39-0ubuntu8.9")
+        other = ("glibc", "2.39-0ubuntu8.12")
+        acl = ("acl", "2.3.2-1build1.1")
+        self.assertEqual(m.source_snapshots({old, other, acl}), {
+            m.SNAPSHOT: [acl, other],
+            "20260911T000000Z": [old],
+        })
+        self.assertEqual(m.source_snapshots({acl}), {m.SNAPSHOT: [acl]})
+        self.assertEqual(m.source_snapshots(set()), {})
+
     def test_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"source.tsv"

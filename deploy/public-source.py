@@ -26,6 +26,10 @@ LDVIEW_REV = "1e390e405e0dd9cc252c4e448ccfdd4fc22291ea"
 NODE_VERSION = "v22.23.1"
 NODE_KEYS = "481637f813e912c4aa3622d7964ab426c97b8e8d"
 SNAPSHOT = "20261130T000000Z"
+# The pinned Ubuntu base image may retain a source version superseded in the
+# dependency snapshot. Ubuntu USN-8737-2 identifies this exact glibc version
+# published 2026-09-10. Fetch its signed historical Sources index, not newer code.
+HISTORICAL_SOURCES = {("glibc", "2.39-0ubuntu8.9"): "20260911T000000Z"}
 HEX = re.compile(r"[a-f0-9]{64}")
 GAPS = {
     "node_modules/@cbor-extract/cbor-extract-linux-x64": "2.2.3",
@@ -83,6 +87,14 @@ def pairs_from_inventory(path):
                 "Unsafe package/version")
     require(("ldview", "4.7") in pairs, "Unexpected LDView source version")
     return pairs
+
+
+def source_snapshots(pairs):
+    """Select a pinned archive for each exact installed source/version pair."""
+    groups = {}
+    for pair in sorted(pairs):
+        groups.setdefault(HISTORICAL_SOURCES.get(pair, SNAPSHOT), []).append(pair)
+    return groups
 
 
 def check_dscs(folder, expected):
@@ -170,20 +182,30 @@ def collect(root, dest):
         ubuntu = bundle / "ubuntu"
         ubuntu.mkdir()
         ubuntu_pairs = pairs - {("ldview","4.7")}
-        # Same signed snapshot used to build the actual OS dependencies. APT
-        # validates Sources index signatures and downloaded source-file hashes.
-        # No fallback to a newer version or unsigned source repository.
-        args = [p+"="+v for p,v in sorted(ubuntu_pairs)]
-        run("docker","run","--rm","--user","0:0","--entrypoint","bash",
-            "-v",str(ubuntu)+":/source","-w","/source","lego-worker-deps:dev004",
-            "-euc",'''
+        # APT validates signed Sources indices and downloaded source-file hashes.
+        # Historical exceptions are pinned to exact source/version pairs; no
+        # fallback to a newer version or unsigned source repository.
+        groups = source_snapshots(ubuntu_pairs)
+        for snapshot, group in sorted(groups.items(), key=lambda item: item[0] != SNAPSHOT):
+            args = [p+"="+v for p,v in group]
+            suites = "noble noble-updates noble-security noble-backports" if snapshot == SNAPSHOT else "noble-updates noble-security"
+            components = "main universe restricted multiverse" if snapshot == SNAPSHOT else "main"
+            run("docker","run","--rm","--user","0:0","--entrypoint","bash",
+                "-v",str(ubuntu)+":/source","-w","/source","lego-worker-deps:dev004",
+                "-euc",'''
+snapshot="$1"; suites="$2"; components="$3"; owner="$4"; shift 4
 rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
-printf 'Types: deb-src\nURIs: https://snapshot.ubuntu.com/ubuntu/20261130T000000Z\nSuites: noble noble-updates noble-security noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nCheck-Valid-Until: no\n' > /etc/apt/sources.list.d/sources.sources
+rm -rf /var/lib/apt/lists/*
+printf 'Types: deb-src\nURIs: https://snapshot.ubuntu.com/ubuntu/%s\nSuites: %s\nComponents: %s\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nCheck-Valid-Until: no\n' "$snapshot" "$suites" "$components" > /etc/apt/sources.list.d/sources.sources
 retry-apt apt-get -o APT::Update::Error-Mode=any update
-owner="$1"; shift
 retry-apt apt-get --download-only --only-source source "$@"
 chown -R "$owner" /source
-''',"source",f'{os.getuid()}:{os.getgid()}',*args)
+''',"source",snapshot,suites,components,f'{os.getuid()}:{os.getgid()}',*args)
+        # Preserve the selected signed archive for every exact source/version.
+        (bundle / "ubuntu-source-snapshots.tsv").write_text(
+            "source\tversion\tsnapshot\n" + "".join(
+                f"{p}\t{v}\t{snapshot}\n" for snapshot, group in sorted(groups.items())
+                for p, v in group))
         # apt may leave partial directories on errors; do not archive them.
         check_dscs(ubuntu, ubuntu_pairs)
         require(all(p.is_file() and not p.is_symlink() for p in ubuntu.iterdir()), "Unexpected APT source entry")

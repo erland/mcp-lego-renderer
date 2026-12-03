@@ -291,6 +291,12 @@ verification:
     confirmed_latest_blocker: anonymous_private_package_check_after_inert_marker
     public_distribution_target: owner_approved
     source_collection: PENDING_CI
+    repair_01_failed_head_sha: fc0128110619b8b33e7e2ef0389e6e67e2ea43a9
+    repair_01_failed_run_id: 47055774401
+    repair_01_prior_pass_run_ids: [47055774282, 47055774307, 47055774440, 47055774265]
+    repair_01_blocker: exact_glibc_2.39-0ubuntu8.9_missing_in_dependency_snapshot
+    repair_01_source_snapshot: "20260911T000000Z"
+    repair_01_verification: PENDING_CI
     own_code_license: DEFERRED
     visibility_change: NOT_PERFORMED
     release_or_deployment_authorized_now: false
