@@ -44,3 +44,5 @@ Skapa inte om en befintlig marker utan att kontrollera paketet. Återkalla PAT e
 - https://www.gnu.org/licenses/gpl-faq.html#InternalDistribution
 
 Offline CI kan verifiera flöde, taggbindning, marker-bootstrap, säkerhetsgrindar och simulerade registry-svar, men inte den faktiska registry-ACL:n eller live GHCR-publiceringen. Actual release och Coolify-installation är separata ägaraktiviteter. Fullständig extern distribution är fortsatt inte godkänd.
+
+CI uses the existing locked Ubuntu dependency-layer cache for actual PNG/PDF tests on the production worker runtime. Cold builds have bounded longer timeouts; the release candidate is rebuilt fresh and scanned before publication. No security gate is skipped on cache failure or timeout.

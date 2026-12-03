@@ -14,7 +14,7 @@ permissions:
 jobs:
   pdf:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 100
     env:
       LDRAW_EXPECTED_SHA256: 5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241
       LDVIEW_EXPECTED_SHA256: f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad
@@ -42,16 +42,47 @@ jobs:
           [[ "$base" =~ ^ubuntu@sha256:[a-f0-9]{64}$ ]]
           printf 'APT_SNAPSHOT=20261130T000000Z\n' > pdf-poc/output/apt-snapshot.env
           printf 'BASE_IMAGE=%s\nLDVIEW_SHA256=%s\nLDRAW_SHA256=%s\n' "$base" "${digest#sha256:}" "$ldraw" | tee pdf-poc/output/dependencies.env >> "$GITHUB_ENV"
+          for item in "$base" "20261130T000000Z" "$LDVIEW_EXPECTED_SHA256" "$LDRAW_EXPECTED_SHA256"; do
+            grep -Fq "$item" worker/Dockerfile
+            grep -Fq "$item" .github/workflows/dev004-worker.yml
+          done
           echo "All three source locks matched; APT snapshot fixed" > pdf-poc/output/lock-status.txt
+          deps=$(dpkg-deb -f "poc/inputs/$asset" Depends)
+          pre=$(dpkg-deb -f "poc/inputs/$asset" Pre-Depends)
+          if [[ -n "$pre" ]]; then deps="$deps, $pre"; fi
+          test -n "$deps"
+          printf 'LDVIEW_DEPENDS=%s\n' "$deps" >> "$GITHUB_ENV"
+          printf '%s\n' "$deps" > pdf-poc/output/ldview-depends.txt
+          key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$BASE_IMAGE" "20261130T000000Z" "$LDVIEW_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
+          echo "DEPS_KEY=$key" >> "$GITHUB_ENV"
+      - name: Cache Ubuntu dependency image only
+        id: deps-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /tmp/lego-worker-deps.tar
+          key: lego-ubuntu-deps-amd64-${{ env.DEPS_KEY }}
+      - name: Restore or build dependency layers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s /tmp/lego-worker-deps.tar ]]; then
+            docker load -i /tmp/lego-worker-deps.tar
+            echo "cache restored" > pdf-poc/output/cache.txt
+          else
+            docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg APT_SNAPSHOT="20261130T000000Z" --build-arg LDVIEW_DEPENDS="$LDVIEW_DEPENDS" -t lego-worker-deps:dev004 poc/inputs 2>&1 | tee pdf-poc/output/deps-build.log
+            docker save -o /tmp/lego-worker-deps.tar lego-worker-deps:dev004
+            echo "cache populated" > pdf-poc/output/cache.txt
+          fi
+          docker run --rm --network none --entrypoint sh lego-worker-deps:dev004 -c 'test ! -e /opt/ldraw && ! dpkg-query -W ldview-qt5 2>/dev/null'
       - name: Build and execute PDF proof of concept
         shell: bash
         run: |
           set -euo pipefail
-          docker build --platform linux/amd64 -f poc/Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg LDVIEW_SHA256="$LDVIEW_SHA256" --build-arg LDRAW_SHA256="$LDRAW_SHA256" -t lego-poc:dev001 poc 2>&1 | tee pdf-poc/output/build.log
-          docker build --platform linux/amd64 -t lego-poc:dev002 pdf-poc 2>&1 | tee pdf-poc/output/pdf-build.log
-          docker run --rm --entrypoint dpkg-query lego-poc:dev002 -W > pdf-poc/output/packages.txt
-          docker run --rm --network none --entrypoint python3 lego-poc:dev002 /pdf-poc/tests.py
-          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/pdf-poc/output:/out" lego-poc:dev002
+          docker build --network none --platform linux/amd64 -f worker/Dockerfile -t lego-worker:dev004 . 2>&1 | tee pdf-poc/output/build.log
+          docker run --rm --network none --entrypoint cat lego-worker:dev004 /opt/renderer-provenance.json > pdf-poc/output/provenance.json
+          docker run --rm --network none --entrypoint dpkg-query lego-worker:dev004 -W > pdf-poc/output/packages.txt
+          docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/pdf-poc/run.py:/pdf-poc/run.py:ro" -v "$PWD/pdf-poc/tests.py:/pdf-poc/tests.py:ro" -v "$PWD/pdf-poc/fixtures:/pdf-poc/fixtures:ro" --entrypoint python3 lego-worker:dev004 /pdf-poc/tests.py
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/pdf-poc/run.py:/pdf-poc/run.py:ro" -v "$PWD/pdf-poc/fixtures:/pdf-poc/fixtures:ro" -v "$PWD/pdf-poc/output:/out" --entrypoint python3 lego-worker:dev004 /pdf-poc/run.py --output /out
           test -s pdf-poc/output/instructions.pdf
           test -s pdf-poc/output/report.json
       - name: DEV-003 core unit tests and real Linux regression
@@ -60,8 +91,8 @@ jobs:
           set -euo pipefail
           mkdir -p pdf-poc/output/core
           mounts=(-v "$PWD/renderer:/src/renderer:ro" -v "$PWD/tests:/src/tests:ro" -v "$PWD/pdf-poc/fixtures:/src/pdf-poc/fixtures:ro")
-          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -w /src "${mounts[@]}" --entrypoint python3 lego-poc:dev002 -m unittest discover -s tests/core -v 2>&1 | tee pdf-poc/output/core/unit-tests.log
-          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/pdf-poc/output/core:/out" --entrypoint python3 lego-poc:dev002 /src/tests/core/linux_regression.py /out 2>&1 | tee pdf-poc/output/core/integration.log
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -w /src "${mounts[@]}" --entrypoint python3 lego-worker:dev004 -m unittest discover -s tests/core -v 2>&1 | tee pdf-poc/output/core/unit-tests.log
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/pdf-poc/output/core:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/linux_regression.py /out 2>&1 | tee pdf-poc/output/core/integration.log
           test -s pdf-poc/output/core/report.json
           test -s pdf-poc/output/core/instructions.pdf
       - name: Upload evidence

@@ -54,7 +54,7 @@ jobs:
   publish:
     needs: [gate, ldview, pdf, service, worker]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write
       packages: write

@@ -277,8 +277,14 @@ verification:
     status: PENDING_CI
     observed_release: v0.5.0
     observed_tag_revision: 607e53be54755a3aaa5fd1c131d1b2614826f392
-    observed_release_trigger: NO_RUN_RETURNED_BY_GITHUB_API
-    confirmed_blocker: tag_VERSION_mismatch
+    observed_release_trigger: FAILED_GATE
+    observed_release_run_id: 46947874018
+    confirmed_blocker: missing_legacy_approval_variables_and_tag_VERSION_mismatch
+    prior_candidate: 15153be9e06aa727001fec3b544ed08d7f5dfa3b
+    prior_candidate_verification: THREE_PASS_TWO_CANCELLED
+    prior_candidate_pass_runs: [46950732386, 46950732376, 46950732383]
+    prior_candidate_cancelled_runs: [46950732467, 46950732410]
+    timeout_repair: reuse_production_dependency_cache_for_real_render_tests_and_extend_cold_build_budget
     scope: published tag and owner retry, private inert bootstrap, existing security gates
     live_registry_verified: false
 next:
