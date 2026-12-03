@@ -19,3 +19,5 @@ jobs:
           bash deploy/test-release-source.sh
           python3 deploy/test-public-source.py
           bash deploy/test-release.sh
+      - name: Verify Coolify-compatible Compose contract without deployment
+        run: bash deploy/test-compose-config.sh
