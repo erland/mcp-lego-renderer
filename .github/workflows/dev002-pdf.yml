@@ -53,7 +53,7 @@ jobs:
           test -n "$deps"
           printf 'LDVIEW_DEPENDS=%s\n' "$deps" >> "$GITHUB_ENV"
           printf '%s\n' "$deps" > pdf-poc/output/ldview-depends.txt
-          key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$BASE_IMAGE" "20261130T000000Z" "$LDVIEW_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
+          key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$base" "20261130T000000Z" "$LDVIEW_EXPECTED_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
           echo "DEPS_KEY=$key" >> "$GITHUB_ENV"
       - name: Cache Ubuntu dependency image only
         id: deps-cache
