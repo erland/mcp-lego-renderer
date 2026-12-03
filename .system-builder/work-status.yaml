@@ -285,7 +285,15 @@ verification:
     prior_candidate_pass_runs: [46950732386, 46950732376, 46950732383]
     prior_candidate_cancelled_runs: [46950732467, 46950732410]
     timeout_repair: reuse_production_dependency_cache_for_real_render_tests_and_extend_cold_build_budget
-    scope: published tag and owner retry, private inert bootstrap, existing security gates
+    scope: public images, source assets before push, stable main Compose and LEGO_VERSION, verified renderer metadata
+    failed_publication_run: 47041956549
+    failed_release: v0.5.1
+    confirmed_latest_blocker: anonymous_private_package_check_after_inert_marker
+    public_distribution_target: owner_approved
+    source_collection: PENDING_CI
+    own_code_license: DEFERRED
+    visibility_change: NOT_PERFORMED
+    release_or_deployment_authorized_now: false
     live_registry_verified: false
 next:
   recommended: DEV-012B-REPAIR

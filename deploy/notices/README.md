@@ -18,3 +18,5 @@ Sources:
 - https://github.com/remy/mit-license/blob/master/licenses/MIT.ejs
 
 Keep these texts and the actual image notices available to recipients with the approved corresponding-source materials. GitHub CI artifacts expire. No new runtime dependency, no code copied from Agent Workspace or Blender Workspace by this step.
+
+DEV-012B-REPAIR: abstract-logging license rekonstrueras vid sourceinsamling från pinned upstream 52b34028e15bfa96c8385d768c5ef82099e9dbfe, med verifierade Git blob-hashar, exakt upphovshavare och MIT-template. Upstream `lib/load-options.js` använder aktuellt år för root-URL, `routes/get.js` renderar copyright-havare/email. Den genererade notice och proveniens läggs i källarkivet (inte en påstådd live-page-capture eller en gissad ursprungsårgång). Övriga fyra granskade gap täcks av tidigare supplemental licenses och de två faktiska MIT-README-texterna; okända gap blockeras.

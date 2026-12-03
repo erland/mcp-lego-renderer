@@ -17,7 +17,7 @@ out=worker/output/deployment
 printf '%s\n' '{"status":"PASS"}' > "$out/compose-report.json"
 python3 - "$out" <<'PY'
 import hashlib,json,pathlib,sys,os
-out=pathlib.Path(sys.argv[1]); h="a"*64; img="sha256:"+"1"*64
+out=pathlib.Path(sys.argv[1]); h="a"*64; img="sha256:"+str(1).zfill(64)
 (out/"renderer-provenance.json").write_text(json.dumps({"renderer_source_sha256":h,"ldraw_sha256":h}))
 (out/"security").mkdir()
 names=("lego-api-dev011","lego-dispatch-dev011","lego-worker-dev004")

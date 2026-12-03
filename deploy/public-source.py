@@ -7,6 +7,8 @@ from collecting files; previously reviewed dependency/license baseline is fixed.
 """
 import csv
 import hashlib
+import html
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -226,12 +228,36 @@ chown -R "$owner" /source
         library = root / "poc/inputs/complete.zip"
         require(sha(library)==LDRAW_SHA,"Unreviewed LDraw archive")
         shutil.copy(library,bundle/"LDraw-complete.zip")
-        # Last reviewed npm notice gap: retain actual hosted MIT text, never invent a year.
-        abstract=bundle/"supplemental-notices/abstract-logging-2.0.1-MIT.html"
-        download("https://jsumners.mit-license.org/",abstract)
-        raw=abstract.read_text()
-        require("James Sumners" in raw and "Permission is hereby granted" in raw
-                and "THE SOFTWARE IS PROVIDED" in raw,"Hosted MIT notice unavailable or changed")
+        # Last reviewed npm notice gap: derive the copyright and license from
+        # the author's own MIT-license service data and exact template, not
+        # from a guessed copyright year or a mutable/unavailable website.
+        # The service uses the current year for the bare hostname (load-options.js).
+        notices=bundle/"supplemental-notices"
+        mit_rev="52b34028e15bfa96c8385d768c5ef82099e9dbfe"
+        with tempfile.TemporaryDirectory() as metadata:
+            p=Path(metadata)
+            for rel,blob in (("users/jsumners.json","ecd7b38c6127119bcf98e6429660d02edf9d5c57"),
+                             ("licenses/MIT.ejs","a3eda69a75e6716d336d5f918aa5da345cc43602")):
+                f=p/Path(rel).name
+                download(f"https://raw.githubusercontent.com/remy/mit-license/{mit_rev}/{rel}",f)
+                require(output("git","hash-object",str(f))==blob,"Hosted MIT notice source mismatch")
+            holder=read(p/"jsumners.json")
+            require(holder["copyright"]=="James Sumners","Unexpected MIT copyright holder")
+            paragraphs=re.findall(r"<p>(.*?)</p>",(p/"MIT.ejs").read_text(),re.S)
+            require(len(paragraphs)==4 and paragraphs[0]=="Copyright © <%- info %>","Unexpected MIT template")
+            year=datetime.now(timezone.utc).year
+            paragraphs[0]=f"Copyright © {year} {holder['copyright']} <{holder['email']}>"
+            notice="The MIT License (MIT)\n\n"+"\n\n".join(" ".join(html.unescape(x).split()) for x in paragraphs)+"\n"
+            require("Permission is hereby granted" in notice and "THE SOFTWARE IS PROVIDED" in notice,"Incomplete MIT notice")
+            (notices/"abstract-logging-2.0.1-LICENSE.txt").write_text(notice)
+            (notices/"abstract-logging-2.0.1-PROVENANCE.txt").write_text(
+                "The installed README references https://jsumners.mit-license.org/.\n"
+                "License text reconstructed from the author's data and exact upstream template, not a live page capture.\n"
+                f"https://github.com/remy/mit-license/tree/{mit_rev}\n"
+                "users/jsumners.json blob ecd7b38c6127119bcf98e6429660d02edf9d5c57\n"
+                "licenses/MIT.ejs blob a3eda69a75e6716d336d5f918aa5da345cc43602\n"
+                "lib/load-options.js supplies the current year for the bare hostname; routes/get.js renders the holder/email.\n"
+                f"Rendered year {year} follows that upstream rule, not an asserted original publication year.\n")
         (bundle/"README.txt").write_text(
             "Corresponding third-party source and notices for the three images in this release.\n"
             "Ubuntu files are exact signed snapshot source packages (.dsc and listed files).\n"

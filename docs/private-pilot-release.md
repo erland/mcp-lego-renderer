@@ -1,48 +1,27 @@
-# Privat pilotrelease – automatisk imagepublicering
+# Release och privat pilotinstallation med publika GHCR-images
 
-Publikt GitHub-repo, privata GHCR-images, egen server och endast ägaren. Ingen extern distribution eller egen licens ännu. Ingen Modal-import i DEV-012B. Granska tillämpliga tredjepartsvillkor och kvarvarande sårbarheter före godkännande; se [tredjepartsunderlag](../deploy/third-party.md). Att en image är privat är inte i sig ett licensundantag.
+Repo och images är publikt åtkomliga enligt ägarens beslut, medan den installerade tjänsten fortfarande är en privat pilot (Google OAuth, explicit e-postallowlist, privat DB och filer). Ingen egen open-source-licens tilldelas genom detta. Ingen Modal-livekörning före separat godkännande.
 
-## Ny release
+## Första release efter merge
 
-1. Kontrollera att main är grön och att du accepterar privat pilot, kvarstående säkerhetsrisker och tillämpliga licensvillkor. Om paket redan finns, kontrollera att de är privata och att endast avsedda konton/repository har åtkomst.
-2. Välj GitHub Releases → Draft a new release, välj main och en ny versions-tag, t.ex. v0.5.1. Publicera releasen från ägarkontot. Taggen är version; VERSION används inte längre av releasekontrollen (historisk fil). Tidigare tre LEGO_PILOT/LEGO_RELEASE_SCOPE-variabler behövs inte. Ingen separat PAT för automatiskt bygge.
-3. [Release verified images](https://github.com/erland/mcp-lego-renderer/actions/workflows/release-images.yml) kör regressioner för exakt taggad commit, rebuild, Compose, aktuell Trivy/npm audit och distributionsevidens. HIGH/CRITICAL blockerar. Endast releasejobbet har packages:write.
-4. Vid första release skapar workflowet vid behov en harmlös marker (scratch-image med en textfil, ingen kod/licensierade resurser/credentials) med tag pilot-access-check. GHCR skapar nya paket privata som standard. Kontrollera autentiserad markerläsning och anonymt nekad åtkomst för alla tre innan produktionspush, även före varje push och efter varje digest. Oklara nätverksfel blockerar. En saknad marker eller nekad manifestläsning får endast leda till en inert marker-push; ingen riktig image förrän privata åtkomstkontroller passerat. Ingen ändring av befintlig package visibility. Om bootstrap inte går, skapa kontrollpaketen manuellt enligt felsökning nedan.
-5. Vid full success bifogas release-manifest.json med tre digestreferenser. Verifiera package settings: Private, avaktivera Inherit access from source repository, inga oavsiktliga läsare/team/Codespaces, Manage Actions access endast avsett repo. GitHub-token kan automatiskt länka paket till publicerande repo. Anonymt nekad åtkomst är inte fullständig ACL-verifiering; granska särskilt åtkomst från offentliga repo/forks. Bekräfta autentiserad pull från egen server och anonym nekad pull innan installation. Ingen latest, ingen överskrivning. Manifestmetadata ligger i det publika repot; publicera inte tokens eller binärarkiv.
+1. Kontrollera att PR och main är gröna. Granska aktuell licens- och säkerhetsevidens enligt [third-party.md](../deploy/third-party.md). Ägarens publicering av releasen godkänner just denna distribution, inte någon generell egen licens. Acceptera eventuella kvarvarande lägre sårbarhetsrisker.
+2. Skapa en GitHub Release från main med en **ny** tag, t.ex. v0.5.2. Varken VERSION-filen eller separata godkännandevariabler behövs. v0.5.0/v0.5.1 saknar det nya kontraktet; flytta inte deras taggar.
+3. [Release verified images](https://github.com/erland/mcp-lego-renderer/actions/workflows/release-images.yml) verifierar exakt taggad revision: alla regressioner, färskt produktionsbygge, Compose, Trivy/npm audit (HIGH/CRITICAL blockerar). Motsvarande källmaterial för faktiskt distribuerade binärer och notices samlas in, hashkontrolleras, paketeras och bifogas GitHub Release **före** produktions-push. Misslyckad sourcekontroll eller upload stoppar publicering. Inga privata kontrollimages.
+4. Därefter pushas ghcr.io/erland/mcp-lego-renderer-api:<tag>, -dispatcher:<tag> och -renderer:<tag>. Befintliga taggar skrivs inte över. Remote manifestets digest och config digest matchas mot push och skannat image-ID; release-manifest.json publiceras sist. Ingen latest.
+5. GitHub skapar nya containerpaket privata som standard. Öppna ägarens [Packages](https://github.com/erland?tab=packages), välj varje paket och Package settings → Change visibility → Public, **först efter att full release och källarkiv är verifierade**. Kontrollera att inga gamla produktionsimages saknar corresponding source i respektive paket. Detta är normalt ett engångsmoment, men public kan inte återställas till private. Workflowet ändrar aldrig synlighet. Den tidigare inerta marker-imagen saknar projektkod. Kontrollera anonym pull av alla tre tags och matchande digests, och att public-source-index.json och alla parts kan hämtas anonymt. Ingen PAT behövs i Coolify. Se https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility.
 
-## Manuell omkörning av befintlig release (inklusive v0.5.0)
+## Källmaterial till mottagare
 
-Efter merge av release-reparationen: Actions → Release verified images → Run workflow → branch **main** → release_tag **v0.5.0** → Run workflow. Den befintliga releasen måste vara publicerad, taggen måste vara giltig och peka på en commit i main-historiken. Workflowet använder aktuellt releasekontrollflöde men testar och bygger exakt den tidigare taggade koden; inga tags flyttas och ingen ny release behövs. Använd inte Re-run jobs för ett gammalt workflow som använder tidigare grind. Omskapade eller flyttade tags är inte ett sätt att uppgradera kod. Ägarens manuella körning är ett uttryckligt releasegodkännande.
+På samma publicerade release finns public-source-index.json (SHA-256 och storlek för varje fil, källinventering, revisions- och image-ID-bindning) och third-party-source.tar.part-NNN. Ladda ned samtliga parts enligt indexet och verifiera SHA-256; sätt samman i numerisk ordning och extrahera i en tom katalog: `cat third-party-source.tar.part-* | tar -xf -`. Arkivet innehåller signerade Ubuntu-källpaket för alla exakta installerade source/version-par, LDView 4.7:s exakta upstream-källträd med paketering, signerad Node-källrelease, oförändrat LDraw-bibliotek, faktiska notices och kompletteringar, samt våra build-instruktioner. Behåll tillgängligt utan betalning så länge motsvarande images distribueras; radera inte source-assets medan en binär är nedladdningsbar. Hänvisa mottagare från package/release-sidan till dessa assets. Se [third-party.md](../deploy/third-party.md) och https://www.gnu.org/licenses/old-licenses/gpl-2.0.html. Detta är en teknisk kontroll och dokumenterat distributionsunderlag, inte juridisk rådgivning.
 
-Om någon versions-tag redan finns i GHCR vägrar workflowet att skriva över den. Vid partiell publicering: ingen installation; granska exakta digests och åtkomst, välj i första hand en ny releaseversion. Ingen automatisk radering eller överskrivning. Om release-eventet uteblir, använd manuell körning; kontrollera Actions settings och att workflowet är aktiverat.
+## Uppgradera i Coolify
 
-## Felsökning av GHCR (endast vid blockerad automatisk bootstrap)
+- Skapa en Git-baserad Docker Compose application från repo main och compose.yaml. Disable auto-deploy. Sätt LEGO_VERSION till godkänd tag. Ingen källkodsbuild i Coolify. Initialt admission/dispatch av. Följ installation.md.
+- Nästa gång: publicera ny release, kontrollera gröna jobb och att käll- och release-manifest finns. Stäng admission, dränera/cancella pågående jobb, stoppa dispatcher, ta konsistent backup, ändra endast LEGO_VERSION och redeploy. Säkerställ att migrate återskapas och exit 0 före API. Håll alla secrets/DB-konfiguration och persistent lagring. Starta inte dispatch automatiskt. Vid aktiv admission/dispatch hämtas manifestet för versionen vid startup; revision och fasta image-referenser kontrolleras; renderer körs per digest.
+- Compose på main är ett stabilt bakåtkompatibelt driftsättningskontrakt. Kontrollera eventuell förändring av dess krav före uppgradering/rollback. Ändra inte version till latest eller låt en main-push driftsätta automatiskt. För strikt digest-pinning går API/dispatcher att override:a med manifestets fullständiga digest-URI:er. Normal versionstag är låst av projektets no-overwrite-policy men en GHCR-admin skulle tekniskt kunna flytta den.
 
-Om marker-push eller privatkontroll inte går: kontrollera Actions settings och package settings. Gör befintliga egna paket privata och avaktivera repo-arv, ge avsett repo nödvändig Actions-åtkomst. Vid behov skapa enbart inert marker manuellt med en tillfällig classic PAT med write:packages (interaktiv Docker-login, aldrig token i repo/chatt):
+## Omkörning och felsökning
 
-```bash
-work=$(mktemp -d)
-printf 'Private LEGO pilot access check\n' > "$work/marker.txt"
-printf 'FROM scratch\nCOPY marker.txt /pilot-access-check\n' > "$work/Dockerfile"
-docker build --platform linux/amd64 -t lego-pilot-access-check "$work"
-for role in api dispatcher renderer; do
-  image="ghcr.io/erland/mcp-lego-renderer-$role:pilot-access-check"
-  docker tag lego-pilot-access-check "$image"
-  docker push "$image" || break
-done
-rm -rf "$work"
-docker logout ghcr.io
-```
+Efter merge: Actions → Release verified images → Run workflow → main → release_tag (publicerad ny kontraktstag). Omkörning bygger exakt taggad kod. Befintliga produktions-tags skrivs aldrig över. Vid partiell image-push, välj ny release efter utredning. Käll-assets som redan finns återanvänds endast när deras hash/storlek stämmer exakt; avvikelse stoppar, ingen automatisk överskrivning. Om inga image-tags finns kan ägaren efter granskning avlägsna ofullständiga käll-assets och köra om, annars välj ny version. Om registry svarar access denied, kontrollera Actions access på package settings, inte anonym privatgrind. Publiceringsjobbet använder GITHUB_TOKEN med packages:write; inga egna PAT i workflowet.
 
-Skapa inte om en befintlig marker utan att kontrollera paketet. Återkalla PAT efteråt. Om privatkontroll efter push misslyckas kan just den imagen redan ha skrivits: stoppa och utred eventuell exponering. Ingen drift eller automatisk ompublicering. Verifiera ACL igen efter release; ändra inte ACL under pågående release.
-
-## Källor och begränsningar
-
-- https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry
-- https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility
-- https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
-- https://www.gnu.org/licenses/gpl-faq.html#InternalDistribution
-
-Offline CI kan verifiera flöde, taggbindning, marker-bootstrap, säkerhetsgrindar och simulerade registry-svar, men inte den faktiska registry-ACL:n eller live GHCR-publiceringen. Actual release och Coolify-installation är separata ägaraktiviteter. Fullständig extern distribution är fortsatt inte godkänd.
-
-CI uses the existing locked Ubuntu dependency-layer cache for actual PNG/PDF tests on the production worker runtime. Cold builds have bounded longer timeouts; the release candidate is rebuilt fresh and scanned before publication. No security gate is skipped on cache failure or timeout.
+CI innehåller registryfria positiva/negativa releasekontroller, faktisk Compose, PostgreSQL, PNG/PDF, scan, källpaketssamling och versionsmanifesttest. Live GHCR-publicering, paketsynlighet, Coolify och Modal är separata acceptanspunkter; en PR ändrar inget av dem.

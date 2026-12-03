@@ -57,7 +57,8 @@ for role in api dispatcher renderer; do
 import json,sys
 m=json.load(open(sys.argv[1]))
 assert m["Descriptor"]["digest"]==sys.argv[2], "Registry digest mismatch"
-assert m["SchemaV2Manifest"]["config"]["digest"]==sys.argv[3], "Registry image differs from scanned image"
+manifest=m.get("SchemaV2Manifest") or m.get("OCIManifest")
+assert manifest and manifest["config"]["digest"]==sys.argv[3], "Registry image differs from scanned image"
 PY
   done
   printf '%s\t%s\t%s\n' "$role" "$image" "$repo-$role@$digest" >> "$out/release-images.tsv"
