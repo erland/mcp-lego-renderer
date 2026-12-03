@@ -2,75 +2,112 @@ name: Release verified images
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing published release tag (e.g. v0.5.0)
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: release-images-${{ github.ref }}
+  group: release-images
   cancel-in-progress: false
 jobs:
   gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.source.outputs.tag }}
+      revision: ${{ steps.source.outputs.revision }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate private pilot approval and release source
+      - name: Validate owner action and resolve published release
+        id: source
         env:
-          LEGO_RELEASE_SCOPE: ${{ vars.LEGO_RELEASE_SCOPE }}
-          LEGO_PILOT_APPROVED: ${{ vars.LEGO_PILOT_APPROVED }}
-          LEGO_PILOT_APPROVED_REVISION: ${{ vars.LEGO_PILOT_APPROVED_REVISION }}
-        run: |
-          set -euo pipefail
-          bash deploy/check-pilot-approval.sh
-          git merge-base --is-ancestor HEAD origin/main
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: bash deploy/resolve-release.sh "$REQUESTED_TAG"
   ldview:
     needs: gate
     uses: ./.github/workflows/dev001-render.yml
+    with:
+      source_revision: ${{ needs.gate.outputs.revision }}
   pdf:
     needs: gate
     uses: ./.github/workflows/dev002-pdf.yml
+    with:
+      source_revision: ${{ needs.gate.outputs.revision }}
   service:
     needs: gate
     uses: ./.github/workflows/dev005-service.yml
+    with:
+      source_revision: ${{ needs.gate.outputs.revision }}
   worker:
     needs: gate
     uses: ./.github/workflows/dev004-worker.yml
+    with:
+      source_revision: ${{ needs.gate.outputs.revision }}
   publish:
     needs: [gate, ldview, pdf, service, worker]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write
       packages: write
+    env:
+      RELEASE_TAG: ${{ needs.gate.outputs.tag }}
+      RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
     steps:
+      # For retry of an older tag, control scripts come from the trusted workflow
+      # revision; the built/tested application comes exclusively from the tag.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          path: release-control
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.gate.outputs.revision }}
+          path: source
           persist-credentials: false
       - name: Rebuild pinned images and verify exact candidate
+        working-directory: source
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_REVISION"
           bash deploy/build-renderer.sh
           bash deploy/build-services.sh
           bash deploy/smoke-compose.sh
           bash deploy/scan-images.sh
           python3 deploy/collect-distribution.py
           python3 -c 'import json; d=json.load(open("worker/output/deployment/security/scan-summary.json")); assert d["status"]=="NO_HIGH_CRITICAL_REPORTED" and d["highCriticalTotal"]==0, "Security review blocks release"'
+      - name: Revalidate published release before registry writes
+        working-directory: release-control
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
+        run: bash deploy/resolve-release.sh "$RELEASE_TAG"
       - name: Authenticate to GHCR only after all checks
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Publish private versioned images and digest manifest
         env:
-          LEGO_RELEASE_SCOPE: ${{ vars.LEGO_RELEASE_SCOPE }}
-          LEGO_PILOT_APPROVED: ${{ vars.LEGO_PILOT_APPROVED }}
-          LEGO_PILOT_APPROVED_REVISION: ${{ vars.LEGO_PILOT_APPROVED_REVISION }}
-        run: bash deploy/publish-images.sh
+          RELEASE_PROJECT_ROOT: ${{ github.workspace }}/source
+        run: bash release-control/deploy/publish-images.sh
       - name: Attach immutable deployment manifest to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" worker/output/deployment/release-manifest.json --repo "$GITHUB_REPOSITORY"
+          EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
+        working-directory: release-control
+        run: |
+          set -euo pipefail
+          bash deploy/resolve-release.sh "$RELEASE_TAG"
+          gh release upload "$RELEASE_TAG" ../source/worker/output/deployment/release-manifest.json --repo "$GITHUB_REPOSITORY"
       - name: Logout
         if: always()
         run: docker logout ghcr.io
@@ -78,7 +115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: release-images-${{ github.ref_name }}-${{ github.run_id }}
-          path: worker/output/deployment/
+          name: release-images-${{ needs.gate.outputs.tag }}-${{ github.run_id }}
+          path: source/worker/output/deployment/
           if-no-files-found: warn
           retention-days: 90

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+cd "${RELEASE_PROJECT_ROOT:-$script_dir/..}"
 # Only this script, called by the protected release job, pushes packages.
-: "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}" "${GITHUB_REF_NAME:?}" "${GITHUB_EVENT_NAME:?}"
-bash deploy/check-pilot-approval.sh
-tag="$GITHUB_REF_NAME"
+bash "$script_dir/check-pilot-approval.sh"
+test "$(git rev-parse HEAD)" = "$RELEASE_REVISION"
+tag="$RELEASE_TAG"
 repo="ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
 out=worker/output/deployment
 test -s "$out/compose-report.json"
@@ -22,7 +23,7 @@ for role in api dispatcher renderer; do
   actual="$(docker image inspect "$local_name" --format '{{.Id}}')"
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["images"][sys.argv[2]]["imageId"]==sys.argv[3], "Unscanned image"' "$out/security/scan-summary.json" "${local_name/:/-}" "$actual"
 done
-# The owner pre-creates all three PRIVATE packages with an inert marker.
+# All three packages must have a private inert marker before production publication.
 # Authenticated marker lookup distinguishes an existing accessible package from
 # a missing/ambiguous package. Independently require anonymous access denial.
 check_private() {
@@ -33,12 +34,29 @@ check_private() {
   else
     docker manifest inspect "$package:$reference" >/dev/null
   fi
-  python3 deploy/check-private-package.py "${package#ghcr.io/}" "$reference"
+  python3 "$script_dir/check-private-package.py" "${package#ghcr.io/}" "$reference"
 }
+# Bootstrap only an inert scratch image, containing no project code or labels.
+# GHCR creates new packages private by default. Some fresh packages report denied;
+# only the inert marker may be pushed on that response, never a production image. Existing public packages are
+# never changed to private automatically. Require authenticated marker reads
+# AND independent anonymous denial for all three before any production push.
+marker_dir="$(mktemp -d)"
+trap 'rm -rf "$marker_dir"' EXIT
+printf 'Private LEGO pilot access check\n' > "$marker_dir/marker.txt"
+printf 'FROM scratch\nCOPY marker.txt /pilot-access-check\n' > "$marker_dir/Dockerfile"
 for role in api dispatcher renderer; do
+  marker="$repo-$role:pilot-access-check"
+  if ! docker manifest inspect "$marker" > "$out/marker-check-$role.txt" 2>&1; then
+    grep -Eiq 'manifest unknown|name unknown|no such manifest|manifest not found|(^|[[:space:]])denied(:|$)' "$out/marker-check-$role.txt" || {
+      echo "Cannot establish marker absence: $role" >&2; exit 1;
+    }
+    docker build --platform linux/amd64 -t "$marker" "$marker_dir"
+    docker push "$marker" > "$out/marker-push-$role.log"
+  fi
   check_private "$role" pilot-access-check
 done
-# Check all version tags before writing anything. Existing release tags cannot be overwritten.
+# Check all version tags before writing production data. Existing release tags cannot be overwritten.
 # Unknown package/manifest is expected for a first publication; other registry errors fail closed.
 for role in api dispatcher renderer; do
   image="$repo-$role:$tag"
@@ -60,7 +78,7 @@ for role in api dispatcher renderer; do
   check_private "$role" "$digest"
   printf '%s\t%s\t%s\n' "$role" "$image" "$repo-$role@$digest" >> "$out/release-images.tsv"
 done
-python3 - "$out" "$tag" "$GITHUB_SHA" <<'PY'
+python3 - "$out" "$tag" "$RELEASE_REVISION" <<'PY'
 import hashlib,json,pathlib,sys
 out=pathlib.Path(sys.argv[1]); tag=sys.argv[2]; revision=sys.argv[3]
 images={}

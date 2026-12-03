@@ -4,12 +4,17 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      source_revision:
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
   worker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 100
     services:
       postgres:
         image: postgres:16
@@ -38,12 +43,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ inputs.source_revision || github.sha }}
       - name: Acquire locked inputs
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p poc/inputs worker/output
-          echo "$GITHUB_SHA" > worker/output/revision.txt
+          echo "$(git rev-parse HEAD)" > worker/output/revision.txt
           asset=ldview-qt5_4.7-ubuntu-24.04.amd64.deb
           curl -fsSL --retry 3 "https://github.com/tcobbs/ldview/releases/download/v4.7/$asset" -o "poc/inputs/$asset"
           echo "$LDVIEW_SHA256  poc/inputs/$asset" | sha256sum -c -

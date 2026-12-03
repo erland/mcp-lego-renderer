@@ -36,3 +36,8 @@ db_profile_verification: pass
 db_verified_revision: 823f9a3ad046cd87e52b117fdad38693691d79fb
 split_environment_verification: pass
 coolify_live_literal_handling: pending_dev_012b
+
+release_repair_verification: pending_ci
+release_version_source: published_git_tag
+release_manual_retry: workflow_dispatch_main
+private_marker_bootstrap: automatic_inert_only

@@ -4,7 +4,7 @@
 
 ## 1. Godkänn privat pilotrelease och publicera
 
-Följ [privat pilotrelease v0.1.0](private-pilot-release.md) för de tre privata GHCR-paketen, tomma marker-images, manuella ACL-kontroller, explicit godkännande av exakt main SHA och GitHub Release. Ingen egen licens väljs ännu. Extern distribution är avstängd; fullständigt tredjepartsunderlag bevaras och tillämpliga krav måste uppfyllas före överföring till andra mottagare. Ingen release förrän ägaren uttryckligen godkänt skarp körning. Hämta release-manifest.json först efter samtliga godkända releasejobb; kontrollera revision, version, releaseScope=owner-private-pilot, anonymousPullDenied=true och tre digestreferenser. Verifiera åter faktiska privata ACL och anonym nekad åtkomst. Inga tokens eller binärimages i publika release-assets. Partiell publicering är inte godkänd.
+Följ [privat pilotrelease](private-pilot-release.md). Ägaren publicerar releasen eller startar manuell retry från main. Workflowet bygger exakt taggad kod och förbereder vid behov privata marker-paket. Ingen egen licens väljs ännu, extern distribution avvaktar. Hämta release-manifest.json först efter samtliga godkända releasejobb; kontrollera version, revision, releaseScope=owner-private-pilot, anonymousPullDenied=true och tre digestreferenser. Verifiera faktisk privat ACL (inklusive repo-arv) och anonym nekad åtkomst. Inga tokens eller binärimages i publika release-assets. Partiell publicering är inte godkänd.
 
 ## 2. Förbered server och privat registry access
 - Linux AMD64, Docker Compose v2 och Coolify. En HTTPS-domän, exempelvis lego.example.se, pekar på Coolify-servern. Endast mcp:3000 ska routas av proxy. Ingen separat offentlig host-port för PostgreSQL, dispatcher eller migration.
