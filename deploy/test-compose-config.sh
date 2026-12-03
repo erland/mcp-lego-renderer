@@ -23,6 +23,7 @@ ENV
 dc(){ docker compose --env-file "$work/fixture.env" -f compose.yaml "$@"; }
 # Guard against reintroducing the reported import syntax.
 test "$(grep -Fc 'source: "${LEGO_STORAGE_PATH}"' compose.yaml)" = 2
+test "$(grep -Fc 'create_host_path: false' compose.yaml)" = 2
 if grep -Eq '(^x-|<<:|volumes: *\[)' compose.yaml; then
   echo 'Unexpected aliases or inline volume list' >&2; exit 1
 fi
@@ -50,7 +51,7 @@ for name,svc in s.items():
         assert len(svc["volumes"])==1
         v=svc["volumes"][0]
         assert v["type"]=="bind" and v["source"]=="/srv/lego-storage/private" and v["target"]=="/private"
-        assert v["bind"]["create_host_path"] is False
+        assert v.get("bind", {}).get("create_host_path", False) is False
         assert svc["depends_on"]["migrate"]["condition"]=="service_completed_successfully"
         assert svc["environment"]["LEGO_ENABLE_JOB_ADMISSION"]=="0"
 assert s["job-worker"]["depends_on"]["mcp"]["condition"]=="service_healthy"
