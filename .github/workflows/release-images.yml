@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing published release tag (e.g. v0.5.0)
+        description: Existing published release tag with public-distribution support (e.g. v0.5.2)
         required: true
         type: string
 permissions:
@@ -30,7 +30,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REQUESTED_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
-        run: bash deploy/resolve-release.sh "$REQUESTED_TAG"
+        run: |
+          bash deploy/resolve-release.sh "$REQUESTED_TAG"
+          git cat-file -e "refs/tags/$REQUESTED_TAG^{commit}:deploy/public-source.py" || { echo "Use a new release tag containing the public distribution and versioned Compose contract"; exit 1; }
   ldview:
     needs: gate
     uses: ./.github/workflows/dev001-render.yml
@@ -54,7 +56,7 @@ jobs:
   publish:
     needs: [gate, ldview, pdf, service, worker]
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     permissions:
       contents: write
       packages: write
@@ -91,13 +93,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
         run: bash deploy/resolve-release.sh "$RELEASE_TAG"
+      - name: Collect exact corresponding source and notices
+        working-directory: source
+        run: python3 deploy/public-source.py collect "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Authenticate to GHCR only after all checks
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - name: Publish private versioned images and digest manifest
+      - name: Verify that all three version tags are unused
         env:
           RELEASE_PROJECT_ROOT: ${{ github.workspace }}/source
+        run: bash release-control/deploy/publish-images.sh --preflight
+      - name: Publish and verify corresponding-source release assets first
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: source
+        run: python3 deploy/public-source.py upload "$RUNNER_TEMP/lego-public-source" worker/output/deployment/security/scan-summary.json "$RELEASE_REVISION" "$RELEASE_TAG"
+      - name: Publish versioned images and verify remote digests
+        env:
+          RELEASE_PROJECT_ROOT: ${{ github.workspace }}/source
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash release-control/deploy/publish-images.sh
       - name: Attach immutable deployment manifest to release
         env:

@@ -1,4 +1,5 @@
-# Deploy this file with immutable release image references; no automatic build or pull from latest.
+# Stable Compose contract on main. Set LEGO_VERSION to a successful published tag.
+# Explicit image references remain available for offline CI and digest-pinned recovery.
 x-hardening: &hardening
   platform: linux/amd64
   user: "10001:10001"
@@ -23,7 +24,7 @@ x-private: &private
 services:
   migrate:
     <<: *hardening
-    image: ${LEGO_DISPATCH_IMAGE:?Pinned dispatcher image required}
+    image: ${LEGO_DISPATCH_IMAGE:-ghcr.io/erland/mcp-lego-renderer-dispatcher:${LEGO_VERSION:-}}
     command: ["dist/migrate-cli.js"]
     environment:
       DATABASE_URL: ${DATABASE_URL:-}
@@ -44,7 +45,7 @@ services:
     cpus: 1
   mcp:
     <<: *hardening
-    image: ${LEGO_API_IMAGE:?Pinned API image required}
+    image: ${LEGO_API_IMAGE:-ghcr.io/erland/mcp-lego-renderer-api:${LEGO_VERSION:-}}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -66,6 +67,7 @@ services:
       LEGO_NATIVE_ALLOWED_HOSTS: ${LEGO_NATIVE_ALLOWED_HOSTS:-}
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
+      LEGO_VERSION: ${LEGO_VERSION:-}
       LEGO_WORKER_IMAGE: ${LEGO_WORKER_IMAGE:-}
       LEGO_RENDERER_SOURCE_SHA256: ${LEGO_RENDERER_SOURCE_SHA256:-}
       LEGO_LDRAW_SHA256: ${LEGO_LDRAW_SHA256:-}
@@ -87,7 +89,7 @@ services:
   job-worker:
     <<: *hardening
     profiles: [dispatch]
-    image: ${LEGO_DISPATCH_IMAGE:?Pinned dispatcher image required}
+    image: ${LEGO_DISPATCH_IMAGE:-ghcr.io/erland/mcp-lego-renderer-dispatcher:${LEGO_VERSION:-}}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -105,6 +107,7 @@ services:
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
       LEGO_ENABLE_MODAL_DISPATCH: ${LEGO_ENABLE_MODAL_DISPATCH:-0}
+      LEGO_VERSION: ${LEGO_VERSION:-}
       LEGO_WORKER_IMAGE: ${LEGO_WORKER_IMAGE:-}
       LEGO_RENDERER_SOURCE_SHA256: ${LEGO_RENDERER_SOURCE_SHA256:-}
       LEGO_LDRAW_SHA256: ${LEGO_LDRAW_SHA256:-}

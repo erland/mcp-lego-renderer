@@ -23,11 +23,11 @@ local_compose_verified: true
 release_guard_verified: true
 actual_ghcr_publication: false
 third_party_distribution_approval: required_before_external_distribution
-release_scope: owner-private-pilot
-private_package_acl_owner_confirmation: required_before_pilot_release
+release_scope: public-images
+public_package_visibility: owner_manual_after_complete_release
 own_code_license: deferred
-external_distribution: not_authorized
-pilot_gate_verified: true
+external_distribution: public_image_target_approved_source_gate_required
+pilot_gate_verified: historical_private_gate_replaced
 pilot_verified_revision: fcacc6d4124b8c132cbfaa15e7ddb39edac2f273
 pilot_release_authorized: false
 
@@ -40,4 +40,9 @@ coolify_live_literal_handling: pending_dev_012b
 release_repair_verification: pending_ci
 release_version_source: published_git_tag
 release_manual_retry: workflow_dispatch_main
-private_marker_bootstrap: automatic_inert_only
+private_marker_bootstrap: removed
+compose_ref: main
+compose_auto_deploy: disabled
+compose_version_variable: LEGO_VERSION
+public_source_verification: pending_ci
+renderer_metadata: verified_release_manifest_when_enabled

@@ -4,11 +4,12 @@ Källa: compose.yaml, deploy/env.example och service/src/main.ts. Följ installa
 
 | Variabel | Värde/källa | Hemlig |
 |---|---|---|
-| LEGO_API_IMAGE | release-manifest.json images.api.digest | Nej |
-| LEGO_DISPATCH_IMAGE | images.dispatcher.digest | Nej |
-| LEGO_WORKER_IMAGE | images.renderer.digest | Nej |
-| LEGO_RENDERER_SOURCE_SHA256 | rendererSourceSha256 | Nej |
-| LEGO_LDRAW_SHA256 | ldrawSha256 | Nej |
+| LEGO_VERSION | Normal drift: publicerad release-tag, exempel v0.5.2 | Nej |
+| LEGO_API_IMAGE | Valfri exakt digest/CI-override; lämna tom vid normal versionstag | Nej |
+| LEGO_DISPATCH_IMAGE | Valfri exakt digest/CI-override; lämna tom vid normal versionstag | Nej |
+| LEGO_WORKER_IMAGE | Endast manuellt offline/recovery-läge utan LEGO_VERSION | Nej |
+| LEGO_RENDERER_SOURCE_SHA256 | Endast manuellt offline/recovery-läge utan LEGO_VERSION | Nej |
+| LEGO_LDRAW_SHA256 | Endast manuellt offline/recovery-läge utan LEGO_VERSION | Nej |
 | LEGO_STORAGE_PATH | befintlig privat bounded persistent mount/katalog, uid/gid 10001, mode 0700 | Nej |
 | LEGO_STORAGE_CAP_BYTES | faktisk max filesystemkapacitet, pilot 17179869184 | Nej |
 | DB_HOST | Databasens interna host eller IP (split-läge) | Nej |
@@ -38,10 +39,12 @@ Källa: compose.yaml, deploy/env.example och service/src/main.ts. Följ installa
 | LEGO_MODAL_APP | lego-renderer, befintlig app hos användaren | Nej |
 | COMPOSE_PROFILES | utelämnad initialt; dispatch först vid DEV-012C | Nej |
 
-Google callback är PUBLIC_ORIGIN/auth/google/callback; MCP resource är PUBLIC_ORIGIN/mcp. Ingen wildcard i listor. Sessioner/grants återkallas vid ändrad normaliserad användar- eller redirectlista när API återskapas. Enbart container restart läser inte nya env-värden. Stoppa alla gamla repliker före ändring. Ändrad lista raderar inte modeller eller identiteter. Inga globala Modal-secrets, provider credentials eller GHCR write-token i Coolify. User tokens anges bara i privata settings/modal efter godkännande. Registry read-token för privata GHCR-images hanteras i registry configuration, inte som API-env.
+Google callback är PUBLIC_ORIGIN/auth/google/callback; MCP resource är PUBLIC_ORIGIN/mcp. Ingen wildcard i listor. Sessioner/grants återkallas vid ändrad normaliserad användar- eller redirectlista när API återskapas. Enbart container restart läser inte nya env-värden. Stoppa alla gamla repliker före ändring. Ändrad lista raderar inte modeller eller identiteter. Inga globala Modal-secrets, provider credentials eller GHCR write-token i Coolify. User tokens anges bara i privata settings/modal efter godkännande. Publika GHCR-images kräver ingen registry read-token.
 
-GitHub Actions: inga manuella releasevariabler behövs. Publicerad release från ägarkontot eller ägarens manuella Run workflow från main är releasegodkännandet; taggen styr version och byggd revision. GHCR push använder GITHUB_TOKEN endast i releasejobbet. Se private-pilot-release.md.
+GitHub Actions: inga manuella releasevariabler behövs. Publicerad release från ägarkontot eller ägarens manuella Run workflow från main är releasegodkännandet; taggen styr version och byggd revision. GHCR push använder GITHUB_TOKEN endast i releasejobbet. Se private-pilot-release.md. Före image-push krävs komplett motsvarande tredjepartskällkod och verifierade källarkiv som release-assets.
 
 Databas-URL:erna måste referera till samma host, port och databas, med faktiska PostgreSQL-inloggningar. Använd PostgreSQL 16 och direkt, autentiserad databasendpoint (inte en proxy som routar olika roller till olika databaser). URL-enkoda lösenord/användarnamn, använd verifierad TLS för extern server. Tillåtna URL-parametrar: sslmode, sslrootcert, sslcert, sslkey, application_name, connect_timeout. AUTH_DATABASE_URL och MODAL_DATABASE_URL är borttagna ur produktionskontraktet. Första migrationen binder faktiska databasroller i lego_config.role_binding; lösenordsbyte med oförändrad rollidentitet fungerar med uppdaterade secrets, byte av rollidentitet eller behörighetsprofil kräver separat kontrollerad offline-migrering av ACL/ägarskap. Se installation.md.
 
 Välj exakt ett konfigurationsläge. I split-läge krävs DB_HOST, DB_NAME, DB_USER och DB_PASSWORD. DB_PORT och DB_SSLMODE har defaults; DB_SSLMODE tillåter disable eller verify-full (betrodd server-CA krävs). Om separat rollnamn skiljer sig från DB_USER krävs dess eget lösenord. Tomma overrides faller tillbaka till basuppgifterna. I URL-läge krävs DATABASE_URL; valfria URL-overrides fungerar som tidigare. Alla icke-tomma DB_* värden tillsammans med någon icke-tom URL avvisas. DB_* lösenord anges bokstavligt, utan URI-kodning; välj Is Literal? och runtime secret i Coolify. För Compose dotenv, använd enkelciterade värden för att hindra $-interpolation. Migrationscontainern validerar hela konfigurationen innan API startar, API får endast bascredentials och worker endast effektiva dispatcher-credentials. Visa aldrig docker compose config/inspect/env med verkliga hemligheter. Se https://coolify.io/docs/services/configuration/environment-variables och https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/.
+
+Normal drift använder compose.yaml från main och en enda LEGO_VERSION. Ingen latest. Behåll auto-deploy av; verifiera Compose-kompatibilitet vid nya versionskrav. Vid aktiverad rendering hämtas den versionerade offentliga release-manifest.json från GitHub utan credentials (15 s timeout, max 64 KiB); fel eller versions-/revisionsmismatch blockerar startup. Jobb behåller digest och renderer-/LDraw-kontrollsummor. Egress till GitHubs release-asset-CDN krävs då. Vid avstängd admission/dispatch hämtas inte metadata. Manuellt offline-läge: utan LEGO_VERSION, ange samtliga image-referenser och exakta renderer-hashar. Ingen blandning av automatisk och manuell renderer-metadata.

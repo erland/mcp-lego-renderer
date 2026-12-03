@@ -59,9 +59,9 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 ## DEV-012 – Liveacceptans
 - DEV-012A: releaseberedskap, tillståndsändring av allowlist och återkallelse, licens/sårbarhetsgranskning, installationsguide och CI, ägarbegränsad privat pilotgrind. Publikt repo, privat GHCR, egen licens och extern distribution uppskjutna. Ingen release/deploy/Modal i detta delsteg.
 - DEV-012A-SIMPLIFY-DB: före merge, ersätt fem manuella login-URL:er med DATABASE_URL samt två valfria overrides; verifiera nya profiler, uppgradering med oförändrade roller, omstart, RLS/grants och Compose. Ingen release/deploy. DEV-012A återverifieras före DEV-012B.
-- DEV-012B-REPAIR: korrigera releaseflödet, tagg som version, ägarens publicerade release eller manuell retry av befintlig tag, automatisk inert marker-bootstrap, privata paket och oförändrade säkerhetsgrindar. Offline CI före merge; ingen faktisk publicering i reparations-PR.
-- DEV-012B: uttryckligt godkänd privat pilotrelease och egen Coolify-installation, endast ägarens åtkomst, admission/dispatch av. Google/ChatGPT/native transfer och accesskontroller. Ingen Modal-kostnad.
-- DEV-012C: separat uttryckligt godkänd live Modal-acceptans och debiteringsisolering efter verifierad privat image-import och tillämpliga licensvillkor för provideråtkomst.
+- DEV-012B-REPAIR: efter v0.5.1:s misslyckade privata GHCR-kontroll och ägarens nya beslut, ersätt privatgrind med verifierad corresponding-source-distribution före image-push; tre publika GHCR-images, compose.yaml från main och LEGO_VERSION med automatisk renderer-digest/provenance. Behåll säkerhet, regressioner, no-overwrite, migration och ägarens privata tjänstepilot. CI med verklig sourceinsamling, ingen release/synlighetsändring/drift i PR.
+- DEV-012B: uttryckligt godkänd image-release och egen privat Coolify-installation, endast ägarens åtkomst, admission/dispatch av. Google/ChatGPT/native transfer och accesskontroller. Ingen Modal-kostnad.
+- DEV-012C: separat uttryckligt godkänd live Modal-acceptans och debiteringsisolering efter verifierad digestbunden publik image-import och tillämpliga licensvillkor för provideråtkomst.
 - Beroenden: DEV-011
 - Leverans: Godkänd Coolify-installation, Google/ChatGPT login, native MPD, en explicit ägarbetald Modal jobbkörning, PNG visual analysis och PDF hämtning.
 - Verifiering och done: Live evidence enligt acceptance; no paid run without authorization.

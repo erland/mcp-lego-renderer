@@ -7,7 +7,7 @@ import {Repositories} from './repositories.js';
 import {PrivateStorage} from './files/storage.js';
 import {assertVolumeCapacity} from './ops/volume.js';
 import {Transfers} from './files/transfer.js';
-import {releaseSchema} from './jobs/contract.js';
+import {resolveRelease} from './jobs/release.js';
 import {DispatchQueue,assertDispatchRole} from './jobs/queue.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -18,7 +18,7 @@ async function main(){
   if(process.env.LEGO_ENABLE_MODAL_DISPATCH!=='1')throw Error('Dispatcher disabled');
   if(process.env.NODE_ENV==='test'||process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH==='1')throw Error('No live dispatch in test mode');
   if(Object.keys(process.env).some(k=>k.startsWith('MODAL_')&&k!=='MODAL_CREDENTIAL_ENCRYPTION_KEY'))throw Error('Global Modal configuration forbidden');
-  const release=releaseSchema.parse({image:process.env.LEGO_WORKER_IMAGE,rendererSourceSha256:process.env.LEGO_RENDERER_SOURCE_SHA256,ldrawSha256:process.env.LEGO_LDRAW_SHA256});
+  const release=await resolveRelease(process.env);
   const db=dispatchDatabaseUrl(process.env);
   const pool=new pg.Pool({connectionString:db,max:4,connectionTimeoutMillis:5000,statement_timeout:5000});
   const modalPool=pool;
