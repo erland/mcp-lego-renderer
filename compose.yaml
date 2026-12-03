@@ -71,6 +71,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-}
       DB_SSLMODE: ${DB_SSLMODE:-}
       LEGO_NATIVE_ALLOWED_HOSTS: ${LEGO_NATIVE_ALLOWED_HOSTS:-}
+      # Required Compose variable outside the volume source for Coolify compatibility.
+      LEGO_STORAGE_PATH: "${LEGO_STORAGE_PATH:?Dedicated quota-limited host storage path required}"
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
       LEGO_VERSION: ${LEGO_VERSION:-}
@@ -128,6 +130,8 @@ services:
       DB_PASSWORD: ${DB_DISPATCH_PASSWORD:-${DB_PASSWORD:-}}
       DB_SSLMODE: ${DB_SSLMODE:-}
       MODAL_CREDENTIAL_ENCRYPTION_KEY: ${MODAL_CREDENTIAL_ENCRYPTION_KEY:?Separate encryption key required}
+      # Required Compose variable outside the volume source for Coolify compatibility.
+      LEGO_STORAGE_PATH: "${LEGO_STORAGE_PATH:?Dedicated quota-limited host storage path required}"
       LEGO_STORAGE_CAP_BYTES: ${LEGO_STORAGE_CAP_BYTES:?Bounded filesystem size required}
       LEGO_ENABLE_JOB_ADMISSION: ${LEGO_ENABLE_JOB_ADMISSION:-0}
       LEGO_ENABLE_MODAL_DISPATCH: ${LEGO_ENABLE_MODAL_DISPATCH:-0}

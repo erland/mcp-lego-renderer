@@ -330,6 +330,8 @@ verification:
     status: PENDING_CI
     scope: explicit bind and hardening syntax; no image or application change
     blocker: Coolify invalid volume source array syntax on Compose import
+    prior_ci_failures: [47156787859, 47156928504]
+    repair: preserve mandatory storage path outside volume source; normalized false default checked against source and runtime
     coolify_live_import: PENDING_OWNER_TEST
     image_release_required: false
 next:

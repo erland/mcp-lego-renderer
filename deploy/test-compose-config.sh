@@ -54,6 +54,7 @@ for name,svc in s.items():
         assert v.get("bind", {}).get("create_host_path", False) is False
         assert svc["depends_on"]["migrate"]["condition"]=="service_completed_successfully"
         assert svc["environment"]["LEGO_ENABLE_JOB_ADMISSION"]=="0"
+        assert svc["environment"]["LEGO_STORAGE_PATH"]==v["source"]
 assert s["job-worker"]["depends_on"]["mcp"]["condition"]=="service_healthy"
 assert s["job-worker"]["environment"]["LEGO_ENABLE_MODAL_DISPATCH"]=="0"
 assert s["job-worker"]["profiles"]==["dispatch"]
@@ -64,4 +65,5 @@ PY
 if LEGO_STORAGE_PATH= dc --profile dispatch config --quiet > "$work/empty-source.log" 2>&1; then
   echo 'Empty bind source unexpectedly accepted' >&2; exit 1
 fi
+grep -q 'LEGO_STORAGE_PATH' "$work/empty-source.log"
 echo 'Compose config, explicit shared bind, migration gate, image version, hardening, disabled dispatch and empty-source rejection: PASS'
