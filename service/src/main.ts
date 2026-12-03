@@ -16,7 +16,7 @@ import {CredentialCipher} from './modal/credentials.js';
 import {ModalAccounts,assertModalRole} from './modal/accounts.js';
 import {verifyModal} from './modal/verifier.js';
 import {Lifecycle} from './jobs/lifecycle.js';
-import {releaseSchema} from './jobs/contract.js';
+import {resolveRelease} from './jobs/release.js';
 
 async function main(){
   const cfg=configuration(process.env);
@@ -42,7 +42,7 @@ async function main(){
     const downloader=new NativeDownloader(undefined,undefined,30000,hosts.size?hosts:new Set(['disabled.invalid']));
     const files=new Transfers(pool,repo,storage,inspect,downloader,cfg.origin);
     const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal');
-    const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?releaseSchema.parse({image:process.env.LEGO_WORKER_IMAGE,rendererSourceSha256:process.env.LEGO_RENDERER_SOURCE_SHA256,ldrawSha256:process.env.LEGO_LDRAW_SHA256}):null;
+    const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?await resolveRelease(process.env):null;
     const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
     const ready=async()=>{
       await Promise.all([pool.query('SELECT 1'),assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES)]);

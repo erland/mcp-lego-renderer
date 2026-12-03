@@ -7,8 +7,8 @@ revision="$(git rev-parse HEAD)"
 docker image inspect lego-worker:dev004 >/dev/null
 docker image inspect lego-worker-deps:dev004 >/dev/null
 # Build from the tested renderer layer and pinned Node base. No environment secrets are build args.
-docker build --platform linux/amd64 --target api -f service/Dockerfile --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-api:dev011 . 2>&1 | tee "$out/api-build.log"
-docker build --platform linux/amd64 --target dispatcher -f service/Dockerfile --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-dispatch:dev011 . 2>&1 | tee "$out/dispatcher-build.log"
+docker build --platform linux/amd64 --target api -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-api:dev011 . 2>&1 | tee "$out/api-build.log"
+docker build --platform linux/amd64 --target dispatcher -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-dispatch:dev011 . 2>&1 | tee "$out/dispatcher-build.log"
 for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
   test "$(docker image inspect "$image" --format '{{.Config.User}}')" = '10001:10001'
   test "$(docker image inspect "$image" --format '{{.Architecture}}')" = amd64

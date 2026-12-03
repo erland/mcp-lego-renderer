@@ -52,6 +52,10 @@ EOF
 unset signing key
 docker compose version | tee "$out/compose-version.txt"
 dc --profile dispatch config --quiet
+# Verify actual Compose version interpolation with the same main contract.
+LEGO_VERSION=v0.5.2 LEGO_API_IMAGE= LEGO_DISPATCH_IMAGE= dc --profile dispatch config --format json |
+  python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; p="ghcr.io/erland/mcp-lego-renderer-"; assert s["mcp"]["image"]==p+"api:v0.5.2"; assert s["migrate"]["image"]==s["job-worker"]["image"]==p+"dispatcher:v0.5.2"; assert s["mcp"]["environment"]["LEGO_VERSION"]==s["job-worker"]["environment"]["LEGO_VERSION"]=="v0.5.2"'
+# Also run the real local Compose tests without downloading unbuilt public tags.
 dc up -d postgres
 # The official image briefly starts a socket-only server during initdb.
 # Wait for the final TCP listener, not that temporary initialization server.
