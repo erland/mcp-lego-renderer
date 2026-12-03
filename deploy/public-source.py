@@ -178,9 +178,10 @@ def collect(root, dest):
 rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
 printf 'Types: deb-src\nURIs: https://snapshot.ubuntu.com/ubuntu/20261130T000000Z\nSuites: noble noble-updates noble-security noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nCheck-Valid-Until: no\n' > /etc/apt/sources.list.d/sources.sources
 retry-apt apt-get -o APT::Update::Error-Mode=any update
+owner="$1"; shift
 retry-apt apt-get --download-only --only-source source "$@"
-chown -R "$OWNER" /source
-'''.replace('chown -R "$OWNER" /source',f'chown -R {os.getuid()}:{os.getgid()} /source'),"source",*args)
+chown -R "$owner" /source
+''',"source",f'{os.getuid()}:{os.getgid()}',*args)
         # apt may leave partial directories on errors; do not archive them.
         check_dscs(ubuntu, ubuntu_pairs)
         require(all(p.is_file() and not p.is_symlink() for p in ubuntu.iterdir()), "Unexpected APT source entry")
@@ -290,6 +291,9 @@ def release_assets(tag):
 def verify_uploaded(index_path, scan_path, revision, tag):
     index=read(index_path); scan=read(scan_path)
     check_index(index,scan,revision)
+    inventory=scan_path.parent.parent/"distribution/source-versions.tsv"
+    require(sha(inventory)==index["sourceInventorySha256"],"Source inventory evidence mismatch")
+    require(len(pairs_from_inventory(inventory))-1==index["ubuntuSourcePackages"],"Source inventory count mismatch")
     assets=release_assets(tag)
     needed=index["assets"]+[{"name":"public-source-index.json","size":index_path.stat().st_size,"sha256":sha(index_path)}]
     for item in needed:
@@ -304,6 +308,9 @@ def upload(dest, scan_path, revision, tag):
     index=read(index_path)
     check_index(index,read(scan_path),revision)
     assets=release_assets(tag)
+    for a in index["assets"]:
+        p=dest/a["name"]
+        require(p.stat().st_size==a["size"] and sha(p)==a["sha256"],"Local source asset mismatch")
     for p in [dest/a["name"] for a in index["assets"]]+[index_path]:
         if p.name in assets:
             require(assets[p.name].get("digest")=="sha256:"+sha(p)

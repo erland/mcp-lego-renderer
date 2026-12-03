@@ -14,7 +14,7 @@ permissions:
 jobs:
   worker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 240
     services:
       postgres:
         image: postgres:16
@@ -139,6 +139,9 @@ jobs:
         run: bash deploy/scan-images.sh
       - name: DEV-012A collect actual distribution notices and source inventory
         run: python3 deploy/collect-distribution.py
+      - name: Verify complete public source bundle (no publication)
+        if: github.event_name == 'pull_request'
+        run: python3 deploy/public-source.py collect "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -17,4 +17,5 @@ jobs:
           set -euo pipefail
           for script in deploy/check-pilot-approval.sh deploy/resolve-release.sh deploy/publish-images.sh deploy/test-release.sh deploy/test-release-source.sh; do bash -n "$script"; done
           bash deploy/test-release-source.sh
+          python3 deploy/test-public-source.py
           bash deploy/test-release.sh
