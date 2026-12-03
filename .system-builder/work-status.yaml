@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B
-in_progress: null
+selected_step: DEV-012B-COOLIFY-REPAIR-01
+in_progress: DEV-012B-COOLIFY-REPAIR-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -326,10 +326,16 @@ verification:
     visibility_change: NOT_PERFORMED
     release_or_deployment_authorized_now: false
     live_registry_verified: false
+  dev012b_coolify_repair_01:
+    status: PENDING_CI
+    scope: explicit bind and hardening syntax; no image or application change
+    blocker: Coolify invalid volume source array syntax on Compose import
+    coolify_live_import: PENDING_OWNER_TEST
+    image_release_required: false
 next:
-  recommended: DEV-012B
+  recommended: DEV-012B-COOLIFY-REPAIR-01
 execution:
-  next_action: DEV-012B
+  next_action: DEV-012B-COOLIFY-REPAIR-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -393,11 +399,16 @@ steps:
     status: COMPLETE
     dependencies:
     - DEV-012A
+  DEV-012B-COOLIFY-REPAIR-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-REPAIR
   DEV-012B:
     status: PENDING
     dependencies:
     - DEV-012A
     - DEV-012B-REPAIR
+    - DEV-012B-COOLIFY-REPAIR-01
   DEV-012C:
     status: PENDING
     dependencies:

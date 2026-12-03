@@ -1,29 +1,22 @@
 # Stable Compose contract on main. Set LEGO_VERSION to a successful published tag.
 # Explicit image references remain available for offline CI and digest-pinned recovery.
-x-hardening: &hardening
-  platform: linux/amd64
-  user: "10001:10001"
-  read_only: true
-  init: true
-  cap_drop: [ALL]
-  security_opt: [no-new-privileges:true]
-  tmpfs:
-    - /tmp:rw,nosuid,nodev,size=128m,mode=1777
-  pids_limit: 128
-  logging:
-    driver: local
-    options:
-      max-size: "10m"
-      max-file: "3"
-x-private: &private
-  type: bind
-  source: ${LEGO_STORAGE_PATH:?Dedicated quota-limited host storage path required}
-  target: /private
-  bind:
-    create_host_path: false
+# Explicit service fields avoid alias/merge handling in Coolify's parser.
 services:
   migrate:
-    <<: *hardening
+    platform: linux/amd64
+    user: "10001:10001"
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+    pids_limit: 128
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: ${LEGO_DISPATCH_IMAGE:-ghcr.io/erland/mcp-lego-renderer-dispatcher:${LEGO_VERSION:-}}
     command: ["dist/migrate-cli.js"]
     environment:
@@ -44,7 +37,20 @@ services:
     mem_limit: 256m
     cpus: 1
   mcp:
-    <<: *hardening
+    platform: linux/amd64
+    user: "10001:10001"
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+    pids_limit: 128
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: ${LEGO_API_IMAGE:-ghcr.io/erland/mcp-lego-renderer-api:${LEGO_VERSION:-}}
     depends_on:
       migrate:
@@ -75,7 +81,12 @@ services:
       PORT: "3000"
       LEGO_TLS_PROXY_READY: ${LEGO_TLS_PROXY_READY:-0}
     expose: ["3000"]
-    volumes: [*private]
+    volumes:
+      - type: bind
+        source: "${LEGO_STORAGE_PATH}"
+        target: /private
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "node", "dist/ops/health.js"]
       interval: 10s
@@ -87,7 +98,20 @@ services:
     cpus: 2
     stop_grace_period: 45s
   job-worker:
-    <<: *hardening
+    platform: linux/amd64
+    user: "10001:10001"
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+    pids_limit: 128
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     profiles: [dispatch]
     image: ${LEGO_DISPATCH_IMAGE:-ghcr.io/erland/mcp-lego-renderer-dispatcher:${LEGO_VERSION:-}}
     depends_on:
@@ -112,7 +136,12 @@ services:
       LEGO_RENDERER_SOURCE_SHA256: ${LEGO_RENDERER_SOURCE_SHA256:-}
       LEGO_LDRAW_SHA256: ${LEGO_LDRAW_SHA256:-}
       LEGO_MODAL_APP: ${LEGO_MODAL_APP:-lego-renderer}
-    volumes: [*private]
+    volumes:
+      - type: bind
+        source: "${LEGO_STORAGE_PATH}"
+        target: /private
+        bind:
+          create_host_path: false
     restart: "no"
     mem_limit: 768m
     cpus: 1
