@@ -6,7 +6,9 @@ services:
 - mcp
 - job-worker
 compute: owner-billed Modal sandbox
-storage: dedicated PostgreSQL and bounded persistent private filesystem
+storage: dedicated PostgreSQL and Compose-provisioned private named volume with application budget
+storage_verification: pending_ci
+storage_live_migration: not_performed
 platform: linux/amd64
 compose: compose.yaml
 release_workflow: .github/workflows/release-images.yml

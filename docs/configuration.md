@@ -4,14 +4,14 @@ Källa: compose.yaml, deploy/env.example och service/src/main.ts. Följ installa
 
 | Variabel | Värde/källa | Hemlig |
 |---|---|---|
-| LEGO_VERSION | Normal drift: publicerad release-tag, exempel v0.5.2 | Nej |
+| LEGO_VERSION | Normal drift: publicerad release-tag, version som innehåller storage v2 | Nej |
 | LEGO_API_IMAGE | Valfri exakt digest/CI-override; lämna tom vid normal versionstag | Nej |
 | LEGO_DISPATCH_IMAGE | Valfri exakt digest/CI-override; lämna tom vid normal versionstag | Nej |
 | LEGO_WORKER_IMAGE | Endast manuellt offline/recovery-läge utan LEGO_VERSION | Nej |
 | LEGO_RENDERER_SOURCE_SHA256 | Endast manuellt offline/recovery-läge utan LEGO_VERSION | Nej |
 | LEGO_LDRAW_SHA256 | Endast manuellt offline/recovery-läge utan LEGO_VERSION | Nej |
-| LEGO_STORAGE_PATH | befintlig privat bounded persistent mount/katalog, uid/gid 10001, mode 0700 | Nej |
-| LEGO_STORAGE_CAP_BYTES | faktisk max filesystemkapacitet, pilot 17179869184 | Nej |
+| LEGO_STORAGE_MAX_BYTES | valfri global logisk lagringsbudget, standard 2147483648 (2 GiB) | Nej |
+| LEGO_STORAGE_MIN_FREE_BYTES | valfri fysisk ledig-diskreserv, standard 268435456 (256 MiB) | Nej |
 | DB_HOST | Databasens interna host eller IP (split-läge) | Nej |
 | DB_PORT | Valfri, standard 5432 | Nej |
 | DB_NAME | Dedikerad databas (split-läge) | Nej |
@@ -48,3 +48,5 @@ Databas-URL:erna måste referera till samma host, port och databas, med faktiska
 Välj exakt ett konfigurationsläge. I split-läge krävs DB_HOST, DB_NAME, DB_USER och DB_PASSWORD. DB_PORT och DB_SSLMODE har defaults; DB_SSLMODE tillåter disable eller verify-full (betrodd server-CA krävs). Om separat rollnamn skiljer sig från DB_USER krävs dess eget lösenord. Tomma overrides faller tillbaka till basuppgifterna. I URL-läge krävs DATABASE_URL; valfria URL-overrides fungerar som tidigare. Alla icke-tomma DB_* värden tillsammans med någon icke-tom URL avvisas. DB_* lösenord anges bokstavligt, utan URI-kodning; välj Is Literal? och runtime secret i Coolify. För Compose dotenv, använd enkelciterade värden för att hindra $-interpolation. Migrationscontainern validerar hela konfigurationen innan API startar, API får endast bascredentials och worker endast effektiva dispatcher-credentials. Visa aldrig docker compose config/inspect/env med verkliga hemligheter. Se https://coolify.io/docs/services/configuration/environment-variables och https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/.
 
 Normal drift använder compose.yaml från main och en enda LEGO_VERSION. Ingen latest. Behåll auto-deploy av; verifiera Compose-kompatibilitet vid nya versionskrav. Vid aktiverad rendering hämtas den versionerade offentliga release-manifest.json från GitHub utan credentials (15 s timeout, max 64 KiB); fel eller versions-/revisionsmismatch blockerar startup. Jobb behåller digest och renderer-/LDraw-kontrollsummor. Egress till GitHubs release-asset-CDN krävs då. Vid avstängd admission/dispatch hämtas inte metadata. Manuellt offline-läge: utan LEGO_VERSION, ange samtliga image-referenser och exakta renderer-hashar. Ingen blandning av automatisk och manuell renderer-metadata.
+
+Storage v2: `LEGO_STORAGE_PATH` och `LEGO_STORAGE_CAP_BYTES` används inte längre. Båda nya bytevärdena måste vara heltal 64 MiB–1 TiB; tomma värden använder default. Samma inställningar för båda tjänsterna. Applikationsbudgeten är inte en hård filesystemkvot. Följ offline-migrering för tidigare installationer och använd en kompatibel publicerad release.

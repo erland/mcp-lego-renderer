@@ -8,7 +8,7 @@ import {Settings} from './auth/settings.js';
 import {oauthApp} from './auth/server.js';
 import {assertRuntimeRole,Repositories} from './repositories.js';
 import {PrivateStorage} from './files/storage.js';
-import {assertVolumeCapacity} from './ops/volume.js';
+import {storageLimits} from './ops/volume.js';
 import {localPreflight} from './files/preflight.js';
 import {NativeDownloader} from './files/native.js';
 import {Transfers} from './files/transfer.js';
@@ -34,8 +34,8 @@ async function main(){
     await pool.query('SELECT source_stored,validation_summary FROM lego.models LIMIT 0');
     await pool.query('SELECT stored FROM lego.artifacts LIMIT 0');
     const repo=new Repositories(pool);
-    const storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE??'');
-    await assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES);
+    const storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE??'',storageLimits(process.env));
+    await storage.check();
     const inspect=localPreflight(process.env.LEGO_PYTHON??'/usr/bin/python3',process.env.LEGO_INSPECT_SCRIPT??'',process.env.LEGO_LDRAW_DIR??'');
     const hosts=new Set((process.env.LEGO_NATIVE_ALLOWED_HOSTS??'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean));
     // Restrict production egress to explicitly configured file hosts. Empty means no native fetch.
@@ -45,7 +45,7 @@ async function main(){
     const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?await resolveRelease(process.env):null;
     const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
     const ready=async()=>{
-      await Promise.all([pool.query('SELECT 1'),assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES)]);
+      await Promise.all([pool.query('SELECT 1'),storage.check()]);
       if(!await store.policyCurrent())throw Error('Authorization policy changed');
     };
     await pool.query('SELECT deleted_at FROM lego.models LIMIT 0');

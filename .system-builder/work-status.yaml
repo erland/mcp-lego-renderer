@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-CI-OPT-01
-in_progress: DEV-012B-CI-OPT-01
+selected_step: DEV-012B-STORAGE-SIMPLIFY-01
+in_progress: DEV-012B-STORAGE-SIMPLIFY-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -20,6 +20,7 @@ completed_steps:
 - DEV-012A
 - DEV-012B-REPAIR
 - DEV-012B-COOLIFY-REPAIR-01
+- DEV-012B-CI-OPT-01
 verification:
   planning_handoff:
     status: PASS
@@ -347,17 +348,33 @@ verification:
     coolify_live_import: PENDING_OWNER_TEST
     image_release_required: false
   dev012b_ci_opt_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: 75cd1a045bdce480452f88258ba45da12f48680b
+    verified_merge_sha: 63ae236f6e1dc1985b8032259dee1705fbc49339
+    verified_tree_sha: 6051440fdab3a6fc1cd597af3f2964416a8ac1cf
+    pr_run_ids: [47488845233, 47488845207, 47488845168, 47488845182, 47488845155]
+    push_run_ids: [47488841155, 47488840901, 47488840927, 47488840889, 47488840908]
     scope: avoid repeat full source download for explicitly safe PR changes and matching verified inventory
     full_release_source_gate: UNCHANGED
     source_baseline_run_id: 47157109895
     source_baseline_sha256: 2769eeb5a47569b05addb0f2933c5e43b2a78e79abaa0181539dab3f51fb4f34
     storage_assessment: named volume possible but does not provide hard filesystem capacity; separate owner decision required
     image_release_required: false
+  dev012b_storage_simplify_01:
+    status: PENDING_CI
+    storage: compose_provisioned_named_volume
+    risk_model: application_budget_not_physical_quota
+    global_logical_bytes: 2147483648
+    owner_logical_bytes: 402653184
+    min_free_bytes: 268435456
+    migration: offline_reference_verified_non_destructive_copy
+    live_migration: NOT_PERFORMED
+    image_release_required: true
+    live_release_authorized: false
 next:
-  recommended: DEV-012B-CI-OPT-01
+  recommended: DEV-012B-STORAGE-SIMPLIFY-01
 execution:
-  next_action: DEV-012B-CI-OPT-01
+  next_action: DEV-012B-STORAGE-SIMPLIFY-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -426,9 +443,13 @@ steps:
     dependencies:
     - DEV-012B-REPAIR
   DEV-012B-CI-OPT-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-COOLIFY-REPAIR-01
+  DEV-012B-STORAGE-SIMPLIFY-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-CI-OPT-01
   DEV-012B:
     status: PENDING
     dependencies:
@@ -436,6 +457,7 @@ steps:
     - DEV-012B-REPAIR
     - DEV-012B-COOLIFY-REPAIR-01
     - DEV-012B-CI-OPT-01
+    - DEV-012B-STORAGE-SIMPLIFY-01
   DEV-012C:
     status: PENDING
     dependencies:

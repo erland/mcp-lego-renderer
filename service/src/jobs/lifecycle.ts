@@ -2,7 +2,7 @@ import type {Pool,PoolClient} from 'pg';
 import {z} from 'zod';
 import {owned,Repositories,RepoError} from '../repositories.js';
 import {FileError} from '../files/errors.js';
-import {PrivateStorage,MAX_OWNER_DISK_BYTES} from '../files/storage.js';
+import {PrivateStorage,lockStorage,MAX_OWNER_DISK_BYTES} from '../files/storage.js';
 import type {Transfers} from '../files/transfer.js';
 import type {ModalAccounts} from '../modal/accounts.js';
 import {releaseSchema,type Release} from './contract.js';
@@ -92,6 +92,7 @@ export class Lifecycle{
     return owned(this.pool,owner,async c=>{
       await ownerLock(c,owner);
       const refs=(await c.query('SELECT source_sha256 AS digest FROM lego.models WHERE owner_id=$1 AND source_stored AND deleted_at IS NULL UNION SELECT sha256 FROM lego.artifacts WHERE owner_id=$1 AND stored',[owner])).rows;
+      await lockStorage(c);
       return this.storage.sweep(owner,new Set(refs.map(r=>r.digest)));
     });
   }
