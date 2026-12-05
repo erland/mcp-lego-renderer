@@ -1,7 +1,13 @@
 name: Release control regression
 on:
   push:
+    branches: [main]
   pull_request:
+# Only supersede obsolete PR revisions. Manual, main and reusable release runs
+# use distinct per-run groups; literal prefixes avoid collisions between callees.
+concurrency:
+  group: ci-release-control-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:

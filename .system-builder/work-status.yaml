@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-STORAGE-SIMPLIFY-01
-in_progress: DEV-012B-STORAGE-SIMPLIFY-01
+selected_step: DEV-012B-CI-DEDUP-01
+in_progress: DEV-012B-CI-DEDUP-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -21,6 +21,7 @@ completed_steps:
 - DEV-012B-REPAIR
 - DEV-012B-COOLIFY-REPAIR-01
 - DEV-012B-CI-OPT-01
+- DEV-012B-STORAGE-SIMPLIFY-01
 verification:
   planning_handoff:
     status: PASS
@@ -361,7 +362,22 @@ verification:
     storage_assessment: named volume possible but does not provide hard filesystem capacity; separate owner decision required
     image_release_required: false
   dev012b_storage_simplify_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: b683be953539e097268d92cb8e8f4ceb118219b8
+    verified_merge_sha: fbade8e78f28a8f9ee7ccd817a1135f4e1607f3d
+    merged_main_sha: 43720bd161f2f8a2c6e56daafc7f8b5a49642b86
+    verified_tree_sha: f260f226a9f9ce91a154432c4db61a34b3fce9a8
+    pr_run_ids: [47490714112, 47490714084, 47490714169, 47490714198, 47490714156]
+    push_run_ids: [47490709521, 47490709535, 47490709524, 47490709537, 47490709589]
+    worker_artifact_id: 15919644999
+    worker_artifact_sha256: 9c97474b796a0e25d78dbcb8fe92310a0eee887d17c3d834668b034f4177ca7d
+    service_tests: PASS (50 passed, 0 failed or skipped)
+    named_volume_and_restart: PASS
+    offline_migration_and_retry: PASS (3 files, 165 bytes, 3 references; disposable fixture)
+    database_restore: PASS
+    security_scan: PASS (no HIGH or CRITICAL reported)
+    full_source_collection: PASS (178 exact Ubuntu source packages)
+    completion_scope: technical CI; actual Coolify import and live migration remain separate gates
     storage: compose_provisioned_named_volume
     risk_model: application_budget_not_physical_quota
     global_logical_bytes: 2147483648
@@ -371,10 +387,16 @@ verification:
     live_migration: NOT_PERFORMED
     image_release_required: true
     live_release_authorized: false
+  dev012b_ci_dedup_01:
+    status: PENDING_CI
+    scope: main-only push; all pull requests; cancel superseded PR runs
+    release_and_manual_triggers: UNCHANGED
+    source_collection_gate: UNCHANGED
+    image_release_required_for_ci_change: false
 next:
-  recommended: DEV-012B-STORAGE-SIMPLIFY-01
+  recommended: DEV-012B-CI-DEDUP-01
 execution:
-  next_action: DEV-012B-STORAGE-SIMPLIFY-01
+  next_action: DEV-012B-CI-DEDUP-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -447,9 +469,13 @@ steps:
     dependencies:
     - DEV-012B-COOLIFY-REPAIR-01
   DEV-012B-STORAGE-SIMPLIFY-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-CI-OPT-01
+  DEV-012B-CI-DEDUP-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-STORAGE-SIMPLIFY-01
   DEV-012B:
     status: PENDING
     dependencies:
@@ -458,6 +484,7 @@ steps:
     - DEV-012B-COOLIFY-REPAIR-01
     - DEV-012B-CI-OPT-01
     - DEV-012B-STORAGE-SIMPLIFY-01
+    - DEV-012B-CI-DEDUP-01
   DEV-012C:
     status: PENDING
     dependencies:

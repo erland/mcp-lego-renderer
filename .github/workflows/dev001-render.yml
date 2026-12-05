@@ -1,6 +1,7 @@
 name: DEV-001 LDView Linux
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -9,6 +10,11 @@ on:
         required: false
         type: string
         default: ''
+# Only supersede obsolete PR revisions. Manual, main and reusable release runs
+# use distinct per-run groups; literal prefixes avoid collisions between callees.
+concurrency:
+  group: ci-dev001-render-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
