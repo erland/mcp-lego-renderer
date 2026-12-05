@@ -18,6 +18,7 @@ import subprocess as sp
 import sys
 import tarfile
 import tempfile
+from urllib.parse import quote
 
 NAMES = ("lego-api-dev011", "lego-dispatch-dev011", "lego-worker-dev004")
 LDVIEW_SHA = "f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad"
@@ -246,10 +247,10 @@ chown -R "$owner" /source
             actual=output("docker","run","--rm","--network","none","--entrypoint","sha256sum",image,"/usr/local/bin/node").split()[0]
             require(actual==digest,"Installed Node binary differs from signed upstream binary")
         (node/binary).unlink()  # only source, signed checksum and provenance distributed
-        # LDraw attribution and all original source/data are preserved unchanged.
+        # LDraw is CC BY/CC0 data already shipped with attribution; do not duplicate it.
         library = root / "poc/inputs/complete.zip"
         require(sha(library)==LDRAW_SHA,"Unreviewed LDraw archive")
-        shutil.copy(library,bundle/"LDraw-complete.zip")
+        (bundle/"LDraw-source.txt").write_text("Original LDraw archive: https://library.ldraw.org/library/updates/complete.zip\nSHA-256 "+LDRAW_SHA+"\nLicense: https://www.ldraw.org/docs-main/licenses/legal-info.html\nThe original data and attribution are present in the distributed images.\n")
         # Last reviewed npm notice gap: derive the copyright and license from
         # the author's own MIT-license service data and exact template, not
         # from a guessed copyright year or a mutable/unavailable website.
@@ -284,7 +285,7 @@ chown -R "$owner" /source
             "Corresponding third-party source and notices for the three images in this release.\n"
             "Ubuntu files are exact signed snapshot source packages (.dsc and listed files).\n"
             "LDView archive includes the exact upstream release commit and packaging scripts.\n"
-            "Node archive is the exact signed upstream source; LDraw is the unmodified original archive.\n"
+            "Node archive is the exact signed upstream source; LDraw link and hash identify the original data shipped in the images.\n"
             "Third-party licensing is independent of licensing of the project's own code.\n")
         # Chunk a single tar stream, below GitHub's 2 GiB per asset limit.
         # No intermediate second full tar archive, deterministic ordering/metadata.
@@ -310,8 +311,169 @@ chown -R "$owner" /source
         print(json.dumps(index,indent=2))
 
 
+
+BASELINE_PATH = Path(__file__).with_name("source-reuse-baseline.json")
+PUBLIC_REPO = "erland/mcp-lego-renderer"
+PUBLIC_URL = "https://github.com/" + PUBLIC_REPO + "/releases/download/"
+REUSE_STATUS = "CORRESPONDING_SOURCE_REUSED"
+SMALL_ASSETS = ("THIRD-PARTY-SOURCES.md", "third-party-notices.tar.gz")
+
+
+def baseline():
+    return read(BASELINE_PATH)
+
+
+def verify_asset_records(records, needed):
+    for item in needed:
+        a = records.get(item["name"], {})
+        require(a.get("state") == "uploaded" and a.get("size") == item["size"]
+                and a.get("digest") == "sha256:" + item["sha256"],
+                "Missing or mismatched release source asset: " + item["name"])
+
+
+def anonymous_assets(tag):
+    # No GH_TOKEN, credentials, or authenticated visibility fallback.
+    require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?", tag), "Invalid public tag")
+    info = json.loads(output("curl", "--fail", "--silent", "--show-error",
+                             "--proto", "=https", "--retry", "3", "--max-time", "60",
+                             "https://api.github.com/repos/" + PUBLIC_REPO + "/releases/tags/" + tag))
+    require(info["tag_name"] == tag and not info["draft"] and info["published_at"], "Source release unavailable")
+    return {a["name"]: a for a in info["assets"]}
+
+
+def public_head(tag, name):
+    # Check anonymous asset access without downloading 1.23 GB again.
+    require(re.fullmatch(r"[A-Za-z0-9._-]+", name), "Unsafe asset name")
+    run("curl", "--fail", "--silent", "--show-error", "--head", "--location",
+        "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
+        "--connect-timeout", "20", "--max-time", "90", "--output", os.devnull,
+        PUBLIC_URL + tag + "/" + name)
+
+
+def verify_baseline(b):
+    needed = b["assets"] + [{"name": "public-source-index.json",
+                             "size": b["indexSize"], "sha256": b["indexSha256"]}]
+    verify_asset_records(anonymous_assets(b["tag"]), needed)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "index.json"
+        download(PUBLIC_URL + b["tag"] + "/public-source-index.json", path)
+        require(sha(path) == b["indexSha256"] and path.stat().st_size == b["indexSize"],
+                "Published baseline index differs")
+        i = read(path)
+        require(i["status"] == "CORRESPONDING_SOURCE_COLLECTED" and i["revision"] == b["revision"]
+                and i["sourceInventorySha256"] == b["sourceInventorySha256"]
+                and i["nodeBinarySha256"] == b["nodeBinarySha256"]
+                and i["ldviewRevision"] == LDVIEW_REV and i["ldviewBinarySha256"] == LDVIEW_SHA
+                and i["nodeVersion"] == NODE_VERSION and i["ldrawSha256"] == LDRAW_SHA
+                and i["assets"] == b["assets"], "Baseline provenance mismatch")
+    for item in b["assets"]:
+        public_head(b["tag"], item["name"])
+    return i
+
+
+def current_evidence(root):
+    out = root / "worker/output/deployment"
+    dist = out / "distribution"
+    scan = read(out / "security/scan-summary.json")
+    report = check_notices(root, dist, scan)
+    pairs = pairs_from_inventory(dist / "source-versions.tsv")
+    union = set()
+    for name in NAMES:
+        for line in (dist / (name + ".sources.tsv")).read_text().splitlines():
+            _, _, pkg, version = line.split("\t")
+            union.add((pkg, version))
+    require(union == pairs and report["sourceVersionPairs"] == len(pairs), "Incomplete installed source inventory")
+    return out, dist, scan, report, pairs
+
+
+def compatible(root, dist, report, b):
+    if sha(dist / "source-versions.tsv") != b["sourceInventorySha256"]:
+        return False
+    if {n: report["images"][n]["sourceInventorySha256"] for n in NAMES} != b["imageSourceInventories"]:
+        return False
+    for path, digest in b["gitObjects"].items():
+        if output("git", "-C", str(root), "rev-parse", "HEAD:" + path) != digest:
+            return False
+        # The workflow has a clean checkout; check tracked paths against it as well.
+        if output("git", "-C", str(root), "status", "--porcelain", "--", path):
+            return False
+    if sha(root / "poc/inputs/ldview-qt5_4.7-ubuntu-24.04.amd64.deb") != LDVIEW_SHA:
+        return False
+    if sha(root / "poc/inputs/complete.zip") != LDRAW_SHA:
+        return False
+    for image in ("lego-api:dev011", "lego-dispatch:dev011"):
+        actual = output("docker", "run", "--rm", "--network", "none", "--entrypoint",
+                        "sha256sum", image, "/usr/local/bin/node").split()[0]
+        if actual != b["nodeBinarySha256"]:
+            return False
+    return True
+
+
+def source_links(root, pairs, report, b):
+    revision = report["revision"]
+    lines = ["# Third-party sources and notices", "",
+             "Image revision: " + revision,
+             "These are the original distributor references for the exact shipped versions. "
+             "The complete verified corresponding-source archive below is retained for recipients; "
+             "the upstream links do not replace our source availability obligation.", "",
+             "## Complete corresponding-source archive (unchanged dependencies)",
+             "[Verified archive and index](" + PUBLIC_URL + b["tag"] + "/public-source-index.json)"]
+    for a in b["assets"]:
+        lines.append("- [" + a["name"] + "](" + PUBLIC_URL + b["tag"] + "/" + a["name"] +
+                     ") — SHA-256 " + a["sha256"])
+    lines += ["", "Download both parts, verify their SHA-256 and concatenate in numeric order before tar extraction.",
+              "Retain this archive for as long as any referencing images are distributed.",
+              "", "## Original distributors",
+              "- [LDView 4.7 exact source and packaging](https://github.com/tcobbs/ldview/tree/" + LDVIEW_REV + ")",
+              "- [Node.js " + NODE_VERSION + " official distribution and signed checksums](https://nodejs.org/dist/" + NODE_VERSION + "/)",
+              "- [LDraw library and license information](https://www.ldraw.org/docs-main/licenses/legal-info.html); original shipped archive SHA-256 " + LDRAW_SHA,
+              "- [Exact build instructions and npm lock](https://github.com/" + PUBLIC_REPO + "/tree/" + revision + ")",
+              "", "## Ubuntu source packages (exact source versions)",
+              "| Source | Version | Signed snapshot |",
+              "|---|---|---|"]
+    for pkg, version in sorted(pairs - {("ldview", "4.7")}):
+        snapshot = HISTORICAL_SOURCES.get((pkg, version), SNAPSHOT)
+        lines.append("| [" + pkg + "](https://launchpad.net/ubuntu/+source/" + pkg + "/" +
+                     quote(version, safe="") + ") | " + version + " | [ " + snapshot +
+                     " ](https://snapshot.ubuntu.com/ubuntu/" + snapshot + "/) |")
+    lines += ["", "## npm", "See the exact npm-package-lock.json and current installed package inventories/notices "
+              "in third-party-notices.tar.gz; registry resolutions are recorded in the lock.",
+              "The baseline archive also contains reviewed supplemental notices. "
+              "The LDraw data is already shipped with its attribution in the images.", ""]
+    return "\n".join(lines)
+
+
+def prepare(root, dest):
+    out, dist, scan, report, pairs = current_evidence(root)
+    b = baseline()
+    if not compatible(root, dist, report, b):
+        print("Third-party baseline changed: full corresponding-source collection required", flush=True)
+        return collect(root, dest)
+    old = verify_baseline(b)  # unavailable or altered archive fails closed, not a silent skip
+    require(not dest.exists(), "Use a fresh source bundle directory")
+    dest.mkdir(parents=True)
+    (dest / SMALL_ASSETS[0]).write_text(source_links(root, pairs, report, b))
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "notices"
+        shutil.copytree(dist, folder)
+        shutil.copytree(root / "deploy/notices", folder / "supplemental-notices")
+        shutil.copy(root / "service/package-lock.json", folder / "npm-package-lock.json")
+        # Small release-specific notices, exact inventory, not the large source archive.
+        run("tar", "--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner",
+            "-C", str(folder.parent), "-czf", str(dest / SMALL_ASSETS[1]), folder.name)
+    index = {**old, "status": REUSE_STATUS, "revision": report["revision"],
+             "imageIds": {n: report["images"][n]["imageId"] for n in NAMES},
+             "baselineTag": b["tag"], "baselineIndexSha256": b["indexSha256"],
+             "assets": [{"name": name, "size": (dest/name).stat().st_size, "sha256": sha(dest/name)}
+                        for name in SMALL_ASSETS]}
+    (dest / "public-source-index.json").write_text(json.dumps(index, indent=2) + "\n")
+    shutil.copy(dest / "public-source-index.json", out / "public-source-index.json")
+    print(json.dumps(index, indent=2))
+    print("Verified published corresponding source reused; no redundant source download", flush=True)
+
+
 def check_index(index, scan, revision):
-    require(index["status"]=="CORRESPONDING_SOURCE_COLLECTED" and index["revision"]==revision,
+    require(index["status"] in ("CORRESPONDING_SOURCE_COLLECTED", REUSE_STATUS) and index["revision"]==revision,
             "Source evidence not ready for this revision")
     require(index["imageIds"]=={n:scan["images"][n]["imageId"] for n in NAMES},"Source/scan image mismatch")
     require(isinstance(index["ubuntuSourcePackages"],int) and index["ubuntuSourcePackages"]>0,
@@ -322,9 +484,18 @@ def check_index(index, scan, revision):
     require(HEX.fullmatch(index["sourceInventorySha256"]) and HEX.fullmatch(index["nodeBinarySha256"]),
             "Missing source provenance")
     assets=index["assets"]
-    require(assets and all(a["name"]==f"third-party-source.tar.part-{i:03d}"
-                           and 0<a["size"]<=900*1024*1024 and HEX.fullmatch(a["sha256"])
-                           for i,a in enumerate(assets)),"Invalid source asset index")
+    if index["status"] == REUSE_STATUS:
+        b = baseline()
+        require(index["baselineTag"] == b["tag"] and index["baselineIndexSha256"] == b["indexSha256"]
+                and index["sourceInventorySha256"] == b["sourceInventorySha256"]
+                and index["nodeBinarySha256"] == b["nodeBinarySha256"], "Unexpected reused source baseline")
+        require([a["name"] for a in assets] == list(SMALL_ASSETS)
+                and all(0 < a["size"] <= 50*1024*1024 and HEX.fullmatch(a["sha256"]) for a in assets),
+                "Invalid reused-source asset index")
+    else:
+        require(assets and all(a["name"]==f"third-party-source.tar.part-{i:03d}"
+                               and 0<a["size"]<=900*1024*1024 and HEX.fullmatch(a["sha256"])
+                               for i,a in enumerate(assets)),"Invalid source asset index")
 
 
 def release_assets(tag):
@@ -342,12 +513,18 @@ def verify_uploaded(index_path, scan_path, revision, tag):
     inventory=scan_path.parent.parent/"distribution/source-versions.tsv"
     require(sha(inventory)==index["sourceInventorySha256"],"Source inventory evidence mismatch")
     require(len(pairs_from_inventory(inventory))-1==index["ubuntuSourcePackages"],"Source inventory count mismatch")
-    assets=release_assets(tag)
     needed=index["assets"]+[{"name":"public-source-index.json","size":index_path.stat().st_size,"sha256":sha(index_path)}]
-    for item in needed:
-        a=assets.get(item["name"],{})
-        require(a.get("state")=="uploaded" and a.get("size")==item["size"]
-                and a.get("digest")=="sha256:"+item["sha256"],"Missing or mismatched release source asset: "+item["name"])
+    if index["status"] == REUSE_STATUS:
+        root = scan_path.resolve().parents[4]
+        _, dist, _, report, _ = current_evidence(root)
+        b = baseline()
+        require(compatible(root, dist, report, b), "Current image dependencies differ from reused source")
+        verify_baseline(b)
+        verify_asset_records(anonymous_assets(tag), needed)
+        for item in needed:
+            public_head(tag, item["name"])
+    else:
+        verify_asset_records(release_assets(tag), needed)
     print("Release source assets verified against exact local image/source evidence")
 
 
@@ -371,7 +548,9 @@ def upload(dest, scan_path, revision, tag):
 
 if __name__=="__main__":
     cmd=sys.argv[1]
-    if cmd=="collect":
+    if cmd=="prepare":
+        prepare(Path(sys.argv[2]).resolve(),Path(sys.argv[3]).resolve())
+    elif cmd=="collect":
         collect(Path(sys.argv[2]).resolve(),Path(sys.argv[3]).resolve())
     elif cmd=="upload":
         upload(Path(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],sys.argv[5])

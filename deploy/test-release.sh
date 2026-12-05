@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/project/deploy" "$work/project/worker/output/deployment/distribution" "$work/bin"
-cp deploy/publish-images.sh deploy/check-pilot-approval.sh deploy/public-source.py "$work/project/deploy/"
+cp deploy/publish-images.sh deploy/check-pilot-approval.sh deploy/public-source.py deploy/source-reuse-baseline.json "$work/project/deploy/"
 cd "$work/project"
 git init -q
 git -c user.name=CI -c user.email=ci@example.test commit --allow-empty -qm fixture

@@ -146,15 +146,11 @@ jobs:
         run: bash deploy/scan-images.sh
       - name: DEV-012A collect actual distribution notices and source inventory
         run: python3 deploy/collect-distribution.py
-      - name: Decide whether full source download is needed
-        id: source-policy
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')
-        env:
-          SOURCE_EVENT: ${{ github.event_name }}
-          SOURCE_PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 deploy/source_ci_policy.py
-      - name: Verify complete public source bundle (no publication)
-        if: steps.source-policy.outputs.collect == 'true'
+      - name: Verify corresponding source availability (no publication)
+        if: github.event_name == 'pull_request'
+        run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
+      - name: Manual full corresponding-source audit (no publication)
+        if: github.event_name == 'workflow_dispatch' && inputs.source_revision == ''
         run: python3 deploy/public-source.py collect "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Upload evidence
         if: always()

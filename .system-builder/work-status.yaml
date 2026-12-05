@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-CI-DEDUP-01
-in_progress: DEV-012B-CI-DEDUP-01
+selected_step: DEV-012B-SOURCE-SIMPLIFY-01
+in_progress: DEV-012B-SOURCE-SIMPLIFY-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -22,6 +22,7 @@ completed_steps:
 - DEV-012B-COOLIFY-REPAIR-01
 - DEV-012B-CI-OPT-01
 - DEV-012B-STORAGE-SIMPLIFY-01
+- DEV-012B-CI-DEDUP-01
 verification:
   planning_handoff:
     status: PASS
@@ -388,15 +389,28 @@ verification:
     image_release_required: true
     live_release_authorized: false
   dev012b_ci_dedup_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: 143b4e8280a722b34f9ee863836ce5285a92de69
+    merged_main_sha: fba046c5650e6e48ea1ddca660aff87914e9948f
+    verified_tree_sha: 3afc10bca0011338a8a03587c38a87d387c4fc63
+    pr_run_ids: [47491700374, 47491700368, 47491700402, 47491700386, 47491700440]
+    feature_push_runs: 0
+    cancellation: configured_not_live_forced
     scope: main-only push; all pull requests; cancel superseded PR runs
     release_and_manual_triggers: UNCHANGED
     source_collection_gate: UNCHANGED
     image_release_required_for_ci_change: false
+  dev012b_source_simplify_01:
+    status: PENDING_CI
+    baseline_tag: v0.5.2
+    baseline_index_sha256: e87c993966a989ba520b096ba710e47d116d6cbd018b009260d39478fcace15c
+    scope: exact upstream links plus reuse verified existing source archive and current notices
+    live_source_publication: NOT_PERFORMED
+    live_release_authorized: false
 next:
-  recommended: DEV-012B-CI-DEDUP-01
+  recommended: DEV-012B-SOURCE-SIMPLIFY-01
 execution:
-  next_action: DEV-012B-CI-DEDUP-01
+  next_action: DEV-012B-SOURCE-SIMPLIFY-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -473,9 +487,13 @@ steps:
     dependencies:
     - DEV-012B-CI-OPT-01
   DEV-012B-CI-DEDUP-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-STORAGE-SIMPLIFY-01
+  DEV-012B-SOURCE-SIMPLIFY-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-CI-DEDUP-01
   DEV-012B:
     status: PENDING
     dependencies:
@@ -485,6 +503,7 @@ steps:
     - DEV-012B-CI-OPT-01
     - DEV-012B-STORAGE-SIMPLIFY-01
     - DEV-012B-CI-DEDUP-01
+    - DEV-012B-SOURCE-SIMPLIFY-01
   DEV-012C:
     status: PENDING
     dependencies:

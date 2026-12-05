@@ -93,9 +93,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
         run: bash deploy/resolve-release.sh "$RELEASE_TAG"
-      - name: Collect exact corresponding source and notices
+      - name: Verify reusable corresponding source or collect changed dependencies
         working-directory: source
-        run: python3 deploy/public-source.py collect "$PWD" "$RUNNER_TEMP/lego-public-source"
+        run: |
+          set -euo pipefail
+          if test -f deploy/source-reuse-baseline.json; then
+            python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
+          else
+            # Explicit retry of an older tag retains its original source contract.
+            python3 deploy/public-source.py collect "$PWD" "$RUNNER_TEMP/lego-public-source"
+          fi
       - name: Authenticate to GHCR only after all checks
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
