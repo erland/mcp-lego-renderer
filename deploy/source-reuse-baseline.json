@@ -37,5 +37,6 @@
     "deploy/collect-distribution.py": "13c2136979c75d727fbcd8269c2aea220c65a4ee",
     "deploy/notices": "5b0b11f74c4e1fe8b04a62d6147d2fa77b860751",
     "poc/.dockerignore": "016dbe7fba993a752a1ab5f3c5d99735661f9486"
-  }
+  },
+  "accessMode": "existing-archive"
 }

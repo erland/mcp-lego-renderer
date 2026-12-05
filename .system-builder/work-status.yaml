@@ -404,7 +404,9 @@ verification:
     status: PENDING_CI
     baseline_tag: v0.5.2
     baseline_index_sha256: e87c993966a989ba520b096ba710e47d116d6cbd018b009260d39478fcace15c
-    scope: exact upstream links plus reuse verified existing source archive and current notices
+    scope: source references and current notices only; no third-party source archive generation
+    changed_dependencies: reviewed_source_access_required_no_archive_fallback
+    manual_full_collection: REMOVED
     live_source_publication: NOT_PERFORMED
     live_release_authorized: false
 next:
