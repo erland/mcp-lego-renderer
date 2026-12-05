@@ -7,8 +7,8 @@ out="$root/worker/output/deployment"
 mkdir -p "$out"
 work="$(mktemp -d)"
 project="lego-ci-$RANDOM-$$"
-mkdir "$work/mount"
-mounted=0
+restore_volume="$project-restored"
+mkdir "$work/legacy"
 dc(){ docker compose --project-name "$project" --env-file "$work/config.env" -f "$root/compose.yaml" -f "$root/deploy/compose.ci.yaml" "$@"; }
 cleanup(){
   status=$?
@@ -18,23 +18,20 @@ cleanup(){
     dc logs --no-color migrate mcp > "$out/compose-service.log" 2>&1 || true
     dc --profile dispatch down --volumes --remove-orphans --timeout 15 >/dev/null 2>&1 || true
   fi
-  if [ "$mounted" = 1 ]; then sudo umount "$work/mount" || true; fi
-  rm -rf "$work"
+  docker volume rm "$restore_volume" >/dev/null 2>&1 || true
+  # The legacy fixture is owned by container UID 10001, not the runner.
+  sudo rm -rf -- "$work/legacy"
+  rm -rf -- "$work"
   exit "$status"
 }
 trap cleanup EXIT
-# Dedicated bounded filesystem, not the runner root disk. The CI mount is disposable tmpfs;
-# production uses a dedicated persistent quota-limited filesystem.
-sudo mount -t tmpfs -o size=512m,nosuid,nodev,noexec tmpfs "$work/mount"
-mounted=1
-sudo install -d -o 10001 -g 10001 -m 0700 "$work/mount/private"
 signing="$(openssl genpkey -algorithm ED25519 -outform DER | base64 -w0)"
 key="$(openssl rand -base64 32)"
 cat > "$work/config.env" <<EOF
 LEGO_API_IMAGE=lego-api:dev011
 LEGO_DISPATCH_IMAGE=lego-dispatch:dev011
-LEGO_STORAGE_PATH=$work/mount/private
-LEGO_STORAGE_CAP_BYTES=536870912
+LEGO_STORAGE_MAX_BYTES=536870912
+LEGO_STORAGE_MIN_FREE_BYTES=67108864
 PUBLIC_ORIGIN=https://lego.example.test
 GOOGLE_CLIENT_ID=ci-fixture
 GOOGLE_CLIENT_SECRET=ci-fixture
@@ -52,13 +49,9 @@ EOF
 unset signing key
 docker compose version | tee "$out/compose-version.txt"
 dc --profile dispatch config --quiet
-# A missing host directory must not be created by Docker (long bind syntax).
-missing="$work/mount/never-create"
-if LEGO_STORAGE_PATH="$missing" dc run --rm --no-deps -T mcp --version > "$out/missing-bind-negative.log" 2>&1; then
-  echo 'Missing bind path unexpectedly accepted' >&2; exit 1
-fi
-test ! -e "$missing"
-grep -Ei 'bind source path does not exist|invalid mount config|no such file or directory' "$out/missing-bind-negative.log"
+# Docker Compose automatically creates the named volume, populated from the image's 0700 directory.
+volume="$(dc --profile dispatch config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["volumes"]["artifacts"]["name"])')"
+test -n "$volume"
 # Verify actual Compose version interpolation with the same main contract.
 LEGO_VERSION=v0.5.2 LEGO_API_IMAGE= LEGO_DISPATCH_IMAGE= dc --profile dispatch config --format json |
   python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; p="ghcr.io/erland/mcp-lego-renderer-"; assert s["mcp"]["image"]==p+"api:v0.5.2"; assert s["migrate"]["image"]==s["job-worker"]["image"]==p+"dispatcher:v0.5.2"; assert s["mcp"]["environment"]["LEGO_VERSION"]==s["job-worker"]["environment"]["LEGO_VERSION"]=="v0.5.2"'
@@ -95,6 +88,8 @@ bindings="$(docker inspect "$(dc ps -q mcp)" --format '{{json .HostConfig.PortBi
 # Profile is disabled: no renderer/dispatcher can start automatically.
 test -z "$(dc --profile dispatch ps -q job-worker)"
 dc exec -T mcp node dist/ops/health.js
+test "$(docker inspect "$(dc ps -q mcp)" --format '{{range .Mounts}}{{if eq .Destination "/private"}}{{.Type}}:{{.Name}}{{end}}{{end}}')" = "volume:$volume"
+test "$(dc exec -T mcp stat -c '%u:%g %a' /private)" = "10001:10001 700"
 dc exec -T mcp node --input-type=module < deploy/seed-smoke.mjs | tee "$out/compose-seed.log"
 if dc run --rm --no-deps job-worker > "$out/disabled-dispatch.log" 2>&1; then
   echo 'Disabled dispatcher unexpectedly started' >&2; exit 1
@@ -136,9 +131,17 @@ dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test <<'SQL'
 UPDATE lego.jobs SET status='running',phase='rendering',claim_id='44444444-4444-4444-8444-444444444444',heartbeat_at=now() WHERE owner_id='33333333-3333-4333-8333-333333333333';
 SQL
 dc exec -T postgres pg_dump -U postgres -Fc lego_test > "$work/db.dump"
-sudo tar --numeric-owner -C "$work/mount/private" -cf "$work/files.tar" .
-sudo install -d -o 10001 -g 10001 -m 0700 "$work/mount/restored"
-sudo tar --numeric-owner --same-owner -xpf "$work/files.tar" -C "$work/mount/restored"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint tar --mount "type=volume,source=$volume,target=/private,readonly" lego-api:dev011 --numeric-owner -C /private -cf - . > "$work/files.tar"
+sudo chown 10001:10001 "$work/legacy"
+sudo chmod 700 "$work/legacy"
+sudo tar --numeric-owner --same-owner -xpf "$work/files.tar" -C "$work/legacy"
+dc exec -T postgres psql -U postgres -d lego_test -v ON_ERROR_STOP=1 -Atc "SELECT coalesce(json_agg(r),'[]'::json) FROM (SELECT owner_id AS owner, source_sha256 AS digest, source_bytes AS bytes FROM lego.models WHERE source_stored AND deleted_at IS NULL UNION SELECT owner_id,sha256,bytes FROM lego.artifacts WHERE stored) r" > "$work/references.json"
+docker volume create "$restore_volume" >/dev/null
+# Test actual offline read-only legacy bind -> fresh named volume, with DB reference export.
+docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$work/legacy,target=/legacy,readonly" --mount "type=volume,source=$restore_volume,target=/private" lego-api:dev011 dist/ops/migrate-storage.js confirmed_offline < "$work/references.json" | tee "$out/storage-migration.log"
+# Retrying must not overwrite data; source remains readable and identical.
+docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$work/legacy,target=/legacy,readonly" --mount "type=volume,source=$restore_volume,target=/private" lego-api:dev011 dist/ops/migrate-storage.js confirmed_offline < "$work/references.json" | tee "$out/storage-migration-retry.log"
+sudo tar --numeric-owner -C "$work/legacy" -df "$work/files.tar"
 dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
 CREATE DATABASE lego_restored;
 REVOKE ALL ON DATABASE lego_restored FROM PUBLIC;
@@ -148,7 +151,7 @@ SQL
 dc exec -T postgres pg_restore -U postgres -d lego_restored --exit-on-error < "$work/db.dump"
 restored_dispatch=postgres://lego_dispatch_runtime:ci-dispatch-only@postgres:5432/lego_restored
 dc run --rm --no-deps -e DATABASE_URL=postgres://lego_runtime:ci-runtime-only@postgres:5432/lego_restored -e DISPATCH_DATABASE_URL="$restored_dispatch" -e MIGRATION_DATABASE_URL=postgres://lego_migrate:ci-migrate-only@postgres:5432/lego_restored migrate
-LEGO_STORAGE_PATH="$work/mount/restored" dc run --rm --no-deps -T -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/restore-volume.log"
+dc run --rm --no-deps -T -v "$restore_volume:/private" -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/restore-volume.log"
 dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js restore-fence confirmed_all_compute_stopped | tee "$out/restore-fence.log"
 sql(){ dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_restored -tAc "$1"; }
 test "$(sql "SELECT count(*) FROM lego.jobs WHERE status IN ('queued','running')")" = 0
@@ -164,8 +167,9 @@ CREATE ROLE pilot_only LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYP
 CREATE DATABASE lego_pilot OWNER pilot_only;
 REVOKE ALL ON DATABASE lego_pilot FROM PUBLIC;
 SQL
-sudo install -d -o 10001 -g 10001 -m 0700 "$work/mount/pilot"
-sed -i '/^DATABASE_URL=/d; /^MIGRATION_DATABASE_URL=/d; /^DISPATCH_DATABASE_URL=/d; s|^LEGO_STORAGE_PATH=.*|LEGO_STORAGE_PATH='"$work"'/mount/pilot|' "$work/config.env"
+# All prior fixture services are stopped; only this disposable CI volume is reset.
+docker volume rm "$volume"
+sed -i '/^DATABASE_URL=/d; /^MIGRATION_DATABASE_URL=/d; /^DISPATCH_DATABASE_URL=/d' "$work/config.env"
 cat >> "$work/config.env" <<'ENV'
 DB_HOST=postgres
 DB_NAME=lego_pilot
@@ -187,4 +191,4 @@ dc rm -sf mcp migrate
 dc up -d --wait --wait-timeout 90 mcp
 dc exec -T mcp node dist/ops/health.js
 dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs
-printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"disabledDispatcher":true,"privateSharedStorage":true,"boundedFilesystem":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"
+printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"disabledDispatcher":true,"privateSharedStorage":true,"namedVolume":true,"storageMigration":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"

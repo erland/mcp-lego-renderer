@@ -6,8 +6,6 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cat > "$work/fixture.env" <<'ENV'
 LEGO_VERSION=v0.5.2
-LEGO_STORAGE_PATH=/srv/lego-storage/private
-LEGO_STORAGE_CAP_BYTES=17179869184
 PUBLIC_ORIGIN=https://lego.example.test
 GOOGLE_CLIENT_ID=fixture
 GOOGLE_CLIENT_SECRET=fixture
@@ -22,8 +20,7 @@ DB_PASSWORD=fixture
 ENV
 dc(){ docker compose --env-file "$work/fixture.env" -f compose.yaml "$@"; }
 # Guard against reintroducing the reported import syntax.
-test "$(grep -Fc 'source: "${LEGO_STORAGE_PATH}"' compose.yaml)" = 2
-test "$(grep -Fc 'create_host_path: false' compose.yaml)" = 2
+test "$(grep -Fc -- '- artifacts:/private' compose.yaml)" = 2
 if grep -Eq '(^x-|<<:|volumes: *\[)' compose.yaml; then
   echo 'Unexpected aliases or inline volume list' >&2; exit 1
 fi
@@ -32,7 +29,9 @@ dc config --services > "$work/default-services.txt"
 python3 - "$work/config.json" "$work/default-services.txt" <<'PY'
 import json,sys
 from pathlib import Path
-s=json.load(open(sys.argv[1]))["services"]
+cfg=json.load(open(sys.argv[1])); s=cfg["services"]
+assert set(cfg["volumes"])=={"artifacts"}
+assert not cfg["volumes"]["artifacts"].get("external",False)
 assert set(s)=={"migrate","mcp","job-worker"}
 assert set(Path(sys.argv[2]).read_text().split())=={"migrate","mcp"}
 prefix="ghcr.io/erland/mcp-lego-renderer-"
@@ -50,20 +49,16 @@ for name,svc in s.items():
     if name!="migrate":
         assert len(svc["volumes"])==1
         v=svc["volumes"][0]
-        assert v["type"]=="bind" and v["source"]=="/srv/lego-storage/private" and v["target"]=="/private"
-        assert v.get("bind", {}).get("create_host_path", False) is False
+        assert v["type"]=="volume" and v["source"]=="artifacts" and v["target"]=="/private"
         assert svc["depends_on"]["migrate"]["condition"]=="service_completed_successfully"
         assert svc["environment"]["LEGO_ENABLE_JOB_ADMISSION"]=="0"
-        assert svc["environment"]["LEGO_STORAGE_PATH"]==v["source"]
+        assert svc["environment"]["LEGO_STORAGE_MAX_BYTES"]=="2147483648"
+        assert svc["environment"]["LEGO_STORAGE_MIN_FREE_BYTES"]=="268435456"
+        assert "LEGO_STORAGE_PATH" not in svc["environment"]
 assert s["job-worker"]["depends_on"]["mcp"]["condition"]=="service_healthy"
 assert s["job-worker"]["environment"]["LEGO_ENABLE_MODAL_DISPATCH"]=="0"
 assert s["job-worker"]["profiles"]==["dispatch"]
 assert s["mcp"]["healthcheck"]["test"]==["CMD","node","dist/ops/health.js"]
 assert s["mcp"]["expose"]==["3000"]
 PY
-# Empty source must be rejected (no anonymous or fallback volume).
-if LEGO_STORAGE_PATH= dc --profile dispatch config --quiet > "$work/empty-source.log" 2>&1; then
-  echo 'Empty bind source unexpectedly accepted' >&2; exit 1
-fi
-grep -q 'LEGO_STORAGE_PATH' "$work/empty-source.log"
-echo 'Compose config, explicit shared bind, migration gate, image version, hardening, disabled dispatch and empty-source rejection: PASS'
+echo 'Compose config, named shared volume, storage defaults, migration gate, image version, hardening and disabled dispatch: PASS'

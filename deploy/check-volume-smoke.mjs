@@ -5,14 +5,14 @@ import {Repositories} from './dist/repositories.js';
 import {PrivateStorage,sha256} from './dist/files/storage.js';
 import {assertDispatchRole} from './dist/jobs/queue.js';
 import {assertModalRole} from './dist/modal/accounts.js';
-import {assertVolumeCapacity} from './dist/ops/volume.js';
+import {storageLimits} from './dist/ops/volume.js';
 const owner='11111111-1111-4111-8111-111111111111';
 const url=dispatchDatabaseUrl(process.env);
 const db=new pg.Pool({connectionString:url,max:1}),modal=new pg.Pool({connectionString:url,max:1});
 try{
   await assertDispatchRole(db);await assertModalRole(modal);
-  const repo=new Repositories(db),s=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE);
-  await assertVolumeCapacity(s.root,process.env.LEGO_STORAGE_CAP_BYTES);
+  const repo=new Repositories(db),s=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE,storageLimits(process.env));
+  await s.check();
   const models=await repo.listModels(owner);
   assert.equal(models.models.length,1);
   const m=models.models[0];

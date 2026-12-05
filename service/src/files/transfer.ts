@@ -4,7 +4,7 @@ import {z} from 'zod';
 import {owned,Repositories} from '../repositories.js';
 import {FileError} from './errors.js';
 import {NativeDownloader,MAX_SOURCE} from './native.js';
-import {PrivateStorage,sha256,MAX_ARTIFACT} from './storage.js';
+import {PrivateStorage,lockStorage,sha256,MAX_ARTIFACT} from './storage.js';
 import type {Inspect} from './preflight.js';
 
 const uuid=z.string().uuid();
@@ -89,6 +89,7 @@ export class Transfers {
         await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
         const q=(await c.query('SELECT count(*)::int AS n,coalesce(sum(source_bytes),0)::text AS bytes FROM lego.models WHERE owner_id=$1 AND source_stored AND deleted_at IS NULL',[owner])).rows[0];
         if(q.n>=100||Number(q.bytes)+data.length>128*1024*1024)throw new FileError('RESOURCE_LIMIT');
+        await lockStorage(c);
         await this.storage.put(owner,data,digest);
         const id=randomUUID();
         await c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,$3,$4,$5,'valid',true,$6)",[id,owner,r.data.name,digest,data.length,s]);
@@ -165,6 +166,7 @@ export class Transfers {
       if(old.rowCount)throw new FileError('INTEGRITY_FAILED');
       const quota=(await c.query('SELECT coalesce(sum(bytes),0)::text AS n FROM lego.artifacts WHERE owner_id=$1 AND stored',[owner])).rows[0];
       if(Number(quota.n)+m.artifacts.reduce((n,a)=>n+a.bytes,0)>256*1024*1024)throw new FileError('RESOURCE_LIMIT');
+      await lockStorage(c);
       const ids:string[]=[];
       for(const {a,b} of prepared){
         await this.storage.put(owner,b,a.sha256);

@@ -6,14 +6,14 @@ import {PrivateStorage,sha256} from './dist/files/storage.js';
 import {Transfers} from './dist/files/transfer.js';
 import {localPreflight} from './dist/files/preflight.js';
 import {Lifecycle} from './dist/jobs/lifecycle.js';
-import {assertVolumeCapacity} from './dist/ops/volume.js';
+import {storageLimits} from './dist/ops/volume.js';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',third='33333333-3333-4333-8333-333333333333';
 const source='0 compose fixture\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\n';
 const db=new pg.Pool({connectionString:databaseUrls(process.env).runtime,max:2});
 try{
-  const repo=new Repositories(db),storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE);
-  await assertVolumeCapacity(storage.root,process.env.LEGO_STORAGE_CAP_BYTES);
-  await assert.rejects(assertVolumeCapacity(storage.root,'67108864'));
+  const repo=new Repositories(db),storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE,storageLimits(process.env));
+  await storage.check();
+  assert.equal(storage.limits.maxBytes,BigInt(process.env.LEGO_STORAGE_MAX_BYTES));
   const inspect=localPreflight(process.env.LEGO_PYTHON,process.env.LEGO_INSPECT_SCRIPT,process.env.LEGO_LDRAW_DIR);
   const files=new Transfers(db,repo,storage,inspect);
   const lifecycle=new Lifecycle(db,repo,storage,files,undefined,null);
@@ -29,5 +29,5 @@ try{
       assert.equal((await lifecycle.cancel(id,job.id)).status,'cancelled');
     }
   }
-  console.log('actual preflight, capacity rejection and owner cancel: PASS');
+  console.log('actual preflight, storage budget and owner cancel: PASS');
 }finally{await db.end();}
