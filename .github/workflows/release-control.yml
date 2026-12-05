@@ -18,6 +18,7 @@ jobs:
           for script in deploy/check-pilot-approval.sh deploy/resolve-release.sh deploy/publish-images.sh deploy/test-release.sh deploy/test-release-source.sh; do bash -n "$script"; done
           bash deploy/test-release-source.sh
           python3 deploy/test-public-source.py
+          python3 deploy/test-source-ci-policy.py
           bash deploy/test-release.sh
       - name: Verify Coolify-compatible Compose contract without deployment
         run: bash deploy/test-compose-config.sh

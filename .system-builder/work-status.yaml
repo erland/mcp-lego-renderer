@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-COOLIFY-REPAIR-01
-in_progress: DEV-012B-COOLIFY-REPAIR-01
+selected_step: DEV-012B-CI-OPT-01
+in_progress: DEV-012B-CI-OPT-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -19,6 +19,7 @@ completed_steps:
 - DEV-012A-SIMPLIFY-DB
 - DEV-012A
 - DEV-012B-REPAIR
+- DEV-012B-COOLIFY-REPAIR-01
 verification:
   planning_handoff:
     status: PASS
@@ -327,17 +328,36 @@ verification:
     release_or_deployment_authorized_now: false
     live_registry_verified: false
   dev012b_coolify_repair_01:
-    status: PENDING_CI
+    status: COMPLETE
+    completion_scope: technical CI repair; actual Coolify import remains a DEV-012B live acceptance gate
+    verified_head_sha: ed71d353546be263347235e8ec62a65f9042b8e0
+    verified_merge_sha: da9c351484f4378d214be354e13c23d09a901270
+    verified_tree_sha: 43ec08e5a460e82cd0e227434796bff9e5d199cb
+    pr_run_ids: [47157109684, 47157109731, 47157109709, 47157109895, 47157109669]
+    push_run_ids: [47157097215, 47157097185, 47157097139, 47157097093, 47157097134]
+    worker_artifact_id: 15760211233
+    worker_artifact_sha256: e45afe92995e0210b5175552b43011ba855c39f4aabe7f8af845d43458a8c0cc
+    missing_bind_path_rejected: PASS
+    source_collection: PASS (178 exact Ubuntu source packages)
+    source_inventory_sha256: 2769eeb5a47569b05addb0f2933c5e43b2a78e79abaa0181539dab3f51fb4f34
     scope: explicit bind and hardening syntax; no image or application change
     blocker: Coolify invalid volume source array syntax on Compose import
     prior_ci_failures: [47156787859, 47156928504]
     repair: preserve mandatory storage path outside volume source; normalized false default checked against source and runtime
     coolify_live_import: PENDING_OWNER_TEST
     image_release_required: false
+  dev012b_ci_opt_01:
+    status: PENDING_CI
+    scope: avoid repeat full source download for explicitly safe PR changes and matching verified inventory
+    full_release_source_gate: UNCHANGED
+    source_baseline_run_id: 47157109895
+    source_baseline_sha256: 2769eeb5a47569b05addb0f2933c5e43b2a78e79abaa0181539dab3f51fb4f34
+    storage_assessment: named volume possible but does not provide hard filesystem capacity; separate owner decision required
+    image_release_required: false
 next:
-  recommended: DEV-012B-COOLIFY-REPAIR-01
+  recommended: DEV-012B-CI-OPT-01
 execution:
-  next_action: DEV-012B-COOLIFY-REPAIR-01
+  next_action: DEV-012B-CI-OPT-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -402,15 +422,20 @@ steps:
     dependencies:
     - DEV-012A
   DEV-012B-COOLIFY-REPAIR-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-REPAIR
+  DEV-012B-CI-OPT-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-COOLIFY-REPAIR-01
   DEV-012B:
     status: PENDING
     dependencies:
     - DEV-012A
     - DEV-012B-REPAIR
     - DEV-012B-COOLIFY-REPAIR-01
+    - DEV-012B-CI-OPT-01
   DEV-012C:
     status: PENDING
     dependencies:
