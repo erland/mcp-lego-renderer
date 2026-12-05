@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing published release tag with public-distribution support (e.g. v0.5.2)
+        description: Existing published release tag with source-reference-only support
         required: true
         type: string
 permissions:
@@ -32,7 +32,8 @@ jobs:
           REQUESTED_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
           bash deploy/resolve-release.sh "$REQUESTED_TAG"
-          git cat-file -e "refs/tags/$REQUESTED_TAG^{commit}:deploy/public-source.py" || { echo "Use a new release tag containing the public distribution and versioned Compose contract"; exit 1; }
+          # Never retry a historical tag with the retired full-source collector.
+          git show "refs/tags/$REQUESTED_TAG^{commit}:deploy/public-source.py" | grep -q '^REFERENCE_STATUS = "CORRESPONDING_SOURCE_REFERENCED"$' || { echo "Use a new tag containing the source-reference-only release contract"; exit 1; }
   ldview:
     needs: gate
     uses: ./.github/workflows/dev001-render.yml
@@ -93,9 +94,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
         run: bash deploy/resolve-release.sh "$RELEASE_TAG"
-      - name: Collect exact corresponding source and notices
+      - name: Verify source references and prepare current notices (no source archives)
         working-directory: source
-        run: python3 deploy/public-source.py collect "$PWD" "$RUNNER_TEMP/lego-public-source"
+        run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Authenticate to GHCR only after all checks
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
