@@ -19,7 +19,9 @@ cleanup(){
     dc --profile dispatch down --volumes --remove-orphans --timeout 15 >/dev/null 2>&1 || true
   fi
   docker volume rm "$restore_volume" >/dev/null 2>&1 || true
-  rm -rf "$work"
+  # The legacy fixture is owned by container UID 10001, not the runner.
+  sudo rm -rf -- "$work/legacy"
+  rm -rf -- "$work"
   exit "$status"
 }
 trap cleanup EXIT

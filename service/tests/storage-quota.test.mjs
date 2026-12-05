@@ -66,5 +66,10 @@ test('offline copy checks references and hashes, rejects conflicts, resumes with
     assert.deepEqual(await target.read(a,digest,bytes.length),bytes);
     assert.deepEqual(await readFile(join(source.root,a,digest)),bytes);
     assert.equal((await stat(join(target.root,a,digest))).mode&0o777,0o400);
+    // Same-size corruption must be caught before a retry can write anything.
+    const oldFile=join(source.root,a,digest);
+    await chmod(oldFile,0o600);await writeFile(oldFile,Buffer.from('other'));await chmod(oldFile,0o400);
+    await assert.rejects(copyStorage(source,target,refs),/INTEGRITY_FAILED/);
+    assert.deepEqual(await target.read(a,digest,bytes.length),bytes);
   }finally{await rm(root,{recursive:true,force:true});}
 });
