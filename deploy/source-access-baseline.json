@@ -1,9 +1,9 @@
 {
-  "sourceInventorySha256": "2769eeb5a47569b05addb0f2933c5e43b2a78e79abaa0181539dab3f51fb4f34",
+  "sourceInventorySha256": "e6ad211e786cc2e04b0ed4dc164ad6afd1a5e462587df69896cd86c22606457b",
   "nodeBinarySha256": "93956de2e59480474a7b46571da1651180b1a050cdf32641ebec4ce6e478e068",
   "imageSourceInventories": {
     "lego-api-dev011": "9a9a5887edb115e42b0aa60aaa8413477b088b468833ae91bb0dbfad2e01f046",
-    "lego-dispatch-dev011": "44d67d4d6d8d2374f82ac5fcaaae0ec2b5bf67f725501c97c6db7af0dc3d56c4",
+    "lego-dispatch-dev011": "d803273f5823a6b1e401b1b05944d0e37f57423d635cb3c34f6c2e5a5355bfc6",
     "lego-worker-dev004": "9a9a5887edb115e42b0aa60aaa8413477b088b468833ae91bb0dbfad2e01f046"
   },
   "gitObjects": {
@@ -11,17 +11,21 @@
     "worker/Dockerfile": "75792d260fbb1adb12dc656c11c43e199f278c7b",
     "worker/Dockerfile.dockerignore": "1d6857213106682d380419563b8edf25b8d68f6a",
     "worker/deps.Dockerfile.dockerignore": "56456ac094478fd535eff200214ed5d7665a489e",
-    "service/Dockerfile": "74700b0353815baf14f7a0f644e1b86f78d5108b",
-    "service/Dockerfile.dockerignore": "cdd9ae65b6fae9db26e1f3287e887e056813213c",
+    "service/Dockerfile": "23047484ac36f79ad33e918cb80608a22e29f5ae",
+    "service/Dockerfile.dockerignore": "5afdb87437411d41b07db803fb80094d26ea996e",
     "service/package.json": "8ddc44688d762e08967820c6d96c3ba59c71d1c7",
     "service/package-lock.json": "af7a319f0a124a0576c365f829ffecc809765c3c",
     "service/tsconfig.json": "e63bbb4acfa6d5eb720f2af4455170ee48709d44",
     "deploy/build-renderer.sh": "6e9b214afb03b1bfed853c0dd302a94fbeeb106a",
-    "deploy/build-services.sh": "695f47e71064aa0bb430e1088d12d81274aa6ac1",
-    "deploy/collect-distribution.py": "13c2136979c75d727fbcd8269c2aea220c65a4ee",
-    "deploy/notices": "5b0b11f74c4e1fe8b04a62d6147d2fa77b860751",
-    "poc/.dockerignore": "016dbe7fba993a752a1ab5f3c5d99735661f9486"
+    "deploy/build-services.sh": "e1ffe442d4943f86426eaa5af6c6ec76b82d3fec",
+    "deploy/collect-distribution.py": "91a799a1ebd677bda157a4f8c31eb9dc8cff3e87",
+    "deploy/notices": "8f2d0b5616c84748c7e8499a1ef9243660ceb128",
+    "poc/.dockerignore": "016dbe7fba993a752a1ab5f3c5d99735661f9486",
+    "service/modal-requirements.txt": "37fe487d6930366e09053e7610de5c5ca20a3d2f",
+    "deploy/python-source-review.md": "ad164b922e76df8fa966ef90c6400595672b2da5"
   },
   "accessMode": "documented-source-access",
-  "reviewFile": "deploy/source-access-review.md"
+  "reviewFile": "deploy/source-access-review.md",
+  "dispatcherPythonInventorySha256": "c2f0550e32b46810757fef40294b2b38f880badc137634d3be91875b0d937e25",
+  "dispatcherPythonNoticesSha256": "e44917abe5a00895ccabcb6317513b9698c28610a4c8b1cdef583d741eb87dfc"
 }

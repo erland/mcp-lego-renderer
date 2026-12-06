@@ -27,3 +27,6 @@ This technical record documents known source locations and historical evidence, 
 a legal opinion or a claim that upstream has made a new retention commitment.
 For changed dependencies update this record and the matching fingerprints through
 review. See docs/private-pilot-release.md and deploy/third-party.md.
+
+## DEV-012C-REPAIR-04
+The dispatcher adds Python 1.4.1 Modal SDK dependencies. Actual CI run 47671742364 observed 180 source/version pairs including LDView; dispatcher adds python-pip and setuptools source versions relative to its previous dependency set. See [Python review](python-source-review.md) for exact installed package versions, notice evidence, source links, types-certifi supplemental notice and Certifi MPL source. The old published materials cover only their original versions. Keep new Python source references and actual installed notice evidence with the next release; owner review remains mandatory.

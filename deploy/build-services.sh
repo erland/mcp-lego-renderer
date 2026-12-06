@@ -21,6 +21,7 @@ for image in lego-api:dev011 lego-dispatch:dev011; do
 done
 # Evidence for the new dependency review. Do not treat installed packages as reviewed.
 docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip list --format=json > "$out/dispatcher-python-packages.json"
+docker run --rm --network none --entrypoint cat lego-dispatch:dev011 /srv/lego/modal-install-report.json > "$out/dispatcher-python-install-report.json"
 docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip check | tee "$out/dispatcher-python-check.log"
 docker run --rm --network none --entrypoint sh lego-dispatch:dev011 -ec 'test ! -e /opt/ldraw; ! command -v npm; ! dpkg-query -W ldview-qt5 2>/dev/null' | tee -a "$out/image-smoke.log"
 docker run --rm -i --network none --entrypoint python3 lego-api:dev011 -I -B /app/renderer/inspect_upload.py /opt/ldraw < pdf-poc/fixtures/instructions.mpd | tee "$out/api-preflight.json"

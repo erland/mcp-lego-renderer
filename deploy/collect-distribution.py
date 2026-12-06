@@ -153,12 +153,25 @@ def main():
     packages = json.loads(python_packages.read_text())
     assert any(p["name"].lower() == "modal" and p["version"] == "1.4.1" for p in packages)
     (out / python_packages.name).write_bytes(python_packages.read_bytes())
+    # Canonical digest of the installed Python license/notice bytes; independent
+    # of tar timestamps and ordering. The one missing license is supplemental.
+    with tarfile.open(out / "lego-dispatch-dev011.notices.tar.gz", "r:gz") as archive:
+        python_notices = sorted(n for n in archive.getnames()
+            if n.startswith("opt/modal/lib/") and n.rsplit("/", 1)[1].lower().startswith(PREFIXES))
+        assert python_notices
+        lines = "".join(n + "\t" + hashlib.sha256(archive.extractfile(n).read()).hexdigest() + "\n"
+                        for n in python_notices)
+    (out / "dispatcher-python-notices.tsv").write_text(lines)
+    install_report = out.parent / "dispatcher-python-install-report.json"
+    assert install_report.is_file(), "Missing Python installation evidence"
+    (out / install_report.name).write_bytes(install_report.read_bytes())
     (out / "source-versions.tsv").write_text(
         "source\tversion\n" + "".join(f"{p}\t{v}\n" for p, v in sorted(source_pairs)))
     result = {"status": "EVIDENCE_COLLECTED_NOT_APPROVED",
               "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
               "images": records, "sourceVersionPairs": len(source_pairs),
               "dispatcherPythonInventorySha256": hashlib.sha256(python_packages.read_bytes()).hexdigest(),
+              "dispatcherPythonNoticesSha256": hashlib.sha256(lines.encode()).hexdigest(),
               "correspondingSourceVerified": False,
               "ownerApprovalRequired": True}
     (out / "distribution-report.json").write_text(json.dumps(result, indent=2) + "\n")
