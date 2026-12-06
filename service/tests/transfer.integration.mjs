@@ -102,6 +102,23 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     const r=await http(path,{headers:{cookie:a.cookie}});assert.equal(r.status,200);assert.deepEqual(r.bytes,source);
     assert.match(r.headers['content-disposition'],/attachment/);
     const foreign=await tool(b,'lego_get_model',{modelId:models[0].modelId});assert.equal(foreign.data.code,'NOT_FOUND');
+    for(const m of models){
+      const fetched=await tool(a,'lego_get_model_source',{modelId:m.modelId});
+      assert.equal(fetched.error,false);assert.equal(fetched.data.encoding,'utf-8');
+      assert.deepEqual(Buffer.from(fetched.data.text,'utf8'),source);
+      assert.equal(fetched.data.sourceSha256,sha256(source));
+      assert.equal(fetched.data.sourceBytes,source.length);
+    }
+    const forbidden=await tool(b,'lego_get_model_source',{modelId:models[0].modelId});
+    assert.equal(forbidden.data.code,'NOT_FOUND');
+    assert.deepEqual(forbidden.data,(await tool(b,'lego_get_model_source',{modelId:randomUUID()})).data);
+    const modelId=models[0].modelId;
+    await admin.query('UPDATE lego.models SET source_bytes=65537 WHERE owner_id=$1 AND id=$2',[a.owner,modelId]);
+    try{assert.equal((await tool(a,'lego_get_model_source',{modelId})).data.code,'RESOURCE_LIMIT');}
+    finally{await admin.query('UPDATE lego.models SET source_bytes=$3 WHERE owner_id=$1 AND id=$2',[a.owner,modelId,source.length]);}
+    const first=await http(path,{headers:{accept:'text/html'}});
+    assert.equal(first.status,303);assert.equal(first.headers.location,'/settings/login?download='+encodeURIComponent(path));
+    assert.equal((await http(path+'?resume=1',{headers:{accept:'text/html'}})).status,401);
   });
   await t.test('trusted worker handoff validates manifest, type, owner, hash and atomic metadata',async()=>{
     const j=await repo.reserveJob(a.owner,{modelId:models[0].modelId,kind:'instructions',idempotencyKey:'transfer-worker',options:{pageSize:'A4'}});
@@ -135,6 +152,10 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     const p=join(storage.root,a.owner,pdf.sha256),bad=Buffer.from(artifacts.get('instructions.pdf'));bad[20]^=1;
     await chmod(p,0o600);await writeFile(p,bad);await chmod(p,0o400);
     assert.equal((await http('/download/artifact/'+pdf.id,{headers:{cookie:a.cookie}})).status,409);
+    const original=join(storage.root,a.owner,sha256(source));
+    const altered=Buffer.from(source);altered[0]^=1;
+    await chmod(original,0o600);await writeFile(original,altered);await chmod(original,0o400);
+    assert.equal((await tool(a,'lego_get_model_source',{modelId:models[0].modelId})).data.code,'INTEGRITY_FAILED');
     const q=join(storage.root,a.owner,png.sha256);await unlink(q);await symlink(p,q);
     assert.equal((await tool(a,'lego_get_render_image',{artifactId:png.id})).data.code,'INTEGRITY_FAILED');
     assert.equal((await http('/download/artifact/'+png.id,{headers:{cookie:a.cookie}})).status,409);

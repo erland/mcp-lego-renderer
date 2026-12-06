@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-MODAL-REPAIR-01
-in_progress: DEV-012B-MODAL-REPAIR-01
+selected_step: DEV-012B-WEB-UI-01
+in_progress: DEV-012B-WEB-UI-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -25,6 +25,7 @@ completed_steps:
 - DEV-012B-CI-DEDUP-01
 - DEV-012B-SOURCE-SIMPLIFY-01
 - DEV-012B-OAUTH-ORIGIN-01
+- DEV-012B-MODAL-REPAIR-01
 verification:
   planning_handoff:
     status: PASS
@@ -434,15 +435,28 @@ verification:
     db_migration: NOT_REQUIRED
     live_release_authorized: false
   dev012b_modal_repair_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: fc436dc74b4acb7bf29728ab554d10562fa0732f
+    merged_main_sha: 6496925cb212ff77620a77970816493c8ef0f1ea
+    verified_tree_sha: c2fdd95eb9b79e52282e7ea1fefa2b34679793a9
+    pr_run_ids: [47620822537, 47620822652, 47620822595, 47620822593, 47620822547]
+    live_safari_modal_connect: PASS_OWNER_REPORTED
     observed_live_safari: 'Origin: null; Referrer-Policy: no-referrer; POST /settings/modal/connect denied'
     scope: strict-origin HTML forms; exact security controls; redacted diagnostics; real WebKit regression
     modal_sdk_and_timeout: UNCHANGED
     live_release_authorized: false
+  dev012b_web_ui_01:
+    status: PENDING_CI
+    scope: responsive server-rendered UI; safe Google download return; bounded verified MCP model source
+    db_migration: NOT_REQUIRED
+    production_dependencies: UNCHANGED
+    live_evidence: docs/dev-012b-live-verification.md
+    pdf_native_delivery: RESEARCH_ONLY_CLIENT_SUPPORT_UNVERIFIED
+    live_release_authorized: false
 next:
-  recommended: DEV-012B-MODAL-REPAIR-01
+  recommended: DEV-012B-WEB-UI-01
 execution:
-  next_action: DEV-012B-MODAL-REPAIR-01
+  next_action: DEV-012B-WEB-UI-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -531,9 +545,13 @@ steps:
     dependencies:
     - DEV-012B-SOURCE-SIMPLIFY-01
   DEV-012B-MODAL-REPAIR-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-OAUTH-ORIGIN-01
+  DEV-012B-WEB-UI-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-MODAL-REPAIR-01
   DEV-012B:
     status: PENDING
     dependencies:
@@ -546,6 +564,7 @@ steps:
     - DEV-012B-SOURCE-SIMPLIFY-01
     - DEV-012B-OAUTH-ORIGIN-01
     - DEV-012B-MODAL-REPAIR-01
+    - DEV-012B-WEB-UI-01
   DEV-012C:
     status: PENDING
     dependencies:

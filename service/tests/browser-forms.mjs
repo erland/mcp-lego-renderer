@@ -58,8 +58,9 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     OAUTH_SIGNING_KEY:signing.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});
   const store=new AuthStore(authDb),tokens=await Tokens.create(store,origin,resource,cfg.key);
   const client=await store.register([redirect]),subject='browser-'+randomUUID();
+  let loginSubject=subject;
   const provider={authorization(state){return origin+'/auth/google/callback?'+new URLSearchParams({state,code:'browser-query-sentinel'});},
-    async identity(){return {issuer:'https://accounts.google.com',subject};}};
+    async identity(){return {issuer:'https://accounts.google.com',subject:loginSubject};}};
   const repo=new Repositories(db),storage=await PrivateStorage.create(join(dir,'private'));
   const files=new Transfers(db,repo,storage,async b=>({sha256:sha256(b),parts:1,steps:1,hasSequence:false}));
   let checks=0,fail=false;
@@ -83,7 +84,17 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     assert.equal(headers.origin,origin,'browser-generated Origin for '+path);
     if(headers.referer)assert.equal(headers.referer,origin+'/','no path or query in Referer');
     await page.waitForLoadState('domcontentloaded');
+    return req;
   }
+  const home=await page.goto(origin+'/');
+  assert.equal(home.status(),200);
+  assert.match(home.headers()['content-security-policy'],/style-src 'sha256-/);
+  assert.doesNotMatch(home.headers()['content-security-policy'],/unsafe-inline/);
+  assert.equal(home.headers()['referrer-policy'],'no-referrer');
+  assert.equal(await page.getByRole('heading',{name:'Your LEGO workspace'}).count(),1);
+  assert.equal(await page.locator('article').evaluate(el=>getComputedStyle(el).borderTopLeftRadius),'16px');
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
   const health=await page.goto(origin+'/healthz');
   assert.equal(health.status(),200);
   assert.equal(health.headers()['referrer-policy'],'no-referrer');
@@ -125,9 +136,43 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   const portal=await page.goto(origin+'/portal');
   assert.equal(portal.headers()['referrer-policy'],'strict-origin');
   await page.locator('input[name=name]').fill('Browser fixture');
-  await page.locator('textarea[name=text]').fill('0 fixture\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\n');
-  await submit('/portal/upload',page.getByRole('button',{name:'Validate and save (no rendering)'}));
+  const source='0 fixture\r\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\r\n';
+  await page.locator('textarea[name=text]').fill(source.replaceAll('\r\n','\n'));
+  const submitted=await submit('/portal/upload',page.getByRole('button',{name:'Validate and save (no rendering)'}));
+  const sentSource=new URLSearchParams(submitted.postData()).get('text');
+  assert.equal(sentSource.replaceAll('\r\n','\n'),source.replaceAll('\r\n','\n'));
   assert.match(await page.locator('body').innerText(),/Browser fixture/);
+  // Anonymous browser navigation resumes the same download after Google login.
+  const path=await page.getByRole('link',{name:'Original MPD'}).getAttribute('href');
+  assert.match(path,/^\/download\/model\/[0-9a-f-]{36}$/);
+  const guest=await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true});
+  try{
+    const guestPage=await guest.newPage();
+    const first=await guest.request.get(origin+path,{headers:{accept:'text/html'},maxRedirects:0});
+    assert.equal(first.status(),303);
+    assert.equal(first.headers().location,'/settings/login?download='+encodeURIComponent(path));
+    const lost=await guestPage.goto(origin+path+'?resume=1');
+    assert.equal(lost.status(),401);
+    assert.match(await guestPage.locator('body').innerText(),/external browser/);
+    for(const bad of ['https://evil.example/x','//evil.example/x','/settings','/download/model/../'+path.split('/').pop(),path+'?x=1',path+'#x',path.replace('/model/','/%6dodel/'),path+'\n']){
+      const response=await guest.request.get(origin+'/settings/login?'+new URLSearchParams({download:bad}),{maxRedirects:0});
+      assert.equal(response.status(),400);
+    }
+    const [download]=await Promise.all([guestPage.waitForEvent('download'),
+      guestPage.goto(origin+path).catch(()=>{})]);
+    assert.deepEqual(await readFile(await download.path()),Buffer.from(sentSource,'utf8'));
+    assert.equal(download.suggestedFilename(),'model.mpd');
+  }finally{await guest.close();}
+  // A different Google identity authenticates but cannot download this model.
+  const other=await browser.newContext({ignoreHTTPSErrors:true});
+  loginSubject='other-'+randomUUID();
+  sentinels.push(loginSubject);
+  try{
+    const foreignPage=await other.newPage();
+    const response=await foreignPage.goto(origin+path);
+    assert.equal(response.status(),404);
+    assert.match(await foreignPage.locator('body').innerText(),/NOT_FOUND/);
+  }finally{loginSubject=subject;await other.close();}
   await page.locator('input[name=confirmDelete]').check();
   await submit('/portal/delete-model',page.getByRole('button',{name:'Delete',exact:true}));
   assert.doesNotMatch(await page.locator('body').innerText(),/Browser fixture/);

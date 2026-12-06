@@ -6,6 +6,7 @@ export const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 export const challenge=(s:string)=>createHash('sha256').update(s).digest('base64url');
 export const opaquePattern=/^[A-Za-z0-9_-]{43}$/;
 export type Authorization={client_id:string;redirect_uri:string;challenge:string;scope:string;resource:string;state:string};
+export type FlowRequest=Authorization|{downloadPath:string}|null;
 type Grant={id:string;owner_id:string;client_id:string;scope:string;resource:string;expires_at:Date};
 export async function assertAuthRole(pool:Pool) {
   const {role,b,sharedOwner}=await boundRole(pool,'auth');
@@ -64,7 +65,7 @@ export class AuthStore {
     });
   }
   async client(id:string){return (await this.pool.query('SELECT id,redirect_uris FROM lego_auth.clients WHERE id=$1',[id])).rows[0]??null;}
-  async startFlow(req:Authorization|null){
+  async startFlow(req:FlowRequest){
     const state=opaque(),browser=opaque(),nonce=opaque(),verifier=opaque();
     await this.tx(async c=>{
       await c.query('SELECT pg_advisory_xact_lock(17439001,6002)');
