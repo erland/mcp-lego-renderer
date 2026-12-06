@@ -29,7 +29,7 @@ Källa: compose.yaml, deploy/env.example och service/src/main.ts. Följ installa
 | GOOGLE_CLIENT_ID | Google web client | Nej |
 | GOOGLE_CLIENT_SECRET | Google web client secret | Ja |
 | GOOGLE_ALLOWED_EMAILS | kommaseparerade exakta verifierade mail, minst 1 | Personuppgift |
-| OAUTH_ALLOWED_REDIRECT_URIS | exakta HTTPS callback-URI:er från MCP management, minst 1 | Nej |
+| OAUTH_ALLOWED_REDIRECT_URIS | kommaseparerade HTTPS-origin utan avslutande snedstreck (t.ex. `https://chatgpt.com`) och/eller exakta callback-URI:er, minst 1 och högst 32 | Nej |
 | OAUTH_SIGNING_KEY | openssl genpkey -algorithm ED25519 -outform DER \| openssl base64 -A | Ja |
 | MODAL_CREDENTIAL_ENCRYPTION_KEY | openssl rand -base64 32 | Ja |
 | LEGO_NATIVE_ALLOWED_HOSTS | initialt tom, exakta verifierade filhostar senare | Nej |
@@ -39,7 +39,7 @@ Källa: compose.yaml, deploy/env.example och service/src/main.ts. Följ installa
 | LEGO_MODAL_APP | lego-renderer, befintlig app hos användaren | Nej |
 | COMPOSE_PROFILES | utelämnad initialt; dispatch först vid DEV-012C | Nej |
 
-Google callback är PUBLIC_ORIGIN/auth/google/callback; MCP resource är PUBLIC_ORIGIN/mcp. Ingen wildcard i listor. Sessioner/grants återkallas vid ändrad normaliserad användar- eller redirectlista när API återskapas. Enbart container restart läser inte nya env-värden. Stoppa alla gamla repliker före ändring. Ändrad lista raderar inte modeller eller identiteter. Inga globala Modal-secrets, provider credentials eller GHCR write-token i Coolify. User tokens anges bara i privata settings/modal efter godkännande. Publika GHCR-images kräver ingen registry read-token.
+Google callback är PUBLIC_ORIGIN/auth/google/callback; MCP resource är PUBLIC_ORIGIN/mcp. Ingen wildcard i listor. En origin-regel tillåter enbart säkra kanoniska HTTPS-URI:er på exakt samma scheme/host/port; en full URI (inklusive `/`) är en exakt regel. DCR lagrar exakt klient-URI och auktorisering/kodutbyte matchar den exakt; policykontroll kvarstår även vid consent och token. Origin-regler breddar förtroendet för den aktuella domänens sökvägar, inklusive eventuella öppna redirects. Använd full URI för striktare policy. Sessioner/grants återkallas vid ändrad normaliserad användar- eller redirectlista när API återskapas. Enbart container restart läser inte nya env-värden. Stoppa alla gamla repliker före ändring. Ändrad lista raderar inte modeller eller identiteter. Inga globala Modal-secrets, provider credentials eller GHCR write-token i Coolify. User tokens anges bara i privata settings/modal efter godkännande. Publika GHCR-images kräver ingen registry read-token.
 
 GitHub Actions: inga manuella releasevariabler behövs. Publicerad release från ägarkontot eller ägarens manuella Run workflow från main är releasegodkännandet; taggen styr version och byggd revision. GHCR push använder GITHUB_TOKEN endast i releasejobbet. Se private-pilot-release.md. Före image-push krävs verifierad källåtkomst och aktuella källreferenser/notices; ingen tredjepartskällkodspaketering. Se private-pilot-release.md.
 

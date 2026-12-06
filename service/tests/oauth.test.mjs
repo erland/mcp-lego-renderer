@@ -8,7 +8,7 @@ import {migrate} from '../dist/migrations.js';
 import {Repositories,owned} from '../dist/repositories.js';
 import {AuthStore,assertAuthRole,hash,challenge} from '../dist/auth/store.js';
 import {googleProvider,GOOGLE_ISSUER} from '../dist/auth/google.js';
-import {configuration} from '../dist/auth/config.js';
+import {configuration,redirectAllowed} from '../dist/auth/config.js';
 import {Tokens} from '../dist/auth/tokens.js';
 import {Settings} from '../dist/auth/settings.js';
 import {oauthApp} from '../dist/auth/server.js';
@@ -261,6 +261,25 @@ test('DEV-006 real OAuth, PostgreSQL and simulated upstream OIDC',async t=>{
     await admin.query("UPDATE lego_auth.grants SET expires_at=now()-interval '1 second' WHERE id=$1",[decodeJwt(expired.access_token).grant_id]);
     assert.equal((await rpc(expired.access_token)).status,401);assert.equal((await refresh(expired.refresh_token)).status,400);
   });
+  await t.test('origin rules accept only canonical safe HTTPS URIs; exact rules remain exact',async()=>{
+    const rules=configuration({...env,OAUTH_ALLOWED_REDIRECT_URIS:'https://chatgpt.com,'+redirect}).redirects;
+    for(const u of ['https://chatgpt.com/connector_platform_oauth_redirect','https://chatgpt.com/callback?id=1',redirect])
+      assert.equal(redirectAllowed(rules,u),true,u);
+    for(const u of ['https://chatgpt.com','http://chatgpt.com/callback','https://chatgpt.com.evil.example/callback',
+      'https://sub.chatgpt.com/callback','https://chatgpt.com:8443/callback','https://chatgpt.com:443/callback',
+      'https://CHATGPT.com/callback','https://evil.example/callback','https://chatgpt.com@evil.example/callback',
+      'https://user@chatgpt.com/callback','https://chatgpt.com/callback#','https://chatgpt.com/callback#x',
+      'https://chatgpt.com/callback?code=x','https://chatgpt.com/callback?%73tate=x','https://chatgpt.com/callback?iss=x',
+      'https://chatgpt.com/callback?error=x','https://chatgpt.com/a/../callback','https://chatgpt.com\\callback',
+      'https://chatgpt.com/callback\n','https://chatgpt.com/*',redirect2])
+      assert.equal(redirectAllowed(rules,u),false,u);
+    for(const rule of ['https://*.chatgpt.com','https://chatgpt.com/*','http://chatgpt.com','https://user@chatgpt.com',
+      'https://chatgpt.com/#','https://chatgpt.com/?state=x','https://CHATGPT.com','https://chatgpt.com:443'])
+      assert.throws(()=>configuration({...env,OAUTH_ALLOWED_REDIRECT_URIS:rule}),undefined,rule);
+    const rootOnly=configuration({...env,OAUTH_ALLOWED_REDIRECT_URIS:'https://chatgpt.com/'}).redirects;
+    assert.equal(redirectAllowed(rootOnly,'https://chatgpt.com/'),true);
+    assert.equal(redirectAllowed(rootOnly,'https://chatgpt.com/callback'),false);
+  });
   await t.test('changed allowlist revokes cookies, grants, pending codes and old replicas; same policy preserves sessions',async()=>{
     // New HTTP instance starts with a fresh pilot rate counter, same policy/database.
     await app.close();app=oauthApp(cfg,store,tokens,provider,settings,repo);
@@ -315,6 +334,68 @@ test('DEV-006 real OAuth, PostgreSQL and simulated upstream OIDC',async t=>{
     assert.equal(relogin.owner,ownerB);
     assert.equal(await readded.session(relogin.session),ownerB);
     assert.equal((await authDb.query('SELECT count(*)::int AS n FROM lego_auth.policy')).rows[0].n,1);
+  });
+
+  await t.test('origin registration retains exact client/code binding and policy revocation',async()=>{
+    // Use real DB and HTTP, preserve the existing fixtures and exact callback tests.
+    const expanded=configuration({...env,OAUTH_ALLOWED_REDIRECT_URIS:'https://client.example.test'});
+    const expandedStore=new AuthStore(authDb,true);
+    await expandedStore.initializePolicy(expanded.google.allowedEmails,expanded.redirects);
+    const expandedTokens=await Tokens.create(expandedStore,origin,resource,cfg.key);
+    await app.close();app=oauthApp(expanded,expandedStore,expandedTokens,provider,settings,repo);
+    base=await app.listen({host:'127.0.0.1',port:0});
+    const sameOriginUnregistered='https://client.example.test/not-registered';
+    const queryCallback=redirect+'?connector=1';
+    const registration=await json('/register',{redirect_uris:[redirect,queryCallback]});
+    assert.equal(registration.status,201,registration.text);
+    client=parse(registration).client_id;
+    assert.deepEqual(parse(registration).redirect_uris,[redirect,queryCallback]);
+    assert.deepEqual((await expandedStore.client(client)).redirect_uris,[redirect,queryCallback]);
+    for(const bad of ['https://client.example.test.evil.example/callback','https://client.example.test:8443/callback',
+      'https://user@client.example.test/callback','https://client.example.test/callback?state=x',
+      'https://client.example.test/callback#x','http://client.example.test/callback','https://client.example.test/*'])
+      assert.equal((await json('/register',{redirect_uris:[redirect,bad]})).status,400,bad);
+    const wrong=authorizeParams({redirect_uri:sameOriginUnregistered});
+    assert.equal((await call('/authorize?'+new URLSearchParams(wrong.params))).status,400);
+    mode='alpha';
+    const pending=await completeLogin(await begin()),code=(await approve(pending)).get('code');
+    // Even another registered URI on the same origin cannot exchange this code.
+    assert.equal((await exchange(pending,code,{redirect_uri:queryCallback})).status,400);
+    assert.equal((await exchange(pending,code,{redirect_uri:sameOriginUnregistered})).status,400);
+    assert.equal((await exchange(pending,code,{code_verifier:nonce()})).status,400);
+    const success=await exchange(pending,code);assert.equal(success.status,200,success.text);
+    const issued=parse(success);
+    const oldFlow=await begin();
+    const oldConsent=await completeLogin(await begin());
+    const codePending=await completeLogin(await begin()),oldCode=(await approve(codePending)).get('code');
+    // Restrict the same origin to a single exact URI. Previously issued
+    // sessions, grants, pending codes and flows must all become unusable.
+    const exact=configuration({...env,OAUTH_ALLOWED_REDIRECT_URIS:redirect});
+    const exactStore=new AuthStore(authDb,true);
+    await exactStore.initializePolicy(exact.google.allowedEmails,exact.redirects);
+    assert.equal(await expandedStore.policyCurrent(),false);
+    assert.equal(await exactStore.policyCurrent(),true);
+    assert.equal((await rpc(issued.access_token)).status,401);
+    assert.equal(await exactStore.rotate(issued.refresh_token,client,resource),null);
+    assert.equal(await exactStore.session(pending.session.split('=')[1]),undefined);
+    assert.equal(await exactStore.exchange(oldCode,client,redirect,challenge(codePending.verifier),resource),null);
+    assert.equal((await approveReplay(oldConsent)).status,403);
+    assert.equal((await call(oldFlow.callback,{headers:{cookie:oldFlow.flow}})).status,400);
+    const exactTokens=await Tokens.create(exactStore,origin,resource,cfg.key);
+    await app.close();app=oauthApp(exact,exactStore,exactTokens,provider,settings,repo);
+    base=await app.listen({host:'127.0.0.1',port:0});
+    assert.equal((await json('/register',{redirect_uris:[queryCallback]})).status,400);
+    const noLongerAllowed=authorizeParams({redirect_uri:queryCallback});
+    assert.equal((await call('/authorize?'+new URLSearchParams(noLongerAllowed.params))).status,400);
+    const fresh=await login('lego:read','alpha');
+    assert.equal((await rpc(fresh.access_token)).status,200);
+    // Expanding again must not resurrect old grants or sessions.
+    const expandedAgain=new AuthStore(authDb,true);
+    await expandedAgain.initializePolicy(expanded.google.allowedEmails,expanded.redirects);
+    assert.equal(await expandedStore.policyCurrent(),false);
+    assert.equal(await exactStore.policyCurrent(),false);
+    assert.equal(await expandedAgain.rotate(issued.refresh_token,client,resource),null);
+    assert.equal(await expandedAgain.session(pending.session.split('=')[1]),undefined);
   });
 
 });

@@ -9,7 +9,7 @@ import type {Repositories} from '../repositories.js';
 import {AuthStore,challenge,hash,opaquePattern,type Authorization} from './store.js';
 import {Tokens,normalizeScope,scopes} from './tokens.js';
 import type {GoogleProvider} from './google.js';
-import type {Config} from './config.js';
+import {redirectAllowed,type Config} from './config.js';
 import {Settings} from './settings.js';
 import type {Transfers} from '../files/transfer.js';
 import {mountDownloads} from '../files/routes.js';
@@ -73,7 +73,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   app.get('/jwks',async()=>({keys:[tokens.jwk]}));
   app.post('/register',async(req,reply)=>{
     const r=registerSchema.safeParse(req.body);
-    if(!r.success||r.data.redirect_uris.some(u=>!config.redirects.has(u)))return error(reply,400,'invalid_redirect_uri');
+    if(!r.success||r.data.redirect_uris.some(u=>!redirectAllowed(config.redirects,u)))return error(reply,400,'invalid_redirect_uri');
     const uris=[...new Set(r.data.redirect_uris)];
     const id=await store.register(uris);if(!id)return error(reply,429,'temporarily_unavailable');
     return reply.code(201).send({client_id:id,redirect_uris:uris,token_endpoint_auth_method:'none',grant_types:['authorization_code','refresh_token'],response_types:['code']});
@@ -86,7 +86,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   app.get('/authorize',async(req,reply)=>{
     const q=fields(req.query);
     const id=scalar(q.client_id),redirect=scalar(q.redirect_uri),state=scalar(q.state),pkce=scalar(q.code_challenge),scope=normalizeScope(scalar(q.scope));
-    if(!clientId.safeParse(id).success||!config.redirects.has(redirect)||q.response_type!=='code'||q.code_challenge_method!=='S256'||!opaquePattern.test(pkce)||q.resource!==config.resource||!scope||!state||state.length>512)return error(reply,400,'invalid_request');
+    if(!clientId.safeParse(id).success||!redirectAllowed(config.redirects,redirect)||q.response_type!=='code'||q.code_challenge_method!=='S256'||!opaquePattern.test(pkce)||q.resource!==config.resource||!scope||!state||state.length>512)return error(reply,400,'invalid_request');
     const c=await store.client(id);
     if(!c||!c.redirect_uris.includes(redirect))return error(reply,400,'invalid_client');
     return begin(reply,{client_id:id,redirect_uri:redirect,challenge:pkce,scope,resource:config.resource,state});
@@ -119,7 +119,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     const id=scalar(q.consent);
     if(!opaquePattern.test(id)||!['allow','deny'].includes(scalar(q.decision)))return error(reply,400,'invalid_request');
     const result=await store.consent(id,b.token,b.owner,q.decision==='allow');
-    if(!result||!config.redirects.has(result.req.redirect_uri))return error(reply,400,'invalid_request');
+    if(!result||!redirectAllowed(config.redirects,result.req.redirect_uri))return error(reply,400,'invalid_request');
     const u=new URL(result.req.redirect_uri);
     u.searchParams.set('state',result.req.state);u.searchParams.set('iss',config.origin);
     if(result.code)u.searchParams.set('code',result.code);else u.searchParams.set('error','access_denied');
@@ -128,11 +128,13 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   app.post('/token',async(req,reply)=>{
     if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
     const q=fields(req.body),id=scalar(q.client_id);
-    if(req.headers.authorization||q.client_secret!==undefined||!clientId.safeParse(id).success||!await store.client(id))return error(reply,400,'invalid_client');
+    if(req.headers.authorization||q.client_secret!==undefined||!clientId.safeParse(id).success)return error(reply,400,'invalid_client');
+    const registered=await store.client(id);
+    if(!registered)return error(reply,400,'invalid_client');
     if(q.resource!==config.resource)return error(reply,400,'invalid_target');
     if(q.grant_type==='authorization_code'){
       const code=scalar(q.code),verifier=scalar(q.code_verifier),redirect=scalar(q.redirect_uri);
-      if(!opaquePattern.test(code)||!verifierPattern.test(verifier)||!config.redirects.has(redirect))return error(reply,400,'invalid_grant');
+      if(!opaquePattern.test(code)||!verifierPattern.test(verifier)||!redirectAllowed(config.redirects,redirect)||!registered.redirect_uris.includes(redirect))return error(reply,400,'invalid_grant');
       const result=await store.exchange(code,id,redirect,challenge(verifier),config.resource);
       return result?reply.send(await tokens.issue(result)):error(reply,400,'invalid_grant');
     }
