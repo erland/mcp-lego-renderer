@@ -12,7 +12,7 @@ import sys
 import tempfile
 import uuid
 
-from modal_controller import SDK_VERSION, ROOT, create_sandbox, worker_exec
+from modal_controller import SDK_VERSION, ROOT, create_sandbox, worker_exec, upload_model
 
 def main():
     parser = argparse.ArgumentParser()
@@ -57,7 +57,7 @@ def main():
             stage = "init"
             assert worker_exec(sandbox,StreamType,["python3","-m","renderer.modal_io","init"],False)["code"] == 0
             stage = "upload"
-            sandbox.filesystem.copy_from_local(str(source),ROOT+"/in/model.mpd")
+            upload_model(sandbox, source, StreamType, lambda event: print(json.dumps(event), flush=True))
             stage = "verify"
             result = worker_exec(sandbox,StreamType,["python3","-m","renderer.modal_io","input"],True)
             assert result["code"] == 0
