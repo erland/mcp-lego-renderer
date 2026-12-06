@@ -23,8 +23,8 @@ class Tests(unittest.TestCase):
                  "ubuntuSourcePackages": 178, "ldviewRevision": m.LDVIEW_REV,
                  "ldviewBinarySha256": m.LDVIEW_SHA, "nodeVersion": m.NODE_VERSION,
                  "ldrawSha256": m.LDRAW_SHA, "sourceInventorySha256": b["sourceInventorySha256"],
-                 "nodeBinarySha256": b["nodeBinarySha256"], "baselineTag": b["tag"],
-                 "baselineIndexSha256": b["indexSha256"], "accessMode": b["accessMode"],
+                 "nodeBinarySha256": b["nodeBinarySha256"], "sourceAccessReviewSha256":"b"*64,
+                 "accessMode": b["accessMode"],
                  "sourceAccessSha256": m.sha(m.BASELINE_PATH),
                  "assets": [{"name": n, "size": 12, "sha256": "a"*64} for n in m.SMALL_ASSETS]}
         return b, index, scan
@@ -37,22 +37,17 @@ class Tests(unittest.TestCase):
             p.write_text("source\tversion\nacl\t1:2.3.2-1\nldview\t4.7\nldview\t4.7\n")
             with self.assertRaises(ValueError): m.pairs_from_inventory(p)
 
-    def test_published_baseline_and_missing_asset(self):
-        b = m.baseline()
-        i = {"status":"CORRESPONDING_SOURCE_COLLECTED", "revision":b["revision"],
-             "sourceInventorySha256":b["sourceInventorySha256"],"nodeBinarySha256":b["nodeBinarySha256"],
-             "ldviewRevision":m.LDVIEW_REV,"ldviewBinarySha256":m.LDVIEW_SHA,
-             "nodeVersion":m.NODE_VERSION,"ldrawSha256":m.LDRAW_SHA,"assets":b["assets"]}
-        records = {a["name"]:{"state":"uploaded","size":a["size"],"digest":"sha256:"+a["sha256"]} for a in b["assets"]}
-        records["public-source-index.json"]={"state":"uploaded","size":b["indexSize"],"digest":"sha256:"+b["indexSha256"]}
-        with patch.object(m,"anonymous_assets",return_value=records), patch.object(m,"download_index") as dl, \
-             patch.object(m,"sha",return_value=b["indexSha256"]), patch.object(m,"read",return_value=i), \
-             patch.object(m,"public_head") as head:
-            dl.side_effect=lambda url,p:p.write_bytes(b"x"*b["indexSize"])
-            self.assertEqual(m.verify_baseline(b),i)
-            self.assertEqual(head.call_count,len(b["assets"]))
-            records.pop(b["assets"][0]["name"])
-            with self.assertRaises(ValueError):m.verify_baseline(b)
+    def test_current_release_metadata_only(self):
+        import os
+        responses=[json.dumps({"private":False,"visibility":"public"}),
+                   json.dumps({"tag_name":"v9.8.7","draft":False,"published_at":"2026-12-06","assets":[]})]
+        with patch.dict(os.environ,{"GITHUB_REPOSITORY":m.PUBLIC_REPO}), \
+             patch.object(m,"output",side_effect=responses) as out:
+            self.assertEqual(m.release_assets("v9.8.7"),{})
+            self.assertEqual(out.call_args_list[-1].args,
+                             ("gh","api","repos/"+m.PUBLIC_REPO+"/releases/tags/v9.8.7"))
+        self.assertFalse(hasattr(m,"anonymous_assets"))
+        self.assertFalse(hasattr(m,"verify_baseline"))
 
     def test_reference_index_only_and_current_revision(self):
         b,i,s = self.index()
@@ -79,21 +74,20 @@ class Tests(unittest.TestCase):
         self.assertFalse(hasattr(m,"collect"))
         self.assertFalse(hasattr(m,"check_dscs"))
 
-    def test_reviewed_upstream_mode_metadata_only(self):
+    def test_source_access_is_local_and_committed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);(root/"deploy").mkdir()
             review=root/"deploy/source-access-review.md"
-            review.write_text("Fixture only. Specific reviewed source availability arrangements for all affected packages. " * 2)
-            b={"accessMode":"reviewed-upstream","reviewSha256":m.sha(review),
-               "reviewedAccessUrls":["https://example.test/acl-source"]}
-            with patch.object(m,"run") as run:
-                m.verify_access(root,b)
-                self.assertIn("--head",run.call_args.args)
-                self.assertEqual(run.call_args.args[-1],b["reviewedAccessUrls"][0])
-                with self.assertRaises(ValueError):m.verify_access(root,{**b,"reviewSha256":"0"*64})
-                with self.assertRaises(ValueError):m.verify_access(root,{**b,"reviewedAccessUrls":["http://example.test/"]})
-                review.unlink()
+            review.write_text("Fixture: documented source access for the exact dependency set. "*3)
+            b=m.baseline()
+            with patch.object(m,"output",side_effect=["","a"*40,"a"*40]) as out, \
+                 patch.object(m,"run",side_effect=AssertionError("network not allowed")):
+                self.assertEqual(m.verify_access(root,b),m.sha(review))
+                self.assertEqual(out.call_count,3)
+            with patch.object(m,"output",return_value=" M deploy/source-access-review.md"):
                 with self.assertRaises(ValueError):m.verify_access(root,b)
+            review.unlink()
+            with self.assertRaises(ValueError):m.verify_access(root,b)
 
     def test_prepare_only_three_small_files_and_no_source_get(self):
         b=m.baseline()
@@ -102,15 +96,15 @@ class Tests(unittest.TestCase):
             dist.mkdir(parents=True);(dist/"source-versions.tsv").write_text("source\tversion\nacl\t1\nldview\t4.7\n")
             (root/"deploy/notices").mkdir(parents=True);(root/"service").mkdir()
             (root/"service/package-lock.json").write_text("{}")
+            (root/"deploy/source-access-review.md").write_text("fixture")
             pairs={("acl","1"),("ldview","4.7")}
             report={"revision":"a"*40,"images":{n:{"imageId":"sha256:"+"a"*64} for n in m.NAMES}}
             with patch.object(m,"current_evidence",return_value=(out,dist,{},report,pairs)), \
-                 patch.object(m,"compatible",return_value=True),patch.object(m,"verify_access"), \
-                 patch.object(m,"download_index") as dl:
+                 patch.object(m,"compatible",return_value=True),patch.object(m,"verify_access",return_value="b"*64), \
+                 patch.object(m,"release_assets",side_effect=AssertionError("no release API during prepare")):
                 dest=root/"dest";m.prepare(root,dest)
                 self.assertEqual({p.name for p in dest.iterdir()},set(m.SMALL_ASSETS)|{"public-source-index.json"})
                 self.assertEqual(m.read(dest/"public-source-index.json")["status"],m.REFERENCE_STATUS)
-                dl.assert_not_called()
                 self.assertIn("https://launchpad.net/ubuntu/+source/acl/1",(dest/m.SMALL_ASSETS[0]).read_text())
 
     def test_no_collection_command_or_legacy_workflow(self):

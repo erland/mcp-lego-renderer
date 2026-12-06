@@ -401,9 +401,18 @@ verification:
     source_collection_gate: UNCHANGED
     image_release_required_for_ci_change: false
   dev012b_source_simplify_01:
-    status: PENDING_CI
-    baseline_tag: v0.5.2
-    baseline_index_sha256: e87c993966a989ba520b096ba710e47d116d6cbd018b009260d39478fcace15c
+    status: REPAIR_PENDING_CI
+    prior_verified_head_sha: c61d836eab58f0c46e936cd60a4c60e90d13134b
+    prior_verified_tree_sha: 61ca0e7c7e69d57b815d7cd37bee01b91000b549
+    prior_pr_run_ids: [47497453895, 47497453908, 47497453940, 47497453898, 47497453948]
+    failed_release_run: 47556819927
+    failed_publish_job: 145790214788
+    failed_release_tag: v0.5.3
+    blocker: anonymous REST API HTTP 403 checking previous release before registry writes
+    repair: local documented source access; only current release metadata authenticated; anonymous current asset access
+    old_release_dependency: REMOVED
+    old_source_assets: RETAINED_FOR_COVERED_BINARIES
+    new_release_tag_required: true
     scope: source references and current notices only; no third-party source archive generation
     changed_dependencies: reviewed_source_access_required_no_archive_fallback
     manual_full_collection: REMOVED
