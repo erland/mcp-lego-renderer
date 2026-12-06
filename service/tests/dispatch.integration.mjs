@@ -86,11 +86,32 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
         await docker(['run','-d','--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--cpus','2','--memory','2g','--memory-swap','2g','--pids-limit','128','--tmpfs','/tmp:rw,nosuid,nodev,size=512m,mode=1777','--entrypoint','/bin/sleep','lego-worker:dev004','480']);
         assert.equal((await docker(['inspect',name,'--format','{{.HostConfig.NetworkMode}}'])).trim(),'none');
         return {sandboxId:'sb-'+name,
+          // The SDK filesystem API uses a provider helper unavailable in Docker.
+          // Assert it is not used. Exercise actual binary stdin/stdout of our
+          // trusted helper with the production UID and no network.
           filesystem:{
-            async writeBytes(data,path){assert.equal(path,'/tmp/lego-job/in/model.mpd');await new Promise((ok,fail)=>{const p=spawn('docker',['exec','-i',name,'tee',path],{stdio:['pipe','ignore','ignore']});p.once('error',fail);p.once('close',code=>code===0?ok():fail(Error('write failed')));p.stdin.on('error',fail);p.stdin.end(data);});},
-            async readBytes(path){assert.match(path,/^\/tmp\/lego-job\/out\/result\/(?:manifest\.json|model\.json|model\.png|step\.png|instructions\.pdf|bom\.csv)$/);return docker(['exec',name,'cat',path],'buffer');}
+            async writeBytes(){assert.fail('unexpected provider filesystem write');},
+            async readBytes(){assert.fail('unexpected provider filesystem read');}
           },
-          async exec(cmd){assert.equal(cmd[0],'python3');assert.equal(cmd[1],'-m');const out=await docker(['exec',name,...cmd]);return {stdout:{async readText(){return out;}},async wait(){return 0;}};},
+          async exec(cmd,opts){
+            assert.equal(cmd[0],'python3');assert.equal(cmd[1],'-m');
+            if(cmd[3]==='receive'){
+              assert.equal(opts.mode,'binary');
+              const p=spawn('docker',['exec','-i',name,...cmd],{stdio:['pipe','ignore','ignore']});
+              const done=new Promise((ok,fail)=>{p.once('error',fail);p.once('close',code=>ok(code));p.stdin.on('error',fail);});
+              done.catch(()=>{});
+              return {stdin:{
+                async writeBytes(data){await new Promise((ok,fail)=>p.stdin.write(data,e=>e?fail(e):ok()));},
+                async close(){await new Promise((ok,fail)=>{p.stdin.once('error',fail);p.stdin.end(ok);});}
+              },async wait(){return done;}};
+            }
+            if(cmd[3]==='read'){
+              assert.equal(opts.mode,'binary');assert.match(cmd[4],/^(?:manifest\.json|model\.json|model\.png|step\.png|instructions\.pdf|bom\.csv)$/);
+              const out=await docker(['exec',name,...cmd],'buffer');
+              return {stdout:new ReadableStream({start(controller){for(let offset=0;offset<out.length;offset+=65536)controller.enqueue(out.subarray(offset,offset+65536));controller.close();}}),async wait(){return 0;}};
+            }
+            const out=await docker(['exec',name,...cmd]);return {stdout:{async readText(){return out;}},async wait(){return 0;}};
+          },
           async terminate(params){assert.deepEqual(params,{wait:true});await docker(['rm','-f',name]);running.delete(name);terminations++;return 137;}
         };
       }},close(){}

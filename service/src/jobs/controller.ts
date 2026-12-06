@@ -77,8 +77,19 @@ export class ModalController {
       next('sandbox_init','MODEL_TRANSFER_FAILED');
       await onPhase('transferring',sandbox.sandboxId);
       await run(['python3','-m','renderer.modal_io','init']);
-      next('model_transfer','MODEL_TRANSFER_FAILED');
-      await bounded(sandbox.filesystem.writeBytes(source,ROOT+'/in/model.mpd'),signal);
+      // Use the same exec/UID path as init and verification. Avoid the SDK
+      // filesystem helper (a separate provider-injected executable/stream).
+      // No model content in argv, shell, environment or logs.
+      next('model_write','MODEL_TRANSFER_FAILED');
+      const receiver=await bounded(sandbox.exec(['python3','-m','renderer.modal_io','receive'],{mode:'binary',stdout:'ignore',stderr:'ignore',timeoutMs:370000,workdir:'/app'}),signal);
+      for(let offset=0;offset<source.length;offset+=256*1024){
+        if(signal.aborted)throw new DispatchFailure(abortCode(signal));
+        await bounded(receiver.stdin.writeBytes(source.subarray(offset,offset+256*1024)),signal);
+      }
+      if(signal.aborted)throw new DispatchFailure(abortCode(signal));
+      await bounded(receiver.stdin.close(),signal);
+      if(await bounded(receiver.wait(),signal)!==0)throw new DispatchFailure('MODEL_TRANSFER_FAILED');
+      next('model_verify','MODEL_TRANSFER_FAILED');
       const input=fileInfo.parse(JSON.parse(await run(['python3','-m','renderer.modal_io','input'],true)));
       verified(source,input);
       next('rendering','RENDER_FAILED');
@@ -89,9 +100,30 @@ export class ModalController {
       const listing=z.record(z.string(),fileInfo).parse(JSON.parse(await run(['python3','-m','renderer.modal_io','output'],true)));
       const names=['manifest.json',...p.names].sort();
       if(Object.keys(listing).sort().join(',')!==names.join(',')||listing['manifest.json'].bytes>65536||Object.values(listing).reduce((n,a)=>n+a.bytes,0)>64*1024*1024)throw new DispatchFailure('INTEGRITY_FAILED');
+      next('artifact_read','ARTIFACT_COLLECTION_FAILED');
       const read=async(name:string)=>{
         if(signal.aborted)throw new DispatchFailure(abortCode(signal));
-        return verified(await bounded(sandbox!.filesystem.readBytes(ROOT+'/out/result/'+name),signal),listing[name]);
+        // Names come only from the fixed plan and checked manifest, never a path from model input.
+        const proc=await bounded(sandbox!.exec(['python3','-m','renderer.modal_io','read',name],{mode:'binary',stdout:'pipe',stderr:'ignore',timeoutMs:370000,workdir:'/app'}),signal);
+        if(await bounded(proc.wait(),signal)!==0)throw new DispatchFailure('ARTIFACT_COLLECTION_FAILED');
+        const reader=proc.stdout.getReader();
+        const chunks:Buffer[]=[];let total=0;
+        try{
+          while(true){
+            if(signal.aborted)throw new DispatchFailure(abortCode(signal));
+            const part=await bounded(reader.read(),signal);
+            if(part.done)break;
+            total+=part.value.byteLength;
+            if(total>listing[name].bytes)throw new DispatchFailure('INTEGRITY_FAILED');
+            chunks.push(Buffer.from(part.value));
+          }
+        }finally{
+          // On abort/oversize stop consuming; sandbox cleanup is still mandatory.
+          // A pending read can prevent releaseLock; cancel first, best effort.
+          if(signal.aborted||total!==listing[name].bytes)void reader.cancel().catch(()=>{});
+          try{reader.releaseLock();}catch{}
+        }
+        return verified(Buffer.concat(chunks,total),listing[name]);
       };
       const manifest:unknown=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await read('manifest.json')));
       const m=checkManifest(manifest,p,release,job.source_sha256);
