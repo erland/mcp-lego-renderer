@@ -146,6 +146,14 @@ def upload_model(sandbox, source, stream_type, emit):
             poll_diagnostic(sandbox, emit, "after_upload_error")
         raise
 
+def sandbox_image(sdk, ref):
+    if not re.fullmatch(r"ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}", ref):
+        raise ValueError()
+    # Sandbox.create replaces CMD, not inherited Docker ENTRYPOINT. The
+    # published renderer entrypoint interpreted /bin/sleep as a CLI command
+    # and exited 2. Clear it only in the derived Modal image.
+    return sdk.Image.from_registry(ref, add_python="3.11").entrypoint([])
+
 def create_sandbox(sdk, app, image, name):
     if not re.fullmatch(r"lego-[a-f0-9-]{36}", name):
         raise ValueError()
@@ -187,11 +195,7 @@ def execute(sdk, folder, requests, emit, stream_type):
                     app = sdk.App.lookup(name, create_if_missing=True)
                 elif op == "image" and app is not None and image is None:
                     ref = request["image"]
-                    if not re.fullmatch(r"ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}", ref):
-                        raise ValueError()
-                    # Modal's registry import needs a Python runtime, as in Blender Workspace.
-                    # Worker exec explicitly uses the existing Ubuntu Python and dependencies.
-                    image = sdk.Image.from_registry(ref, add_python="3.11")
+                    image = sandbox_image(sdk, ref)
                 elif op == "create" and image is not None and not attempted:
                     attempted = True
                     sandbox = create_sandbox(sdk, app, image, request["name"])

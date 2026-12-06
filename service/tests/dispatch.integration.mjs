@@ -32,6 +32,16 @@ const docker=async(args,encoding='utf8')=>(await promisify(execFile)('docker',ar
 const source=await readFile(new URL('../../pdf-poc/fixtures/instructions.mpd',import.meta.url));
 const baseline=JSON.parse(await readFile(join(process.env.TEST_WORKER_RESULT,'manifest.json'),'utf8'));
 const release={image:'ghcr.io/example/lego-worker@sha256:'+'a'.repeat(64),rendererSourceSha256:baseline.provenance.renderer_source_sha256,ldrawSha256:baseline.provenance.ldraw_sha256};
+// Reproduce the actual Modal log with the published Docker entrypoint intact.
+test('DEV-012C-REPAIR-06 inherited renderer entrypoint rejects sandbox CMD',async()=>{
+  await assert.rejects(docker(['run','--rm','--network','none','--read-only','--cap-drop','ALL',
+    '--security-opt','no-new-privileges','lego-worker:dev004','/bin/sleep','480']),err=>{
+    assert.equal(err.code,2);
+    assert.match(err.stderr,/invalid choice: '\/bin\/sleep'/);
+    return true;
+  });
+});
+
 test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK and real dispatcher',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'lego-dispatch-'));
   const admin=new pg.Pool({connectionString:process.env.TEST_MIGRATION_DATABASE_URL,max:2}),db=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL,max:2}),modalDb=new pg.Pool({connectionString:process.env.TEST_MODAL_DATABASE_URL,max:2}),dispatchDb=new pg.Pool({connectionString:process.env.TEST_DISPATCH_DATABASE_URL,max:3});
@@ -83,7 +93,7 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
         assert.equal(opts.blockNetwork,true);assert.equal(opts.runtime,'gvisor');assert.equal(opts.cpuLimit,2);assert.equal(opts.memoryLimitMiB,2048);
         assert.deepEqual(opts.secrets,[]);assert.deepEqual(opts.volumes,{});assert.equal(opts.includeOidcIdentityToken,false);
         const name='lego-test-'+randomUUID();running.add(name);
-        await docker(['run','-d','--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--cpus','2','--memory','2g','--memory-swap','2g','--pids-limit','128','--tmpfs','/tmp:rw,nosuid,nodev,size=512m,mode=1777','--entrypoint','/bin/sleep','lego-worker:dev004','480']);
+        await docker(['run','-d','--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--cpus','2','--memory','2g','--memory-swap','2g','--pids-limit','128','--tmpfs','/tmp:rw,nosuid,nodev,size=512m,mode=1777','--entrypoint','','lego-worker:dev004','/bin/sleep','480']);
         assert.equal((await docker(['inspect',name,'--format','{{.HostConfig.NetworkMode}}'])).trim(),'none');
         return {sandboxId:'sb-'+name,
           // Docker tmpfs cannot reliably be addressed by docker cp. Emulate SDK file
