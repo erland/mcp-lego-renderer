@@ -74,6 +74,10 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 - DEV-012C-REPAIR-01: första ägarrapporterade livejobbet misslyckades med RENDER_FAILED efter 644 ms och tom job-worker-logg. Grundorsak ännu okänd. Finita, korrelerbara logghändelser för startup, alla dispatcher/controllerfaser, cleanup och terminal status; nya säkra DB-felkoder i migration 008 (historiska värden bibehålls). Read-only lego_check_modal_app och app-lookup före ny admission, idempotency receipts först och oförändrad account-revision-bindning. Behåll createIfMissing:false och konservativ NEEDS_RECOVERY, inga råa SDK-fel, inga nya beroenden eller debiterbara jobb. Jämför Agent Workspace/Blender Workspace. CI först, därefter separat liveacceptans.
 - DEV-012C-REPAIR-02: ägarrapporterad saknad Modal-app efter REPAIR-01. Ändra från obligatorisk befintlig app till createIfMissing:true vid uttrycklig app-provisionering eller nytt bekräftat jobb (admission och dispatcher). Behåll read-only lego_check_modal_app, credential-verifiering och startup. Ny lego_ensure_modal_app med lego:write och confirmCreate:true, konfigurerat namn och personligt konto; ingen sandbox/compute eller jobbreservation från verktyget. Befintliga idempotency receipts och no-replay kvar. Mockad Modal SDK samt verklig PostgreSQL/HTTP/MCP i CI. Ingen ny migration, release, driftsättning eller betald körning.
 - DEV-012C-REPAIR-03: faktisk livefaslogg visar app ensure, sandbox create/init och cleanup PASS, model_transfer FAIL efter 320 ms. Pinned Modal SDK 0.11.2 filesystem write/read använder internt fs-tools executable och annan streamingväg än CI:s Docker tee/cat; exakt providerfel ej känt. Ersätt båda filriktningar med fasta binära exec stdin/stdout till betrodd renderer.modal_io receive/read, exklusiv privat inputfil, storleksgränser, filallowlist och SHA-256-check före render/publish. Dela fasloggning i model_write, model_verify, artifact_read; befintliga säkra DB-koder. Regression för exakt bytes, gränser, symlinks, fel/cleanup och verklig offline Docker/MCP-kedja med samma transport. Ingen ny dependency/migration, env, SDK-uppgradering eller debiterbar körning.
+- DEV-012C-REPAIR-04: Python Modal SDK 1.4.1 för sandbox och filkopiering, separat betrodd controllerprocess, fast beroende-/licensinventering. PR #17; teknisk CI PASS, live transfer fortsatt fel.
+- DEV-012C-REPAIR-05: sanerad livscykel-, fil- och exceptiondiagnostik. PR #18; teknisk CI PASS, live sandbox exit 2 konstaterad.
+- DEV-012C-REPAIR-06: nollställ ärvd Docker ENTRYPOINT endast i Modal-image, gemensam smoke/production factory. PR #19; teknisk CI och faktisk PNG PASS.
+- DEV-012C-REPAIR-07: hantera pg-pool error, återanslutning/backoff och restart-policy; no-replay kvar. PR #20; teknisk CI PASS, live återhämtning ej verifierad.
 - DEV-012C: separat uttryckligt godkänd live Modal-acceptans och debiteringsisolering efter verifierad digestbunden publik image-import och tillämpliga licensvillkor för provideråtkomst.
 - Beroenden: DEV-011
 - Leverans: Godkänd Coolify-installation, Google/ChatGPT login, native MPD, en explicit ägarbetald Modal jobbkörning, PNG visual analysis och PDF hämtning.
@@ -83,6 +87,15 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 - Beroenden: DEV-012
 - Leverans: Kontraktstest med faktisk MPD från LEGO Modellbyggaren; lämna separat change-underlag för byggplan/STEP och visual QA.
 - Verifiering och done: Rendering av riktig export; instruktion från fixture/ny builder när steg finns; ingen hård MCP dependency.
+
+## IMP-001 – Image-optimering (IMPROVE, separat från DEV-013)
+Oförändrat MCP-kontrakt och funktion. Se [avgränsning, verifiering och done-kriterier](imp-001-image-optimization.md).
+- IMP-001A: reconciliat projektstatus, mät baseline i befintlig CI utan imageändringar. Beroende REPAIR-07 teknisk CI.
+- IMP-001B: lättviktig dispatcher; beroende A och slutförd DEV-012C liveacceptans.
+- IMP-001C: lättviktigt API med hela låsta LDraw-biblioteket; beroende B.
+- IMP-001D: kompakt, versionsbundet valideringsindex med ekvivalenstest; beroende C.
+- IMP-001E: eliminera arkivlager i renderer; beroende D.
+- IMP-001F: slutmätning, full regression och releaseberedskap; beroende E. Release/deploy kräver separat beslut.
 
 ## Efter MVP (separata beslut)
 Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.

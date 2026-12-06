@@ -1,0 +1,32 @@
+# IMP-001 – Lättviktiga images utan kontraktsändring
+
+## Baseline och avgränsning
+Källa: 52f800cb13643772492f31e49e542f29b2dfb607. API ärver lego-worker:dev004; dispatcher ärver lego-worker-deps:dev004 med Qt/Mesa/Xvfb/ReportLab/Poppler även om den bara styr Modal. Renderern kopierar LDView-deb och complete.zip till egna lager före installation/uppackning och radering; underliggande arkivlager kvarstår. Blender Workspace använder separata node:22-bookworm-slim API/worker och separat Debian/Blender-image (referenscommit 35266454940841395a0ae8400d278b3bc666fb83). Ingen kodöverföring. API-preflight använder Python-standardbibliotek och officiellt LDraw-delinnehåll/index, inte LDView.
+
+Mål: mindre lokal disk- och pullbelastning, mindre onödig dependency-yta. Bevara FR-001–018, NFR-001–007, originalbytes, full preflight, renderer-kontrakt, säkra jobs, privat åtkomst, befintliga tre GHCR-images, en LEGO_VERSION, digest/provenance, signed snapshots/locks, aktuella notices och motsvarande källåtkomst. Ingen ny tjänst eller DB-migration.
+
+## Steg och done
+| Steg | Leverans och beroenden | Verifiering / done |
+|---|---|---|
+| A | Statusreconciliation, plan, baselineinstrumentering; REPAIR-07 teknisk PASS | Samtliga befintliga CI-gates PASS; faktiskt image-size-report.json för oförändrade tre images; revisions-/image-ID-bundet, numeriska storlekar, paket och delade diff-ID:n. Ingen imageändring. |
+| B | Lättviktig dispatcher; A och DEV-012C liveacceptans | Ingen Qt/GL/Xvfb/LDView/LDraw/PDF-deps i dispatcher; Python SDK/Node, migrationsgate, actual DB recovery, no-replay, offline transport och security PASS; uppdaterad granskad källbaslinje; mät före/efter. |
+| C | Lättviktigt API med fullt låst LDraw; B | Identisk preflight på positiva/negativa fixtures, samma limits, hash och isolering; inga renderer-/grafik-/PDF-bibliotek; HTTP/MCP/auth/Compose/security/source PASS; mät. |
+| D | Kompakt LDraw-index; C | Generera deterministiskt från exakt låst bibliotek, jämför hela giltiga del-/primitiv-/färgmängden och preflight-utfall, avvisa korrupt eller felversionerad indexdata; behåll licens/provenance, rollback; mät. |
+| E | Ta bort onödiga COPY-arkivlager; D | Behåll installerade bytes, pinning och renderer CLI; regression PNG/PDF/CSV/JSON, resursisolering och manifests; mät. |
+| F | Samlad jämförelse och readiness; E | Full CI PASS, exakt image- och lagerjämförelse, uppdaterad source/access review, scans och releasegate; separat liveacceptansplan för ny version. Ingen automatisk release. |
+
+A är tillåtet trots köat AT-01 eftersom mätningen inte förändrar runtime. B–E blockeras av ofullständig DEV-012C liveacceptans. Vid fel, REPAIR före nästa steg. Om en optimering inte ger mätbar relevant nytta, ompröva steget i stället för att införa komplexitet. Ingen godtycklig procentuell spargaranti före baseline.
+
+## Mätmetod
+I DEV-004 efter befintliga scan- och source-gates körs deploy/measure-image-sizes.py på de redan byggda tre linux/amd64-images. Ingen pull, ny build, registry-publicering, DB eller Modal. Isolerade read-only engångscontainrar med fasta dpkg-query/du-kommandon, samma nonroot UID, nät av. Docker Engine GET history på lokal Unix-socket för exakta numeriska history-storlekar; image inspect ger image-ID, Size och rootfs diff-ID:n. Rapporten innehåller:
+- imageInspectBytes (Docker Engine-värde; inte komprimerad GHCR-pullstorlek eller exklusiv fysisk disk);
+- historyEntries (exakta bytes per history-rad, noll för metadata när Engine rapporterar det; ingen förmodad ett-till-ett mapping till diff-ID);
+- rootfsLayerOwnership (gemensamma/egna diff-ID:n, inte en uppskattad fysisk bytesumma);
+- dpkg Installed-Size i KiB per paket (paketmetadata, inte verklig diskförbrukning), summa samt antal saknade värden;
+- du -sb för valda fasta kataloger (apparent bytes; summeras inte till fysisk disk), samt exakta indataarkivstorlekar och SHA-256;
+- git-revision, Docker Server/API-version, platform, lokala image-ID:n.
+
+JSON och sammanfattning arkiveras i worker/output/deployment/image-size-report.json respektive image-size-summary.txt i befintlig CI-evidence. Första faktiska baseline binds till lyckad CI-revision när A slutförs. CI:s PR-merge-revision kan skilja sig från branch-head; rapporten anger faktiskt byggd Git-revision och image-ID. Jämför samma mätmetod/arkitektur vid varje steg, redovisa även gemensamma lager. Komprimerade registry-bytes och fysisk Coolify-disk är separata mått; mät vid behov med docker system df -v på host. Ingen absolut bytesvinst påstås före faktisk CI.
+
+## Källåtkomst och säkerhet
+A ändrar inga Dockerfiler, build-scripts, paketlåsfiler, source-access-baseline eller releasekontroller. B–E måste granska ändrade paket, exakta versioner, notices och källåtkomst innan baseline ändras; aldrig bara godkänna nya hashvärden för att få CI grönt.

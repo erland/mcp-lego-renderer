@@ -95,3 +95,27 @@ requirements:
   FR-013:
     steps: []
     acceptance: []
+  FR-014:
+    steps: [DEV-012B-WEB-UI-01]
+    acceptance: [AC-006, AC-007]
+  FR-015:
+    steps: [DEV-012B-WEB-UI-01]
+    acceptance: [AC-004, AC-006]
+  FR-016:
+    steps: [DEV-012B-DOWNLOAD-01]
+    acceptance: [AC-005, AC-006]
+  FR-017:
+    steps: [DEV-012C-REPAIR-01, DEV-012C-REPAIR-02, DEV-012C-REPAIR-05]
+    acceptance: [AC-008]
+  FR-018:
+    steps: [DEV-012C-REPAIR-03, DEV-012C-REPAIR-04, DEV-012C-REPAIR-06]
+    acceptance: [AC-006, AC-008]
+  NFR-002:
+    steps: [IMP-001A, IMP-001B, IMP-001C, IMP-001D, IMP-001E, IMP-001F]
+    acceptance: [AC-009]
+  NFR-004:
+    steps: [IMP-001A, IMP-001F]
+    acceptance: [AC-001, AC-002, AC-008, AC-009]
+  NFR-006:
+    steps: [DEV-012C-REPAIR-05, DEV-012C-REPAIR-07, IMP-001A]
+    acceptance: [AC-008, AC-009]

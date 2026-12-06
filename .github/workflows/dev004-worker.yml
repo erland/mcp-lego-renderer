@@ -149,6 +149,12 @@ jobs:
       - name: Verify source references and notices (no source archives or publication)
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')
         run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
+      - name: IMP-001A measure existing production image sizes (no rebuild or publish)
+        run: |
+          set -euo pipefail
+          python3 deploy/test-image-sizes.py -v
+          python3 deploy/measure-image-sizes.py | tee worker/output/deployment/image-size-summary.txt
+          test -s worker/output/deployment/image-size-report.json
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
