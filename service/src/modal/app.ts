@@ -9,3 +9,8 @@ export function modalAppName(value:string|undefined){
 export function lookupModalApp(client:Pick<ModalClient,'apps'>,name:string){
   return client.apps.fromName(modalAppName(name),{createIfMissing:false});
 }
+
+// Only invoked on explicitly authorized provisioning or a confirmed job.
+export function ensureModalApp(client:Pick<ModalClient,'apps'>,name:string){
+  return client.apps.fromName(modalAppName(name),{createIfMissing:true});
+}

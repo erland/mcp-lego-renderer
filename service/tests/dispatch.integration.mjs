@@ -76,7 +76,7 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   let creates=0,terminations=0;
   const factory=creds=>{
     assert.deepEqual(creds,credential);
-    return {apps:{async fromName(_name,opts){assert.deepEqual(opts,{createIfMissing:false});return {};}},
+    return {apps:{async fromName(_name,opts){assert.deepEqual(opts,{createIfMissing:true});return {};}},
       images:{fromRegistry(uri){assert.equal(uri,release.image);return {};}},
       sandboxes:{async create(_a,_i,opts){
         creates++;

@@ -68,6 +68,10 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     description:'Perform a live, read-only lookup of the configured Modal app using your verified personal account. No app, image, sandbox or job is created. This does not prove that a render can start.',
     inputSchema:{},annotations:{...readOnly,openWorldHint:true}
   },async()=>safe(()=>modal.checkApp(owner)));
+  server.registerTool('lego_ensure_modal_app',{
+    description:'Only on explicit user request, ensure the configured Modal app exists using your verified personal account. May create that app if absent; reuses it if present. Does not create an image, sandbox or render job. No arbitrary app name or credentials accepted.',
+    inputSchema:{confirmCreate:z.literal(true)},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:true}
+  },async()=>principal.scopes.has('lego:write')?safe(()=>modal.ensureApp(owner)):fail('INSUFFICIENT_SCOPE'));
   }
   if(downloads&&principal.oauthGrant){
     server.registerTool('lego_get_download_link',{

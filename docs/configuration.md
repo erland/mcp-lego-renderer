@@ -52,3 +52,5 @@ Normal drift använder compose.yaml från main och en enda LEGO_VERSION. Ingen l
 Storage v2: `LEGO_STORAGE_PATH` och `LEGO_STORAGE_CAP_BYTES` används inte längre. Båda nya bytevärdena måste vara heltal 64 MiB–1 TiB; tomma värden använder default. Samma inställningar för båda tjänsterna. Applikationsbudgeten är inte en hård filesystemkvot. Följ offline-migrering för tidigare installationer och använd en kompatibel publicerad release.
 
 DEV-012C-REPAIR-01: befintlig LEGO_MODAL_APP förs vidare till både MCP/API och job-worker. Samma default (lego-renderer) och SDK-defaultmiljö används för read-only lookup och dispatch. Appkontroll görs även när admission är avstängd, ingen compute eller app creation. Inga nya miljövariabler; startup validerar appnamnets format.
+
+DEV-012C-REPAIR-02: LEGO_MODAL_APP är fortfarande samma konfigurerade namn i API/worker. Skapning vid explicit lego_ensure_modal_app eller godkänt nytt jobb via SDK createIfMissing:true. Vid ren statuskontroll, credential-verifiering eller startup skapas inget. Ingen ny variabel.

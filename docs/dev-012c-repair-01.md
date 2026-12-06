@@ -19,3 +19,7 @@ Tidigare kod controller.ts: await apps.fromName(appName,{createIfMissing:false})
 5. Separat live efter release: admission=0 och dispatch=0, lego_check_modal_app, kontroll av konfigurering och credentials. Om app lookup fungerar bevisar det inte image import. När ägaren uttryckligen godkänner ett nytt jobb: en 512x512 iso, kontrollera stage logs, faktisk PNG/hash, sandbox cleanup och billing. Vid NEEDS_RECOVERY först verifiera att tidigare sandbox verkligen stoppats. Ingen auto-retry.
 
 CI pending for this implementation; not a root-cause fix proven in live deployment.
+
+## Uppföljning (DEV-012C-REPAIR-02)
+
+PR #14 har fem godkända CI-körningar på 6ce6624f3a70bed68ee852718f5bacec5fa670d8, merge 1b521980f066b5202a7fe50e45fdd35ac6084985. Ägaren rapporterar nu att appkontrollen klagar på saknad app. Därför ersätts det tidigare manuella appkravet av explicit get-or-create före ny godkänd jobbreservation och vid dispatch samt ett separat provisioneringsverktyg utan compute. Se ADR-016. Tidigare första livefelets exakta grundorsak fortfarande inte oberoende bevisad. Testerna i denna PR använder simulerad provider, inte ägarens Modal-konto.

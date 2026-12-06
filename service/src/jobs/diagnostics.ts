@@ -5,7 +5,7 @@ export type SafeCode=typeof safeCodes[number];
 export class DispatchFailure extends Error{
   constructor(readonly code:SafeCode){super(code);}
 }
-export type Stage='preflight'|'controller_preflight'|'model_read'|'modal_account'|'modal_client'|'modal_app_lookup'|'image_reference'|'sandbox_create'|'sandbox_init'|'model_transfer'|'rendering'|'artifact_collection'|'sandbox_cleanup'|'artifact_publication'|'job_finish';
+export type Stage='preflight'|'controller_preflight'|'model_read'|'modal_account'|'modal_client'|'modal_app_ensure'|'image_reference'|'sandbox_create'|'sandbox_init'|'model_transfer'|'rendering'|'artifact_collection'|'sandbox_cleanup'|'artifact_publication'|'job_finish';
 const safeId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function jobDiagnostic(jobId:string,stage:Stage,outcome:'started'|'success'|'failure',started:number,code?:SafeCode){
   try{console.info(JSON.stringify({event:'lego_job_stage',...(safeId.test(jobId)?{jobId}:{}),stage,outcome,durationMs:Math.round(performance.now()-started),...(code&&safeCodes.includes(code)?{code}:{})}));}catch{/* Logging is best effort. */}

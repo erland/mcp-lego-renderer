@@ -43,7 +43,7 @@ async function main(){
     const downloader=new NativeDownloader(undefined,undefined,30000,hosts.size?hosts:new Set(['disabled.invalid']));
     const files=new Transfers(pool,repo,storage,inspect,downloader,cfg.origin);
     const name=modalAppName(process.env.LEGO_MODAL_APP);
-    const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal',credentials=>verifyModalApp(credentials,name));
+    const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal',(credentials,createIfMissing)=>verifyModalApp(credentials,name,createIfMissing));
     const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?await resolveRelease(process.env):null;
     const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
     const ready=async()=>{

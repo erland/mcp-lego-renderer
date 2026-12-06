@@ -26,7 +26,8 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
   // Stub preflight only in this suite; real parser/renderer in dispatch.integration.mjs.
   const files=new Transfers(db,repo,storage,async b=>({sha256:sha256(b),parts:1,steps:1,hasSequence:false}));
   let appChecks=0,appFails=false;
-  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{},'',async()=>{appChecks++;if(appFails)throw Error('private upstream text');});
+  const appModes=[];
+  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{},'',async(_credentials,create)=>{appChecks++;appModes.push(create);if(appFails)throw Error('private upstream text');});
   const lifecycle=new Lifecycle(db,repo,storage,files,accounts,release),disabled=new Lifecycle(db,repo,storage,files,accounts,null);
   async function setup(connect=true){
     const owner=randomUUID();
@@ -70,6 +71,7 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     await assert.rejects(lifecycle.queue(a.owner,'render',{...req,width:512}),/JOB_CONFLICT/);
     assert.equal(appChecks,before+2);
     await lifecycle.cancel(a.owner,j.id);appFails=false;
+    assert.deepEqual(appModes.slice(before),[true,true]);
   });
   await t.test('persistent rolling admission quota survives cancellations and deletion',async()=>{
     const a=await setup();

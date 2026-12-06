@@ -41,6 +41,7 @@ test('DEV-008 real PostgreSQL and personal accounts',async t=>{
     assert.deepEqual(await accounts.requireVerified(a),first);
     assert.equal((await accounts.checkApp(a)).appAccessible,true);
     assert.equal((await accounts.checkApp(a)).computeStarted,false);
+    assert.equal((await accounts.ensureApp(a)).computeStarted,false);
     rejected=first.tokenId;await assert.rejects(accounts.checkApp(a),/MODAL_APP_UNAVAILABLE/);rejected=invalid.tokenId;
     assert.deepEqual(await accounts.requireVerified(b),second);
     const before=await accounts.status(a);
