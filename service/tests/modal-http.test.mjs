@@ -48,11 +48,13 @@ test('DEV-008 private settings and read-only MCP status via real HTTP',async t=>
   }
   const fixture={tokenId:'ak-'+randomUUID(),tokenSecret:'as-'+randomUUID()},page=await http('/settings/modal',{headers:{cookie:a.cookie}});
   assert.equal(page.status,200);assert.match(page.headers['cache-control'],/no-store/);
+  assert.equal(page.headers['referrer-policy'],'strict-origin');
+  assert.equal((await http('/healthz')).headers['referrer-policy'],'no-referrer');
   const csrf=page.text.match(/name="csrf" value="([^"]+)"/)[1];
   const input={csrf,...fixture},good={cookie:a.cookie,origin};
   assert.equal((await http('/settings/modal')).status,303);
   assert.equal((await http('/settings/modal',{headers:{authorization:'Bearer '+a.token}})).status,303);
-  for(const headers of [{origin},{cookie:a.cookie},{cookie:b.cookie,origin},{cookie:a.cookie,origin:'https://evil.example'}]){
+  for(const headers of [{origin},{cookie:a.cookie},{cookie:b.cookie,origin},{cookie:a.cookie,origin:'https://evil.example'},{cookie:a.cookie,origin:'null'}]){
     assert.equal((await form('/settings/modal/connect',input,headers)).status,403);
   }
   assert.equal((await form('/settings/modal/connect',{...input,ownerId:b.owner},good)).status,400);
@@ -60,6 +62,7 @@ test('DEV-008 private settings and read-only MCP status via real HTTP',async t=>
   reject=true;
   const failed=await form('/settings/modal/connect',input,good);
   assert.equal(failed.status,400);assert.match(failed.text,/MODAL_VERIFICATION_FAILED/);
+  assert.equal(failed.headers['referrer-policy'],'no-referrer');
   assert.ok(!failed.text.includes(fixture.tokenSecret)&&!failed.text.includes(fixture.tokenId));
   reject=false;
   assert.equal((await form('/settings/modal/connect',input,good)).status,303);

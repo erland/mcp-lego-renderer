@@ -14,11 +14,20 @@ export async function verifyModal(credentials:ModalCredentials):Promise<void>{
     const child=spawn(process.execPath,[fileURLToPath(new URL('./verify-child.js',import.meta.url))],{
       cwd:home,env:{HOME:home,MODAL_CONFIG_PATH:join(home,'empty.toml'),PATH:'/usr/bin:/bin',LANG:'C.UTF-8'},stdio:['pipe','ignore','ignore']
     });
+    const started=performance.now();
+    console.info(JSON.stringify({event:'modal_verification_started'}));
     await new Promise<void>((resolve,reject)=>{
-      const timer=setTimeout(()=>{child.kill('SIGKILL');},15000);
-      child.once('error',()=>{clearTimeout(timer);reject(new ModalError('MODAL_VERIFICATION_FAILED'));});
-      child.once('close',code=>{clearTimeout(timer);if(code===0)resolve();else reject(new ModalError('MODAL_VERIFICATION_FAILED'));});
-      child.stdin.on('error',()=>{child.kill('SIGKILL');});
+      let outcome='child_failed',finished=false;
+      const finish=(result:string)=>{
+        if(finished)return;
+        finished=true;clearTimeout(timer);
+        console.info(JSON.stringify({event:'modal_verification_finished',outcome:result,durationMs:Math.round(performance.now()-started)}));
+        if(result==='success')resolve();else reject(new ModalError('MODAL_VERIFICATION_FAILED'));
+      };
+      const timer=setTimeout(()=>{outcome='timeout';child.kill('SIGKILL');},15000);
+      child.once('error',()=>finish('spawn_failed'));
+      child.once('close',code=>finish(code===0?'success':outcome));
+      child.stdin.on('error',()=>{outcome='stdin_failed';child.kill('SIGKILL');});
       child.stdin.end(JSON.stringify(token));
     });
   }catch{throw new ModalError('MODAL_VERIFICATION_FAILED');}

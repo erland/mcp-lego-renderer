@@ -81,6 +81,16 @@ jobs:
           npm run db:migrate 2>&1 | tee output/migrate.log
         env:
           MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      - name: Real WebKit HTML-form regression over local HTTPS
+        run: |
+          set -euo pipefail
+          browser_dir="$RUNNER_TEMP/lego-browser"
+          mkdir -p "$browser_dir"
+          # Test-only tooling outside the service dependency lock and image.
+          npm install --prefix "$browser_dir" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$browser_dir/node_modules/playwright/cli.js" install --with-deps webkit
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$browser_dir/key.pem" -out "$browser_dir/cert.pem" 2>/dev/null
+          LEGO_BROWSER_REQUIRE="$browser_dir/package.json" LEGO_BROWSER_CERT="$browser_dir/cert.pem" LEGO_BROWSER_KEY="$browser_dir/key.pem" node --test --test-reporter=spec tests/browser-forms.mjs 2>&1 | tee output/browser-forms.log
       - name: Verify dependency lock unchanged
         run: |
           set -euo pipefail

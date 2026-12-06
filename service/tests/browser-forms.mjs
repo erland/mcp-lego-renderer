@@ -1,0 +1,149 @@
+// Real WebKit browser + local HTTPS reverse proxy + production HTML/routes.
+// Disposable PostgreSQL, fake OIDC identity and read-only Modal verifier.
+// No production network, no provider credentials, no rendering.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'node:https';
+import {request} from 'node:http';
+import {createRequire} from 'node:module';
+import pg from 'pg';
+import {migrate} from '../dist/migrations.js';
+import {AuthStore,opaque,challenge} from '../dist/auth/store.js';
+import {Tokens} from '../dist/auth/tokens.js';
+import {configuration} from '../dist/auth/config.js';
+import {oauthApp} from '../dist/auth/server.js';
+import {Settings} from '../dist/auth/settings.js';
+import {Repositories} from '../dist/repositories.js';
+import {PrivateStorage,sha256} from '../dist/files/storage.js';
+import {Transfers} from '../dist/files/transfer.js';
+import {Lifecycle} from '../dist/jobs/lifecycle.js';
+import {CredentialCipher} from '../dist/modal/credentials.js';
+import {ModalAccounts} from '../dist/modal/accounts.js';
+const env=['TEST_MIGRATION_DATABASE_URL','TEST_DATABASE_URL','TEST_AUTH_DATABASE_URL','TEST_MODAL_DATABASE_URL',
+  'LEGO_BROWSER_CERT','LEGO_BROWSER_KEY','LEGO_BROWSER_REQUIRE'];
+for(const name of env)if(!process.env[name])throw Error('Missing browser fixture input '+name);
+const {webkit}=createRequire(process.env.LEGO_BROWSER_REQUIRE)('playwright');
+
+test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',async t=>{
+  const [admin,db,authDb,modalDb]=env.slice(0,4).map(n=>new pg.Pool({connectionString:process.env[n],max:3}));
+  const dir=await mkdtemp(join(tmpdir(),'lego-browser-'));
+  let app,browser,proxy,backend;
+  const entries=[],original=console.info;
+  console.info=(line)=>entries.push(String(line));
+  t.after(async()=>{
+    console.info=original;
+    if(browser)await browser.close();
+    if(proxy)await new Promise(resolve=>proxy.close(resolve));
+    if(app)await app.close();
+    await Promise.all([admin.end(),db.end(),authDb.end(),modalDb.end()]);
+    await rm(dir,{recursive:true,force:true});
+  });
+  await migrate(admin);
+  // Real browser TLS/Origin semantics, with a test-only loopback proxy.
+  proxy=createServer({key:await readFile(process.env.LEGO_BROWSER_KEY),cert:await readFile(process.env.LEGO_BROWSER_CERT)},(req,res)=>{
+    const up=request(new URL(req.url,backend),{method:req.method,headers:req.headers},response=>{
+      res.writeHead(response.statusCode,response.headers);response.pipe(res);
+    });
+    up.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});
+    req.pipe(up);
+  });
+  await new Promise((resolve,reject)=>{proxy.once('error',reject);proxy.listen(0,'127.0.0.1',resolve);});
+  const origin='https://127.0.0.1:'+proxy.address().port,resource=origin+'/mcp',redirect=origin+'/settings';
+  const signing=generateKeyPairSync('ed25519'),cfg=configuration({PUBLIC_ORIGIN:origin,OAUTH_ALLOWED_REDIRECT_URIS:redirect,
+    GOOGLE_ALLOWED_EMAILS:'browser@example.test',GOOGLE_CLIENT_ID:'fixture',GOOGLE_CLIENT_SECRET:'fixture',
+    OAUTH_SIGNING_KEY:signing.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});
+  const store=new AuthStore(authDb),tokens=await Tokens.create(store,origin,resource,cfg.key);
+  const client=await store.register([redirect]),subject='browser-'+randomUUID();
+  const provider={authorization(state){return origin+'/auth/google/callback?'+new URLSearchParams({state,code:'browser-query-sentinel'});},
+    async identity(){return {issuer:'https://accounts.google.com',subject};}};
+  const repo=new Repositories(db),storage=await PrivateStorage.create(join(dir,'private'));
+  const files=new Transfers(db,repo,storage,async b=>({sha256:sha256(b),parts:1,steps:1,hasSequence:false}));
+  let checks=0,fail=false;
+  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),
+    async()=>{checks++;if(fail)throw Error('upstream-error-sentinel');},origin+'/settings/modal');
+  const lifecycle=new Lifecycle(db,repo,storage,files,accounts,null);
+  app=oauthApp(cfg,store,tokens,provider,new Settings(db),repo,files,accounts,lifecycle);
+  backend=await app.listen({host:'127.0.0.1',port:0});
+  browser=await webkit.launch({headless:true});
+  const context=await browser.newContext({ignoreHTTPSErrors:true}),page=await context.newPage();
+  const fixture={id:'ak-'+randomUUID(),secret:'as-'+randomUUID()};
+  const sentinels=[fixture.id,fixture.secret,'browser-query-sentinel','upstream-error-sentinel',subject,client];
+  // Every submit uses a native click on a real HTML form. The browser
+  // supplies Origin and Referer; never set either header in the fixture.
+  async function submit(path,button,status=303){
+    const matches=r=>r.method()==='POST'&&new URL(r.url()).pathname===path;
+    const [req,res]=await Promise.all([page.waitForRequest(matches),
+      page.waitForResponse(r=>matches(r.request())),button.click()]);
+    assert.equal(res.status(),status,'form '+path);
+    const headers=await req.allHeaders();
+    assert.equal(headers.origin,origin,'browser-generated Origin for '+path);
+    if(headers.referer)assert.equal(headers.referer,origin+'/','no path or query in Referer');
+    await page.waitForLoadState('domcontentloaded');
+  }
+  const health=await page.goto(origin+'/healthz');
+  assert.equal(health.status(),200);
+  assert.equal(health.headers()['referrer-policy'],'no-referrer');
+  const verifier=opaque(),state=opaque();
+  sentinels.push(state);
+  const consent=await page.goto(origin+'/authorize?'+new URLSearchParams({client_id:client,redirect_uri:redirect,
+    response_type:'code',resource,scope:'lego:read lego:write',state,code_challenge:challenge(verifier),code_challenge_method:'S256'}));
+  assert.equal(consent.status(),200);
+  assert.equal(consent.headers()['referrer-policy'],'strict-origin');
+  assert.equal(new URL(page.url()).pathname,'/auth/google/callback');
+  await submit('/oauth/consent',page.getByRole('button',{name:'Allow',exact:true}));
+  await page.waitForURL(u=>u.pathname==='/settings');
+  assert.ok(new URL(page.url()).searchParams.get('code'));
+  sentinels.push(new URL(page.url()).searchParams.get('code'));
+  await page.locator('input[name=width]').fill('512');
+  await submit('/settings',page.getByRole('button',{name:'Save',exact:true}));
+  await page.waitForURL(u=>u.pathname==='/settings'&&!u.search);
+  assert.equal(await page.locator('input[name=width]').inputValue(),'512');
+
+  const modalPage=await page.goto(origin+'/settings/modal');
+  assert.equal(modalPage.headers()['referrer-policy'],'strict-origin');
+  async function fillModal(){
+    await page.locator('input[name=tokenId]').fill(fixture.id);
+    await page.locator('input[name=tokenSecret]').fill(fixture.secret);
+  }
+  // Controlled failure is returned to the browser and never discloses input.
+  fail=true;await fillModal();
+  await submit('/settings/modal/connect',page.getByRole('button',{name:'Verify and save'}),400);
+  assert.match(await page.locator('body').innerText(),/MODAL_VERIFICATION_FAILED/);
+  assert.equal(checks,1);
+  await page.goto(origin+'/settings/modal');fail=false;await fillModal();
+  await submit('/settings/modal/connect',page.getByRole('button',{name:'Verify and save'}));
+  await page.waitForURL(origin+'/settings/modal');
+  assert.match(await page.locator('body').innerText(),/Status: verified/);
+  await submit('/settings/modal/test',page.getByRole('button',{name:'Verify again'}));
+  assert.equal(checks,3);
+  await submit('/settings/modal/disconnect',page.getByRole('button',{name:'Disconnect',exact:true}));
+  assert.match(await page.locator('body').innerText(),/Status: disconnected/);
+  const portal=await page.goto(origin+'/portal');
+  assert.equal(portal.headers()['referrer-policy'],'strict-origin');
+  await page.locator('input[name=name]').fill('Browser fixture');
+  await page.locator('textarea[name=text]').fill('0 fixture\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\n');
+  await submit('/portal/upload',page.getByRole('button',{name:'Validate and save (no rendering)'}));
+  assert.match(await page.locator('body').innerText(),/Browser fixture/);
+  await page.locator('input[name=confirmDelete]').check();
+  await submit('/portal/delete-model',page.getByRole('button',{name:'Delete',exact:true}));
+  assert.doesNotMatch(await page.locator('body').innerText(),/Browser fixture/);
+  await page.goto(origin+'/settings');
+  const cookies=await context.cookies();sentinels.push(...cookies.map(c=>c.value));
+  await submit('/settings/logout',page.getByRole('button',{name:'Sign out'}));
+  assert.match(await page.locator('body').innerText(),/Sign in with Google/);
+  // Assert only fixed diagnostic fields and no raw credential, query, cookie,
+  // user identity, request body, provider error or response authorization code.
+  const text=entries.join('\n');
+  for(const s of sentinels)if(s)assert.equal(text.includes(s),false,'sensitive data in diagnostic log');
+  const logs=entries.map(x=>JSON.parse(x));
+  assert.ok(logs.some(x=>x.event==='modal_http_received'&&x.route==='/settings/modal/connect'));
+  assert.ok(logs.some(x=>x.event==='modal_action_finished'&&x.outcome==='MODAL_VERIFICATION_FAILED'));
+  assert.ok(logs.some(x=>x.event==='modal_action_finished'&&x.outcome==='success'));
+  assert.ok(logs.some(x=>x.event==='http_response'&&x.route==='/oauth/consent'&&x.status===303));
+  assert.ok(logs.some(x=>x.event==='http_response'&&x.route==='/settings/modal/connect'&&x.status===400));
+  for(const log of logs)assert.ok(Object.keys(log).every(k=>['event','method','route','status','durationMs','reason','action','outcome'].includes(k)));
+});
