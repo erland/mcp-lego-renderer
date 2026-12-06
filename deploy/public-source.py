@@ -169,6 +169,13 @@ def verify_access(root, b):
 
 
 def compatible(root, dist, report, b):
+    # A new Python dependency set must have its exact installed inventory and
+    # source/notice review committed. Never inherit approval from the JS-only baseline.
+    python_inventory = dist / "dispatcher-python-packages.json"
+    if python_inventory.is_file():
+        digest = sha(python_inventory)
+        if digest != b.get("dispatcherPythonInventorySha256") or digest != report.get("dispatcherPythonInventorySha256"):
+            return False
     if sha(dist / "source-versions.tsv") != b["sourceInventorySha256"]:
         return False
     if {n: report["images"][n]["sourceInventorySha256"] for n in NAMES} != b["imageSourceInventories"]:

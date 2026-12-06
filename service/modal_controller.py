@@ -34,7 +34,29 @@ def reason(exc):
         return "invalid"
     return "sdk"
 
-def execute(sdk, folder, requests, emit):
+def create_sandbox(sdk, app, image, name):
+    if not re.fullmatch(r"lego-[a-f0-9-]{36}", name):
+        raise ValueError()
+    # In 1.4.1 function_runtime is configured by MODAL_FUNCTION_RUNTIME,
+    # not a public Sandbox.create(runtime=...) argument.
+    if os.environ.get("MODAL_FUNCTION_RUNTIME") != "gvisor":
+        raise ValueError()
+    return sdk.Sandbox.create(
+        "/bin/sleep", "480", app=app, image=image, name=name,
+        cpu=(2, 2), memory=(2048, 2048), timeout=480,
+        workdir="/app", block_network=True, secrets=[], volumes={},
+        include_oidc_identity_token=False)
+
+def worker_exec(sandbox, stream_type, cmd, capture):
+    proc = sandbox.exec("/usr/bin/python3", *cmd[1:],
+                        stdout=stream_type.PIPE if capture else stream_type.DEVNULL,
+                        stderr=stream_type.DEVNULL, timeout=370, workdir="/app")
+    output = proc.stdout.read() if capture else ""
+    if len(output) > 16384:
+        raise ValueError()
+    return {"code": proc.wait(), "text": output}
+
+def execute(sdk, folder, requests, emit, stream_type):
     app = image = sandbox = None
     attempted = False
     original = signal.signal(signal.SIGTERM, cancelled)
@@ -59,19 +81,8 @@ def execute(sdk, folder, requests, emit):
                     # Worker exec explicitly uses the existing Ubuntu Python and dependencies.
                     image = sdk.Image.from_registry(ref, add_python="3.11")
                 elif op == "create" and image is not None and not attempted:
-                    name = request["name"]
-                    if not re.fullmatch(r"lego-[a-f0-9-]{36}", name):
-                        raise ValueError()
-                    # In 1.4.1 function_runtime comes from MODAL_FUNCTION_RUNTIME,
-                    # not a public Sandbox.create(runtime=...) argument.
-                    if os.environ.get("MODAL_FUNCTION_RUNTIME") != "gvisor":
-                        raise ValueError()
                     attempted = True
-                    sandbox = sdk.Sandbox.create(
-                        "/bin/sleep", "480", app=app, image=image, name=name,
-                        cpu=(2, 2), memory=(2048, 2048), timeout=480,
-                        workdir="/app", block_network=True, secrets=[], volumes={},
-                        include_oidc_identity_token=False)
+                    sandbox = create_sandbox(sdk, app, image, request["name"])
                     value = sandbox.object_id
                 elif op == "exec" and sandbox is not None:
                     cmd = request["cmd"]
@@ -83,14 +94,7 @@ def execute(sdk, folder, requests, emit):
                             or type(capture) is not bool
                             or capture != (cmd[3] in ("input", "output"))):
                         raise ValueError()
-                    from modal.stream_type import StreamType
-                    proc = sandbox.exec("/usr/bin/python3", *cmd[1:],
-                                        stdout=StreamType.PIPE if capture else StreamType.DEVNULL,
-                                        stderr=StreamType.DEVNULL, timeout=370, workdir="/app")
-                    output = proc.stdout.read() if capture else ""
-                    if len(output) > 16384:
-                        raise ValueError()
-                    value = {"code": proc.wait(), "text": output}
+                    value = worker_exec(sandbox, stream_type, cmd, capture)
                 elif op == "upload" and sandbox is not None:
                     source = folder / "source.mpd"
                     if source.is_symlink() or not source.is_file() or not 1 <= source.stat().st_size <= 8*1024*1024:
@@ -132,13 +136,14 @@ def main():
     try:
         os.umask(0o077)
         import modal
+        from modal.stream_type import StreamType
         from importlib.metadata import version
         if version("modal") != SDK_VERSION:
             raise ValueError()
         folder = Path(sys.argv[1])
         if not folder.is_absolute() or folder.is_symlink() or not folder.is_dir():
             raise ValueError()
-        execute(modal, folder, sys.stdin, emit)
+        execute(modal, folder, sys.stdin, emit, StreamType)
     except BaseException:
         emit({"ok": False, "reason": "sdk"})
         sys.exit(2)

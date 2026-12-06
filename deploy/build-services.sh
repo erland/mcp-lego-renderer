@@ -19,6 +19,9 @@ done
 for image in lego-api:dev011 lego-dispatch:dev011; do
   docker run --rm --network none "$image" --input-type=module -e 'import assert from "node:assert/strict"; import fs from "node:fs"; assert.equal(process.getuid(),10001); assert.equal(process.getgid(),10001); assert.equal(process.version,"v22.23.1"); assert.ok(!fs.existsSync("node_modules/typescript")); assert.ok(!process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY); assert.ok(!process.env.DATABASE_URL); assert.ok(!process.env.GOOGLE_CLIENT_SECRET); await import("modal"); console.log("nonroot, production modules, no baked secrets: PASS");' | tee -a "$out/image-smoke.log"
 done
+# Evidence for the new dependency review. Do not treat installed packages as reviewed.
+docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip list --format=json > "$out/dispatcher-python-packages.json"
+docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip check | tee "$out/dispatcher-python-check.log"
 docker run --rm --network none --entrypoint sh lego-dispatch:dev011 -ec 'test ! -e /opt/ldraw; ! command -v npm; ! dpkg-query -W ldview-qt5 2>/dev/null' | tee -a "$out/image-smoke.log"
 docker run --rm -i --network none --entrypoint python3 lego-api:dev011 -I -B /app/renderer/inspect_upload.py /opt/ldraw < pdf-poc/fixtures/instructions.mpd | tee "$out/api-preflight.json"
 python3 - "$out/api-preflight.json" <<'PY'

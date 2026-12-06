@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {execFile} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -86,20 +86,22 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
         await docker(['run','-d','--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--cpus','2','--memory','2g','--memory-swap','2g','--pids-limit','128','--tmpfs','/tmp:rw,nosuid,nodev,size=512m,mode=1777','--entrypoint','/bin/sleep','lego-worker:dev004','480']);
         assert.equal((await docker(['inspect',name,'--format','{{.HostConfig.NetworkMode}}'])).trim(),'none');
         return {sandboxId:'sb-'+name,
-          // Simulate the Python SDK copy methods with actual Docker file copies.
-          // This tests the real renderer and integrity checks, not Modal itself.
+          // Docker tmpfs cannot reliably be addressed by docker cp. Emulate SDK file
+          // copies with Docker's local stdin/stdout transport under the worker UID.
+          // This is an offline stand-in, not the production Modal protocol.
           filesystem:{
             async writeBytes(data,path){
               assert.equal(path,'/tmp/lego-job/in/model.mpd');
-              const local=join(dir,name+'.mpd');await writeFile(local,data,{mode:0o644});
-              await docker(['cp',local,name+':'+path]);
-              // Docker cp creates root-owned files; restore production worker ownership
-              // in a test-only root exec. The sandbox helper verifies bytes.
-              await docker(['exec','--user','0',name,'chown','10001:10001',path]);
+              const proc=spawn('docker',['exec','-i',name,'sh','-c','umask 077; cat > /tmp/lego-job/in/model.mpd'],{stdio:['pipe','ignore','ignore']});
+              await new Promise((ok,fail)=>{
+                proc.once('error',fail);proc.stdin.on('error',fail);
+                proc.once('close',code=>code===0?ok():fail(Error('offline copy failed')));
+                proc.stdin.end(data);
+              });
             },
             async readBytes(path){
               assert.match(path,/^\/tmp\/lego-job\/out\/result\/(manifest\.json|model\.json|model\.png|step\.png|instructions\.pdf|bom\.csv)$/);
-              const local=join(dir,name+'-'+path.split('/').pop());await docker(['cp',name+':'+path,local]);return readFile(local);
+              return docker(['exec',name,'cat',path],'buffer');
             }
           },
           async exec(cmd,opts){

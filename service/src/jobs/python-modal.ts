@@ -54,7 +54,7 @@ export class PythonModalClient implements ModalTransport{
         const line=this.buffer.slice(0,i);this.buffer=this.buffer.slice(i+1);
         try{
           const reply=JSON.parse(line);
-          if(reply.cleanup===true){this.cleanup=true;continue;}
+          if(typeof reply.cleanup==='boolean'){this.cleanup=reply.cleanup;continue;}
           const p=this.pending;this.pending=undefined;
           if(!p)throw failure();
           if(reply.ok===true)p.resolve(reply.value);
