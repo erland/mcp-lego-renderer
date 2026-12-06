@@ -18,7 +18,12 @@ import {ModalError} from '../modal/credentials.js';
 
 const FLOW='__Host-lego-flow',SESSION='__Host-lego-session';
 const escape=(s:unknown)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const page=(title:string,body:string)=>'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><h1>'+escape(title)+'</h1>'+body+'</html>';
+// Only generated HTML documents containing forms need a non-opaque POST Origin.
+// strict-origin never sends the path/query in Referer, including OAuth callbacks.
+const page=(reply:FastifyReply,title:string,body:string)=>{
+  if(body.includes('<form '))reply.header('Referrer-Policy','strict-origin');
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><h1>'+escape(title)+'</h1>'+body+'</html>';
+};
 const cookie=(name:string,value:string,max:number)=>name+'='+value+'; Path=/; Max-Age='+max+'; Secure; HttpOnly; SameSite=Lax';
 function readCookie(req:FastifyRequest,name:string){
   const v=(req.headers.cookie??'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'='));
@@ -33,6 +38,24 @@ const error=(reply:FastifyReply,status:number,code:string)=>reply.code(status).s
 const clientId=z.string().regex(/^lego_[A-Za-z0-9_-]{43}$/);
 const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1).max(8),token_endpoint_auth_method:z.literal('none').optional(),grant_types:z.array(z.enum(['authorization_code','refresh_token'])).optional(),response_types:z.array(z.literal('code')).optional()});
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
+// Fixed route names only. Never log req.url, query, headers, body, session,
+// identity, upstream error messages or any credentials.
+const diagnosticRoutes=new Set(['/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
+  '/.well-known/oauth-protected-resource','/.well-known/oauth-authorization-server','/jwks',
+  '/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent',
+  '/token','/revoke','/settings','/settings/logout','/settings/modal',
+  '/settings/modal/connect','/settings/modal/test','/settings/modal/disconnect',
+  '/portal','/portal/upload','/portal/render','/portal/instructions','/portal/cancel',
+  '/portal/delete-model','/portal/delete-artifact','/mcp']);
+const routeLabel=(req:FastifyRequest)=>diagnosticRoutes.has(req.routeOptions.url??'')?req.routeOptions.url:'other';
+const methodLabel=(req:FastifyRequest)=>['GET','POST','DELETE','HEAD','OPTIONS'].includes(req.method)?req.method:'other';
+function diagnostic(event:string,fields:Record<string,string|number>){
+  console.info(JSON.stringify({event,...fields}));
+}
+function denied(req:FastifyRequest,reply:FastifyReply,reason:'host'|'origin_null'|'origin_mismatch'|'origin_missing'|'session'|'csrf'){
+  diagnostic('http_denied',{method:methodLabel(req),route:routeLabel(req)??'other',reason});
+  return error(reply,403,'forbidden');
+}
 export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:GoogleProvider,settings:Settings,repo:Repositories,files?:Transfers,modal?:ModalAccounts,lifecycle?:Lifecycle,ready?:()=>Promise<void>){
   const app=Fastify({logger:false,trustProxy:false,bodyLimit:256*1024,requestTimeout:15000});
   const host=new URL(config.origin).host;
@@ -51,7 +74,18 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   app.addHook('onRequest',async(req,reply)=>{
     reply.header('Cache-Control','no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer')
       .header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; form-action 'self' "+consentOrigins+"; frame-ancestors 'none'; base-uri 'none'");
-    if(req.headers.host!==host||(req.headers.origin!==undefined&&req.headers.origin!==config.origin))return error(reply,403,'forbidden');
+    if(req.headers.host!==host)return denied(req,reply,'host');
+    if(req.headers.origin!==undefined&&req.headers.origin!==config.origin)
+      return denied(req,reply,req.headers.origin==='null'?'origin_null':'origin_mismatch');
+    const route=routeLabel(req);
+    if(req.method==='POST'&&route?.startsWith('/settings/modal/'))
+      diagnostic('modal_http_received',{route});
+  });
+  app.addHook('onResponse',async(req,reply)=>{
+    const route=routeLabel(req)??'other';
+    // Frequent successful health probes need not fill the logs.
+    if((route==='/healthz'||route==='/readyz')&&reply.statusCode===200)return;
+    diagnostic('http_response',{method:methodLabel(req),route,status:reply.statusCode,durationMs:Math.round(reply.elapsedTime)});
   });
   // Small single-replica rate guard for pilot; persistent caps in store are additional.
   let minute=0,count=0;
@@ -106,7 +140,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     reply.header('Set-Cookie',[cookie(FLOW,'',0),cookie(SESSION,s.session,28800)]);
     if(!f.request)return reply.redirect('/settings',303);
     const a=f.request as Authorization;
-    return reply.type('text/html').send(page('Authorize LEGO Renderer',
+    return reply.type('text/html').send(page(reply,'Authorize LEGO Renderer',
       '<p>Allow this MCP client to access your private LEGO data?</p><p>Redirect: '+escape(a.redirect_uri)+'</p><p>Scopes: '+escape(a.scope)+'</p><form method="post" action="/oauth/consent"><input type="hidden" name="consent" value="'+escape(s.consent)+'"><input type="hidden" name="csrf" value="'+csrf(s.session)+'"><button name="decision" value="allow">Allow</button> <button name="decision" value="deny">Deny</button></form>'));
   });
   async function browser(req:FastifyRequest){
@@ -115,7 +149,9 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   }
   app.post('/oauth/consent',async(req,reply)=>{
     const b=await browser(req),q=fields(req.body);
-    if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+    if(req.headers.origin!==config.origin)return denied(req,reply,req.headers.origin===undefined?'origin_missing':req.headers.origin==='null'?'origin_null':'origin_mismatch');
+    if(!b)return denied(req,reply,'session');
+    if(!csrfOK(b.token,q.csrf))return denied(req,reply,'csrf');
     const id=scalar(q.consent);
     if(!opaquePattern.test(id)||!['allow','deny'].includes(scalar(q.decision)))return error(reply,400,'invalid_request');
     const result=await store.consent(id,b.token,b.owner,q.decision==='allow');
@@ -156,20 +192,24 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   });
   app.get('/settings',async(req,reply)=>{
     const b=await browser(req);
-    if(!b)return reply.type('text/html').send(page('Private settings','<p><a href="/settings/login">Sign in with Google</a></p>'));
+    if(!b)return reply.type('text/html').send(page(reply,'Private settings','<p><a href="/settings/login">Sign in with Google</a></p>'));
     const p=await settings.get(b.owner),c=csrf(b.token);
-    return reply.type('text/html').send(page('Private settings','<p>Rendering preferences.</p>'+(lifecycle?'<p><a href="/portal">Models and jobs</a></p>':'')+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
+    return reply.type('text/html').send(page(reply,'Private settings','<p>Rendering preferences.</p>'+(lifecycle?'<p><a href="/portal">Models and jobs</a></p>':'')+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
   });
   app.post('/settings',async(req,reply)=>{
     const b=await browser(req),q=fields(req.body);
-    if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+    if(req.headers.origin!==config.origin)return denied(req,reply,req.headers.origin===undefined?'origin_missing':req.headers.origin==='null'?'origin_null':'origin_mismatch');
+    if(!b)return denied(req,reply,'session');
+    if(!csrfOK(b.token,q.csrf))return denied(req,reply,'csrf');
     if(Object.keys(q).some(k=>!['csrf','width','height','view'].includes(k))||!/^\d{3,4}$/.test(scalar(q.width))||!/^\d{3,4}$/.test(scalar(q.height)))return error(reply,400,'invalid_request');
     await settings.set(b.owner,{width:Number(q.width),height:Number(q.height),view:q.view});
     return reply.redirect('/settings',303);
   });
   app.post('/settings/logout',async(req,reply)=>{
     const b=await browser(req),q=fields(req.body);
-    if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+    if(req.headers.origin!==config.origin)return denied(req,reply,req.headers.origin===undefined?'origin_missing':req.headers.origin==='null'?'origin_null':'origin_mismatch');
+    if(!b)return denied(req,reply,'session');
+    if(!csrfOK(b.token,q.csrf))return denied(req,reply,'csrf');
     await store.logout(b.token);reply.header('Set-Cookie',cookie(SESSION,'',0));
     return reply.redirect('/settings',303);
   });
@@ -179,7 +219,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
       if(!b)return reply.redirect('/settings',303);
       const s=await modal.status(b.owner),c=csrf(b.token);
       const hidden='<input type="hidden" name="csrf" value="'+c+'">';
-      return reply.type('text/html').send(page('Personal Modal account',
+      return reply.type('text/html').send(page(reply,'Personal Modal account',
         '<p>Status: '+escape(s.status)+'</p><p>Last successful verification: '+escape(s.verifiedAt??'Never')+'</p>'+
         '<p>Only your own Modal credentials are used. Verification reads account information and does not start compute. Render jobs will require a separate request.</p>'+
         '<form method="post" action="/settings/modal/connect" autocomplete="off">'+hidden+
@@ -192,19 +232,25 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     for(const action of ['connect','test','disconnect'] as const){
       app.post('/settings/modal/'+action,async(req,reply)=>{
         const b=await browser(req),q=fields(req.body);
-        if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+        if(req.headers.origin!==config.origin)return denied(req,reply,req.headers.origin===undefined?'origin_missing':req.headers.origin==='null'?'origin_null':'origin_mismatch');
+    if(!b)return denied(req,reply,'session');
+    if(!csrfOK(b.token,q.csrf))return denied(req,reply,'csrf');
         if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
         const keys=action==='connect'?['csrf','tokenId','tokenSecret']:['csrf'];
         if(Object.keys(q).some(k=>!keys.includes(k)))return error(reply,400,'invalid_request');
+        const start=performance.now();
+        diagnostic('modal_action_started',{action});
         try{
           if(action==='connect')await modal.connect(b.owner,{tokenId:q.tokenId,tokenSecret:q.tokenSecret});
           else if(action==='test')await modal.retest(b.owner);
           else await modal.disconnect(b.owner);
+          diagnostic('modal_action_finished',{action,outcome:'success',durationMs:Math.round(performance.now()-start)});
           return reply.redirect('/settings/modal',303);
         }catch(e){
-          const code=e instanceof ModalError?e.code:'MODAL_VERIFICATION_FAILED';
-          const status=code==='RESOURCE_LIMIT'?429:code==='MODAL_ACCOUNT_CONFLICT'?409:400;
-          return reply.code(status).type('text/html').send(page('Modal account not updated','<p>'+escape(code)+'</p><p><a href="/settings/modal">Return to account settings</a></p>'));
+          const code=e instanceof ModalError?e.code:'MODAL_OPERATION_FAILED';
+          const status=code==='RESOURCE_LIMIT'?429:code==='MODAL_ACCOUNT_CONFLICT'?409:code==='MODAL_OPERATION_FAILED'?500:400;
+          diagnostic('modal_action_finished',{action,outcome:code,durationMs:Math.round(performance.now()-start)});
+          return reply.code(status).type('text/html').send(page(reply,'Modal account not updated','<p>'+escape(code)+'</p><p><a href="/settings/modal">Return to account settings</a></p>'));
         }
       });
     }
@@ -229,7 +275,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
       const artifacts=a.artifacts.map(x=>'<li>'+escape(x.fileName)+' · '+escape(x.bytes)+' bytes · '+escape(x.jobId)+' '+(x.downloadPath?link(x.downloadPath,'Download'):'Metadata only')+
         form('delete-artifact',c+hidden('id',x.id)+'<label><input type="checkbox" name="confirmDelete" value="yes" required> Delete result</label> <button>Delete</button>')+'</li>').join('');
       const next=(key:string,cursor:string|null)=>cursor?'<p>'+link('/portal?'+key+'='+cursor,'Next page')+'</p>':'';
-      return reply.type('text/html').send(page('Private LEGO portal','<p>'+link('/settings','Settings')+' · '+link('/portal','Refresh')+'</p>'+
+      return reply.type('text/html').send(page(reply,'Private LEGO portal','<p>'+link('/settings','Settings')+' · '+link('/portal','Refresh')+'</p>'+
         '<p>Job admission: '+(quota.admissionEnabled?'enabled':'disabled')+'. Jobs may incur charges only when explicitly queued.</p><p>Models: '+quota.models+'/'+quota.limits.models+' · Source bytes: '+quota.sourceBytes+'/'+quota.limits.sourceBytes+' · Result bytes: '+quota.artifactBytes+'/'+quota.limits.artifactBytes+' · Jobs in last 24h: '+quota.jobsLast24h+'/'+quota.limits.jobsPer24h+'</p><p>Retention: models 90 days, results 30 days; active and uncertain jobs protected. Idempotency receipts remain.</p>'+
         '<h2>Upload MPD/LDR text</h2>'+form('upload',c+'<label>Name <input name="name" maxlength="120" required></label><p><textarea name="text" rows="8" cols="60" maxlength="12000" required></textarea></p><button>Validate and save (no rendering)</button>')+
         '<h2>Models</h2><ul>'+models+'</ul>'+next('modelCursor',m.nextCursor)+'<h2>Jobs</h2><ul>'+jobs+'</ul>'+next('jobCursor',j.nextCursor)+'<h2>Results</h2><ul>'+artifacts+'</ul>'+next('artifactCursor',a.nextCursor)));
@@ -237,7 +283,9 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     for(const action of ['upload','render','instructions','cancel','delete-model','delete-artifact'] as const){
       app.post('/portal/'+action,async(req,reply)=>{
         const b=await browser(req),q=fields(req.body);
-        if(!b||req.headers.origin!==config.origin||!csrfOK(b.token,q.csrf))return error(reply,403,'forbidden');
+        if(req.headers.origin!==config.origin)return denied(req,reply,req.headers.origin===undefined?'origin_missing':req.headers.origin==='null'?'origin_null':'origin_mismatch');
+    if(!b)return denied(req,reply,'session');
+    if(!csrfOK(b.token,q.csrf))return denied(req,reply,'csrf');
         if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
         const keys=action==='upload'?['name','text']:action==='render'?['modelId','idempotencyKey','view','width','height','step','confirmCost']:action==='instructions'?['modelId','idempotencyKey','confirmCost']:action==='cancel'?['id']:['id','confirmDelete'];
         if(Object.keys(q).some(k=>k!=='csrf'&&!keys.includes(k)))return error(reply,400,'invalid_request');

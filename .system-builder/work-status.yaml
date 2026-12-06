@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-OAUTH-ORIGIN-01
-in_progress: DEV-012B-OAUTH-ORIGIN-01
+selected_step: DEV-012B-MODAL-REPAIR-01
+in_progress: DEV-012B-MODAL-REPAIR-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -24,6 +24,7 @@ completed_steps:
 - DEV-012B-STORAGE-SIMPLIFY-01
 - DEV-012B-CI-DEDUP-01
 - DEV-012B-SOURCE-SIMPLIFY-01
+- DEV-012B-OAUTH-ORIGIN-01
 verification:
   planning_handoff:
     status: PASS
@@ -424,14 +425,24 @@ verification:
     live_source_publication: NOT_PERFORMED
     live_release_authorized: false
   dev012b_oauth_origin_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: 9647d14bfd1be443f183889f516e5e6378eebecd
+    merged_main_sha: 4f480aac14932b43f3e6db857c19789f41454b59
+    verified_tree_sha: c749e3ec1de834a2d9b9c8642a24a49893a2798e
+    pr_run_ids: [47617267168, 47617267017, 47617266981, 47617267078, 47617266996]
     scope: exact HTTPS URI plus canonical HTTPS origin; exact client binding and policy epoch unchanged
     db_migration: NOT_REQUIRED
     live_release_authorized: false
+  dev012b_modal_repair_01:
+    status: PENDING_CI
+    observed_live_safari: 'Origin: null; Referrer-Policy: no-referrer; POST /settings/modal/connect denied'
+    scope: strict-origin HTML forms; exact security controls; redacted diagnostics; real WebKit regression
+    modal_sdk_and_timeout: UNCHANGED
+    live_release_authorized: false
 next:
-  recommended: DEV-012B-OAUTH-ORIGIN-01
+  recommended: DEV-012B-MODAL-REPAIR-01
 execution:
-  next_action: DEV-012B-OAUTH-ORIGIN-01
+  next_action: DEV-012B-MODAL-REPAIR-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -516,9 +527,13 @@ steps:
     dependencies:
     - DEV-012B-CI-DEDUP-01
   DEV-012B-OAUTH-ORIGIN-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-SOURCE-SIMPLIFY-01
+  DEV-012B-MODAL-REPAIR-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-OAUTH-ORIGIN-01
   DEV-012B:
     status: PENDING
     dependencies:
@@ -530,6 +545,7 @@ steps:
     - DEV-012B-CI-DEDUP-01
     - DEV-012B-SOURCE-SIMPLIFY-01
     - DEV-012B-OAUTH-ORIGIN-01
+    - DEV-012B-MODAL-REPAIR-01
   DEV-012C:
     status: PENDING
     dependencies:
