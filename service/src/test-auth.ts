@@ -2,7 +2,7 @@ import { createHash,timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 const configSchema=z.array(z.strictObject({ownerId:z.string().uuid(),token:z.string().min(43).max(128).regex(/^[A-Za-z0-9_-]+$/)})).min(1).max(16);
-export type Principal=Readonly<{ownerId:string;scopes:ReadonlySet<string>}>;
+export type Principal=Readonly<{ownerId:string;scopes:ReadonlySet<string>;oauthGrant?:Readonly<{id:string;clientId:string;scope:string}>}>;
 export function createTestAuth(raw:unknown) {
   // Internal test auth deliberately cannot start in a production environment.
   if(process.env.NODE_ENV==='production')throw new Error('Test authentication forbidden in production');

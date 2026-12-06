@@ -1,6 +1,6 @@
 # PDF-leverans via MCP – bedömning 2026-12-06
 
-## Beslut
+## Beslut (historiskt, DEV-012B-WEB-UI-01)
 Ingen ny PDF-transport i DEV-012B-WEB-UI-01. Befintligt lego_get_instructions_pdf verifierar redan publicerade PDF-bytes och returnerar privat downloadPath. Webbläsarflödet förbättras för PDF såväl som andra artefakter. Inga publika signed URLs, inga uppladdningar till externa file hosts, inga nya beroenden eller kostnader.
 
 ## Alternativ
@@ -16,3 +16,7 @@ Källor: [MCP Python SDK – Media](https://py.sdk.modelcontextprotocol.io/serve
 
 ## Eventuellt nästa separat försök
 Efter DEV-012C:s uttryckligen godkända PDF-jobb: använd en redan lagrad verifierad liten PDF (ingen ny jobbkostnad), prova en begränsad binary-resource-output i en separat testimplementation; jämför filens byteantal och SHA-256 efter faktisk nedladdning i ChatGPT. Om stöd saknas, behåll privat portal. Ingen förändring av auth, cookie, scope eller ägarisolering. Inte ett releasekrav i denna PR.
+
+## Reviderat beslut – DEV-012B-DOWNLOAD-01
+
+Efter jämförelse med Agent Workspace ([artifact-handoff.md](https://github.com/erland/agent-workspace/blob/c973c46c9bea62fdb953233b8c8230d789d352fc/docs/artifact-handoff.md), [artifact-download.ts](https://github.com/erland/agent-workspace/blob/c973c46c9bea62fdb953233b8c8230d789d352fc/src/artifact/artifact-download.ts)) och Blender Workspace DEV-052/057 valde ägaren en explicit signerad kortlivad download-capability. Nytt gemensamt lego_get_download_link(kind,id) för PDF, PNG, CSV, JSON och original. Inga permanenta shares och ingen binär PDF i MCP-kontext. Den tidigare preferensen för enbart cookie-bunden länk utökas därför med detta godkända undantag. Befintlig lego_get_instructions_pdf och privata portalvägar kvarstår. Faktisk ChatGPT-liveacceptans av länk krävs efter separat release; proxyloggar måste vara redigerade eller avstängda. Se ADR-014.

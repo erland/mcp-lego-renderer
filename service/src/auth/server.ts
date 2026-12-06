@@ -13,6 +13,7 @@ import {redirectAllowed,type Config} from './config.js';
 import {Settings} from './settings.js';
 import type {Transfers} from '../files/transfer.js';
 import {mountDownloads,downloadTarget} from '../files/routes.js';
+import {SignedDownloads,mountSignedDownloads} from '../files/signed-download.js';
 import {page,escape,browserHint,stylePolicy} from './web-ui.js';
 import type {ModalAccounts} from '../modal/accounts.js';
 import {ModalError} from '../modal/credentials.js';
@@ -34,7 +35,7 @@ const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
 // Fixed route names only. Never log req.url, query, headers, body, session,
 // identity, upstream error messages or any credentials.
-const diagnosticRoutes=new Set(['/','/download/model/:id','/download/artifact/:id','/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
+const diagnosticRoutes=new Set(['/','/download/model/:id','/download/artifact/:id','/download/signed','/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
   '/.well-known/oauth-protected-resource','/.well-known/oauth-authorization-server','/jwks',
   '/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent',
   '/token','/revoke','/settings','/settings/logout','/settings/modal',
@@ -324,7 +325,9 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
       });
     }
   }
+  const downloads=files?new SignedDownloads(config.origin,config.key,store,files):undefined;
   if(files)mountDownloads(app,files,async req=>(await browser(req))?.owner??null);
-  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files,modal,lifecycle);
+  if(downloads)mountSignedDownloads(app,downloads);
+  mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files,modal,lifecycle,downloads);
   return app;
 }

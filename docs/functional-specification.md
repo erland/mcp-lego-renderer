@@ -26,6 +26,7 @@ Ta emot redan konstruerade LEGO-modeller (LDraw) och leverera korrekta renderade
 | FR-013 | Could | Fotorealistisk Blender-rendering, interaktiv HTML, GLB. |
 | FR-014 | Should | Responsiv privat webbportal med återgång till exakt begärd fil efter Google-inloggning. |
 | FR-015 | Must | Återläsa ägarens verifierade originalmodell direkt som exakt UTF-8 via MCP upp till 64 KiB; större via privat nedladdning. |
+| FR-016 | Must | På uttrycklig begäran utfärda en högst 10 minuter giltig signerad nedladdningslänk för en egen modell eller artefakt, utan separat browser-login; kontrollera fortsatt aktiv OAuth-grant och filintegritet vid hämtning. |
 
 ## Regler
 - Utan användbar STEP/ROTSTEP-sekvens (flera verkliga steg) kan modellen renderas, men ingen flerstegsinstruktion får presenteras som komplett. Returnera `BUILD_SEQUENCE_REQUIRED`. En uttryckligt avsedd enstegsmodell kan senare stödjas efter särskild produktregel.
@@ -42,4 +43,4 @@ NFR-003: avgränsade jobb med CPU/minne/tidsbudget, inga nätverksanrop från re
 NFR-004: verklig CI-rendering utan betald Modal, därefter separat godkänd liveacceptans.
 NFR-005: portabel Python CLI för rendering; MCP är ett tunt protokollgränssnitt.
 NFR-006: övervakning via jobb-ID, fas, varaktighet, sanitiserad felkod; inga URL:er med tokens eller råa indata i loggar.
-NFR-007: initialt privat pilot, ingen publik delning, inga generella 3D-arbetsytor.
+NFR-007: initialt privat pilot, ingen permanent publik delning, inga generella 3D-arbetsytor. Explicit utfärdad kortlivad bearer-länk enligt FR-016 är enda avgränsade undantaget; behandla länken som en hemlighet.

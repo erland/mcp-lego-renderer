@@ -108,7 +108,12 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   await submit('/oauth/consent',page.getByRole('button',{name:'Allow',exact:true}));
   await page.waitForURL(u=>u.pathname==='/settings');
   assert.ok(new URL(page.url()).searchParams.get('code'));
-  sentinels.push(new URL(page.url()).searchParams.get('code'));
+  const code=new URL(page.url()).searchParams.get('code');
+  sentinels.push(code);
+  const grant=await store.exchange(code,client,redirect,challenge(verifier),resource);
+  assert.ok(grant);
+  const access=(await tokens.issue(grant)).access_token;
+  sentinels.push(access);
   await page.locator('input[name=width]').fill('512');
   await submit('/settings',page.getByRole('button',{name:'Save',exact:true}));
   await page.waitForURL(u=>u.pathname==='/settings'&&!u.search);
@@ -145,6 +150,31 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   // Anonymous browser navigation resumes the same download after Google login.
   const path=await page.getByRole('link',{name:'Original MPD'}).getAttribute('href');
   assert.match(path,/^\/download\/model\/[0-9a-f-]{36}$/);
+  const signedResult=await context.request.post(origin+'/mcp',{headers:{authorization:'Bearer '+access,accept:'application/json, text/event-stream','content-type':'application/json'},
+    data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'model',id:path.split('/').pop()}}}});
+  assert.equal(signedResult.status(),200);
+  const wire=await signedResult.text(),event=wire.split('\n').find(l=>l.startsWith('data:'));
+  const rpc=JSON.parse(event?event.slice(5).trim():wire);
+  assert.equal(rpc.result.isError??false,false);
+  const link=JSON.parse(rpc.result.content[0].text);
+  const signedUrl=new URL(link.url);
+  assert.equal(signedUrl.pathname,'/download/signed');
+  assert.ok(signedUrl.searchParams.get('token'));
+  assert.equal(new URL(link.url).origin,origin);
+  sentinels.push(link.url,signedUrl.searchParams.get('token'));
+  const anonymous=await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true});
+  try{
+    const downloadPage=await anonymous.newPage();
+    const [download]=await Promise.all([downloadPage.waitForEvent('download'),downloadPage.goto(link.url).catch(()=>{})]);
+    assert.deepEqual(await readFile(await download.path()),Buffer.from(sentSource,'utf8'));
+    assert.equal(download.suggestedFilename(),'model.mpd');
+    assert.deepEqual(await anonymous.cookies(),[]);
+    const check=await anonymous.request.get(link.url,{maxRedirects:0});
+    assert.equal(check.status(),200);
+    assert.equal(check.headers()['referrer-policy'],'no-referrer');
+    assert.match(check.headers()['cache-control'],/no-store/);
+    assert.match(check.headers()['x-robots-tag'],/noindex/);
+  }finally{await anonymous.close();}
   const guest=await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true});
   try{
     const guestPage=await guest.newPage();
@@ -176,6 +206,9 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   await page.locator('input[name=confirmDelete]').check();
   await submit('/portal/delete-model',page.getByRole('button',{name:'Delete',exact:true}));
   assert.doesNotMatch(await page.locator('body').innerText(),/Browser fixture/);
+  const deleted=await browser.newContext({ignoreHTTPSErrors:true});
+  try{assert.equal((await deleted.request.get(link.url,{maxRedirects:0})).status(),404);}
+  finally{await deleted.close();}
   await page.goto(origin+'/settings');
   const cookies=await context.cookies();sentinels.push(...cookies.map(c=>c.value));
   await submit('/settings/logout',page.getByRole('button',{name:'Sign out'}));
