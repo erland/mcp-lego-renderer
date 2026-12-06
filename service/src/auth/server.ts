@@ -319,7 +319,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
           if(result===null)return error(reply,404,'NOT_FOUND');
           return reply.redirect('/portal',303);
         }catch(e){
-          const code=e instanceof RepoError||e instanceof FileError?e.code:'DB_UNAVAILABLE';
+          const code=e instanceof RepoError||e instanceof FileError||e instanceof ModalError?e.code:'DB_UNAVAILABLE';
           return error(reply,code==='NOT_FOUND'?404:code==='JOB_CONFLICT'?409:code==='RESOURCE_LIMIT'?429:400,code);
         }
       });

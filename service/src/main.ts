@@ -14,7 +14,8 @@ import {NativeDownloader} from './files/native.js';
 import {Transfers} from './files/transfer.js';
 import {CredentialCipher} from './modal/credentials.js';
 import {ModalAccounts,assertModalRole} from './modal/accounts.js';
-import {verifyModal} from './modal/verifier.js';
+import {verifyModal,verifyModalApp} from './modal/verifier.js';
+import {modalAppName} from './modal/app.js';
 import {Lifecycle} from './jobs/lifecycle.js';
 import {resolveRelease} from './jobs/release.js';
 
@@ -41,7 +42,8 @@ async function main(){
     // Restrict production egress to explicitly configured file hosts. Empty means no native fetch.
     const downloader=new NativeDownloader(undefined,undefined,30000,hosts.size?hosts:new Set(['disabled.invalid']));
     const files=new Transfers(pool,repo,storage,inspect,downloader,cfg.origin);
-    const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal');
+    const name=modalAppName(process.env.LEGO_MODAL_APP);
+    const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal',credentials=>verifyModalApp(credentials,name));
     const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?await resolveRelease(process.env):null;
     const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
     const ready=async()=>{

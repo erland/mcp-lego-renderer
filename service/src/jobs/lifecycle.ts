@@ -35,10 +35,10 @@ export class Lifecycle{
     if(!this.release)throw new FileError('JOB_ADMISSION_DISABLED');
     const req=kind==='render'?checked(z.strictObject(renderShape),input):checked(z.strictObject(instructionsShape),input);
     const options='view' in req?{views:[req.view],width:req.width,height:req.height,...(req.step===undefined?{}:{step:req.step})}:{pageSize:req.pageSize};
-    // Read the current revision, not plaintext credentials. Existing idempotency receipt is
-    // resolved by reserveJob before requiring a live account or enforcing new admission quotas.
-    const revision=await this.accounts.verifiedRevision(owner);
-    return this.repo.reserveJob(owner,{modelId:req.modelId,kind,options,idempotencyKey:req.idempotencyKey},this.release,{accountRevision:revision,dailyLimit:MAX_DAILY_JOBS});
+    // The repository resolves an existing idempotency receipt first and
+    // rechecks it atomically at reservation. New jobs require a live read-only
+    // app lookup, bound to the exact verified account revision.
+    return this.repo.reserveJob(owner,{modelId:req.modelId,kind,options,idempotencyKey:req.idempotencyKey},this.release,{accountRevision:null,dailyLimit:MAX_DAILY_JOBS,verifyAccount:()=>this.accounts.checkAppRevision(owner)});
   }
   async cancel(owner:string,id:string){
     checked(uuid,id);

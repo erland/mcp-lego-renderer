@@ -21,7 +21,7 @@ test('DEV-008 private settings and read-only MCP status via real HTTP',async t=>
   t.after(async()=>{if(app)await app.close();await Promise.all([admin.end(),db.end(),authDb.end(),modalDb.end()]);});
   await migrate(admin);
   let reject=false,checks=0;
-  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{checks++;if(reject)throw Error('Fixture rejection');},origin+'/settings/modal');
+  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{checks++;if(reject)throw Error('Fixture rejection');},origin+'/settings/modal',async()=>{if(reject)throw Error('private-app-error');});
   const store=new AuthStore(authDb),signing=generateKeyPairSync('ed25519');
   const cfg=configuration({PUBLIC_ORIGIN:origin,OAUTH_ALLOWED_REDIRECT_URIS:redirect,GOOGLE_ALLOWED_EMAILS:'test@example.test',GOOGLE_CLIENT_ID:'fixture',GOOGLE_CLIENT_SECRET:'fixture',OAUTH_SIGNING_KEY:signing.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});
   const tokens=await Tokens.create(store,origin,resource,cfg.key),client=await store.register([redirect]);
@@ -70,9 +70,14 @@ test('DEV-008 private settings and read-only MCP status via real HTTP',async t=>
   assert.match(connected.text,/Status: verified/);assert.ok(!connected.text.includes(fixture.tokenId)&&!connected.text.includes(fixture.tokenSecret));
   const list=await rpc(a,'tools/list');
   const mt=list.json.result.tools.find(t=>t.name==='lego_modal_status');assert.ok(mt.annotations.readOnlyHint);
-  assert.deepEqual(list.json.result.tools.filter(t=>t.name.includes('modal')).map(t=>t.name),['lego_modal_status']);
+  assert.deepEqual(list.json.result.tools.filter(t=>t.name.includes('modal')).map(t=>t.name),['lego_modal_status','lego_check_modal_app']);
   const status=async who=>{const r=await rpc(who,'tools/call',{name:'lego_modal_status',arguments:{}});assert.ok(!r.raw.includes(fixture.tokenId)&&!r.raw.includes(fixture.tokenSecret));return JSON.parse(r.json.result.content[0].text);};
   assert.equal((await status(a)).verified,true);assert.equal((await status(b)).connected,false);
+  const checkApp=async who=>{const r=await rpc(who,'tools/call',{name:'lego_check_modal_app',arguments:{}});assert.ok(!r.raw.includes('private-app-error')&&!r.raw.includes(fixture.tokenSecret));return JSON.parse(r.json.result.content[0].text);};
+  assert.equal((await checkApp(a)).appAccessible,true);
+  assert.equal((await checkApp(b)).code,'MODAL_NOT_CONNECTED');
+  reject=true;assert.equal((await checkApp(a)).code,'MODAL_APP_UNAVAILABLE');
+  assert.equal((await status(a)).verified,true);reject=false;
   assert.equal((await form('/settings/modal/test',{csrf},good)).status,303);
   assert.equal((await form('/settings/modal/disconnect',{csrf},{cookie:b.cookie,origin})).status,403);
   assert.equal((await form('/settings/modal/disconnect',{csrf},good)).status,303);

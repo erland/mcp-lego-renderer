@@ -42,7 +42,7 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   const repo=new Repositories(db),storage=await PrivateStorage.create(join(dir,'private'));
   const inspect=localPreflight('/usr/bin/python3',process.env.LEGO_INSPECT_SCRIPT,process.env.LEGO_LDRAW_DIR);
   const upload=new Transfers(db,repo,storage,inspect),files=new Transfers(dispatchDb,new Repositories(dispatchDb),storage,inspect);
-  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{},'');
+  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{},'',async()=>{});
   const origin='https://lego.example.test',resource=origin+'/mcp',redirect='https://client.example.test/callback';
   const store=new AuthStore(authDb),signing=generateKeyPairSync('ed25519');
   const cfg=configuration({PUBLIC_ORIGIN:origin,OAUTH_ALLOWED_REDIRECT_URIS:redirect,GOOGLE_ALLOWED_EMAILS:'test@example.test',GOOGLE_CLIENT_ID:'fixture',GOOGLE_CLIENT_SECRET:'fixture',OAUTH_SIGNING_KEY:signing.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});

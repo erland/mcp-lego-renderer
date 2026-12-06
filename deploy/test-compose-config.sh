@@ -38,6 +38,7 @@ prefix="ghcr.io/erland/mcp-lego-renderer-"
 assert s["mcp"]["image"]==prefix+"api:v0.5.2"
 assert s["migrate"]["image"]==s["job-worker"]["image"]==prefix+"dispatcher:v0.5.2"
 assert s["migrate"]["command"]==["dist/migrate-cli.js"]
+assert s["mcp"]["environment"]["LEGO_MODAL_APP"]==s["job-worker"]["environment"]["LEGO_MODAL_APP"]
 assert not s["migrate"].get("volumes")
 for name,svc in s.items():
     assert svc["user"]=="10001:10001" and svc["platform"]=="linux/amd64"

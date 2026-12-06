@@ -70,20 +70,34 @@ export class Repositories {
       return {models:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
     });
   }
-  async reserveJob(owner:string,input:unknown,dispatchRelease?:Release,admission?:{accountRevision:string|null;dailyLimit:number}) {
+  async reserveJob(owner:string,input:unknown,dispatchRelease?:Release,admission?:{accountRevision:string|null;dailyLimit:number;verifyAccount?:()=>Promise<string>}) {
     const j=parse(jobInput,input);
     const release=dispatchRelease===undefined?null:parse(releaseSchema,dispatchRelease);
     if(release){try{plan(j.kind,j.options);}catch{throw new RepoError('INVALID_INPUT');}}
     if(admission&&(!release||admission.dailyLimit!==10))throw new RepoError('INVALID_INPUT');
     const fingerprint=createHash('sha256').update(JSON.stringify([j.modelId,j.kind,j.options])).digest('hex');
+    const receipt=async(c:PoolClient)=>{
+      const old=(await c.query('SELECT '+jobCols+',request_sha256,dispatch_authorized,account_revision FROM lego.jobs WHERE owner_id=$1 AND idempotency_key=$2',[owner,j.idempotencyKey])).rows[0];
+      if(!old)return null;
+      if(old.request_sha256!==fingerprint||old.dispatch_authorized!==!!release||admission&&!old.account_revision)throw new RepoError('JOB_CONFLICT');
+      const {request_sha256,dispatch_authorized,account_revision,...safe}=old;return safe;
+    };
+    // Existing receipts remain readable after account loss; never hold a DB
+    // transaction or owner lock while making the metadata-only provider RPC.
+    let accountRevision=admission?.accountRevision??null;
+    if(admission?.verifyAccount){
+      const existing=await owned(this.pool,owner,receipt);if(existing)return existing;
+      try{accountRevision=await admission.verifyAccount();}
+      catch(e){const raced=await owned(this.pool,owner,receipt);if(raced)return raced;throw e;}
+    }
     return owned(this.pool,owner,async c=>{
       // Serialize reservations for one owner, not all users. Unique indexes remain the final guard.
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
-      const old=(await c.query('SELECT '+jobCols+',request_sha256,dispatch_authorized,account_revision FROM lego.jobs WHERE owner_id=$1 AND idempotency_key=$2',[owner,j.idempotencyKey])).rows[0];
-      if(old){if(old.request_sha256!==fingerprint||old.dispatch_authorized!==!!release||admission&&!old.account_revision)throw new RepoError('JOB_CONFLICT');const {request_sha256,dispatch_authorized,account_revision,...safe}=old;return safe;}
+      const old=await receipt(c);
+      if(old)return old;
       if(admission){
-        if(!admission.accountRevision)throw new RepoError('MODAL_NOT_CONNECTED');
-        parse(uuid,admission.accountRevision);
+        if(!accountRevision)throw new RepoError('MODAL_NOT_CONNECTED');
+        parse(uuid,accountRevision);
         const n=(await c.query("SELECT count(*)::int AS n FROM lego.jobs WHERE owner_id=$1 AND dispatch_authorized AND created_at>now()-interval '24 hours'",[owner])).rows[0].n;
         if(n>=admission.dailyLimit)throw new RepoError('RESOURCE_LIMIT');
         const a=(await c.query("SELECT coalesce(sum(bytes),0)::text AS n FROM lego.artifacts WHERE owner_id=$1 AND stored",[owner])).rows[0];
@@ -98,7 +112,7 @@ export class Repositories {
         if(p.step!==null&&p.step>s.steps)throw new RepoError('INVALID_INPUT');
       }
       try {
-        return (await c.query('INSERT INTO lego.jobs(id,owner_id,model_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release,account_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release,admission?.accountRevision??null])).rows[0];
+        return (await c.query('INSERT INTO lego.jobs(id,owner_id,model_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release,account_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release,accountRevision])).rows[0];
       }catch(e){return conflict(e);}
     });
   }

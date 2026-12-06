@@ -8,6 +8,7 @@ import { createTestAuth,type Principal } from './test-auth.js';
 import {FileError} from './files/errors.js';
 import {uploadShape,type Transfers} from './files/transfer.js';
 import type {ModalAccounts} from './modal/accounts.js';
+import {ModalError} from './modal/credentials.js';
 import type {SignedDownloads} from './files/signed-download.js';
 
 const uuid=z.string().uuid();
@@ -18,7 +19,7 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
   const owner=principal.ownerId;
   const safe=async(work:()=>Promise<unknown>)=>{
     try {const result=await work();return result===null?fail('NOT_FOUND'):ok(result);}
-    catch(e) {return fail(e instanceof FileError||e instanceof RepoError?e.code:'DB_UNAVAILABLE');}
+    catch(e) {return fail(e instanceof FileError||e instanceof RepoError||e instanceof ModalError?e.code:'DB_UNAVAILABLE');}
   };
   server.registerTool('lego_check_renderer',{
     description:'Report available service capabilities; no render or Modal job is started.',
@@ -58,10 +59,16 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     server.registerTool('lego_delete_model',{description:'Delete a model and its results; explicit user confirmation required. Active/uncertain jobs block deletion. Minimal idempotency receipts remain.',inputSchema:{modelId:uuid,confirmDelete:z.literal(true)},annotations:destructive},async({modelId})=>write(()=>lifecycle.deleteModel(owner,modelId)));
     server.registerTool('lego_delete_artifact',{description:'Delete a private result after explicit user confirmation. Active/uncertain jobs block deletion.',inputSchema:{artifactId:uuid,confirmDelete:z.literal(true)},annotations:destructive},async({artifactId})=>write(()=>lifecycle.deleteArtifact(owner,artifactId)));
   }
-  if(modal)server.registerTool('lego_modal_status',{
+  if(modal){
+  server.registerTool('lego_modal_status',{
     description:'Read your personal Modal connection status. Credentials can only be managed in private browser settings. No sandbox or job starts.',
     inputSchema:{},annotations:readOnly
   },async()=>safe(()=>modal.status(owner)));
+  server.registerTool('lego_check_modal_app',{
+    description:'Perform a live, read-only lookup of the configured Modal app using your verified personal account. No app, image, sandbox or job is created. This does not prove that a render can start.',
+    inputSchema:{},annotations:{...readOnly,openWorldHint:true}
+  },async()=>safe(()=>modal.checkApp(owner)));
+  }
   if(downloads&&principal.oauthGrant){
     server.registerTool('lego_get_download_link',{
       description:'Create a private short-lived HTTPS download link for one owned model or artifact. Only when the user requests a download. Anyone possessing this link may download that exact file for up to 10 minutes; do not share, log or persist the link. Return it directly to the user. No rendering, mutation of file data or Modal job.',

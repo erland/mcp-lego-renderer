@@ -4,25 +4,30 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ModalError,parseCredentials,type ModalCredentials} from './credentials.js';
+import {modalAppName} from './app.js';
 
 // Child isolates credentials from process-global Modal configuration and SDK logs.
 // No production fallback to env tokens or shared profile.
-export async function verifyModal(credentials:ModalCredentials):Promise<void>{
+export const verifyModal=(credentials:ModalCredentials)=>verify(credentials);
+export const verifyModalApp=(credentials:ModalCredentials,name:string)=>verify(credentials,modalAppName(name));
+async function verify(credentials:ModalCredentials,name?:string):Promise<void>{
+  const event=name===undefined?'modal_verification':'modal_app_verification';
+  const error=name===undefined?'MODAL_VERIFICATION_FAILED':'MODAL_APP_UNAVAILABLE';
   const token=parseCredentials(credentials);
   const home=await mkdtemp(join(tmpdir(),'lego-modal-verify-'));
   try{
-    const child=spawn(process.execPath,[fileURLToPath(new URL('./verify-child.js',import.meta.url))],{
+    const child=spawn(process.execPath,[fileURLToPath(new URL('./verify-child.js',import.meta.url)),...(name===undefined?[]:[name])],{
       cwd:home,env:{HOME:home,MODAL_CONFIG_PATH:join(home,'empty.toml'),PATH:'/usr/bin:/bin',LANG:'C.UTF-8'},stdio:['pipe','ignore','ignore']
     });
     const started=performance.now();
-    console.info(JSON.stringify({event:'modal_verification_started'}));
+    console.info(JSON.stringify({event:event+'_started'}));
     await new Promise<void>((resolve,reject)=>{
       let outcome='child_failed',finished=false;
       const finish=(result:string)=>{
         if(finished)return;
         finished=true;clearTimeout(timer);
-        console.info(JSON.stringify({event:'modal_verification_finished',outcome:result,durationMs:Math.round(performance.now()-started)}));
-        if(result==='success')resolve();else reject(new ModalError('MODAL_VERIFICATION_FAILED'));
+        console.info(JSON.stringify({event:event+'_finished',outcome:result,durationMs:Math.round(performance.now()-started)}));
+        if(result==='success')resolve();else reject(new ModalError(error));
       };
       const timer=setTimeout(()=>{outcome='timeout';child.kill('SIGKILL');},15000);
       child.once('error',()=>finish('spawn_failed'));
@@ -30,6 +35,6 @@ export async function verifyModal(credentials:ModalCredentials):Promise<void>{
       child.stdin.on('error',()=>{outcome='stdin_failed';child.kill('SIGKILL');});
       child.stdin.end(JSON.stringify(token));
     });
-  }catch{throw new ModalError('MODAL_VERIFICATION_FAILED');}
+  }catch{throw new ModalError(error);}
   finally{await rm(home,{recursive:true,force:true}).catch(()=>{});}
 }

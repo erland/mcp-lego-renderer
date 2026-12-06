@@ -1,5 +1,6 @@
 import {ModalClient} from 'modal';
 import {parseCredentials} from './credentials.js';
+import {lookupModalApp,modalAppName} from './app.js';
 
 // Fixed read-only verifier subprocess. No user-controlled endpoint, script or CLI args.
 async function main(){
@@ -11,9 +12,11 @@ async function main(){
   finally{raw.fill(0);for(const chunk of chunks)chunk.fill(0);}
   const client=new ModalClient({tokenId:credentials.tokenId,tokenSecret:credentials.tokenSecret,timeoutMs:10000,maxRetries:0});
   try{
-    // Force an authenticated list RPC (not a local profile setting).
+    // Force an authenticated list or app lookup RPC (not a local profile setting).
     // No application, image, function, sandbox, or other compute resource is created.
-    for await(const _ of client.environments.objects.list()){break;}
+    if(process.argv.length===3)await lookupModalApp(client,modalAppName(process.argv[2]));
+    else if(process.argv.length===2){for await(const _ of client.environments.objects.list()){break;}}
+    else throw Error('Invalid verifier operation');
   }finally{client.close();}
 }
 main().catch(()=>{process.exitCode=1;});

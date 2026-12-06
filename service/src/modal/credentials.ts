@@ -1,7 +1,7 @@
 import {createCipheriv,createDecipheriv,createHmac,randomBytes} from 'node:crypto';
 import {z} from 'zod';
 
-export type ModalErrorCode='INVALID_CREDENTIALS'|'MODAL_NOT_CONNECTED'|'MODAL_VERIFICATION_FAILED'|'MODAL_INTEGRITY_FAILED'|'MODAL_ACCOUNT_CONFLICT'|'RESOURCE_LIMIT';
+export type ModalErrorCode='INVALID_CREDENTIALS'|'MODAL_NOT_CONNECTED'|'MODAL_VERIFICATION_FAILED'|'MODAL_APP_UNAVAILABLE'|'MODAL_APP_CHECK_UNAVAILABLE'|'MODAL_INTEGRITY_FAILED'|'MODAL_ACCOUNT_CONFLICT'|'RESOURCE_LIMIT';
 export class ModalError extends Error {
   constructor(readonly code:ModalErrorCode){super(code);}
 }

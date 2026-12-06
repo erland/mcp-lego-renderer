@@ -18,3 +18,7 @@
 | Worker/Modal-kedja, PNG, PDF | Inte körd | Admission/dispatch av. Inga debiterbara Modal-jobb. |
 
 Tidigare HTTP 415 vid MCP probe är inte en observerad blockerare efter korrekt redirectkonfiguration. Ingen onödig auth-ombyggnad. DEV-012B-WEB-UI-01 ska verifieras i CI/WebKit och därefter i verklig drift efter ägarens separata release. Testmodell ska behållas för återläsning, omstart och senare uttryckligt godkända jobb. DEV-012B och DEV-012C är inte kompletta.
+
+## Första renderingsförsöket och återläsning, ägarrapporterad
+
+Ägaren uppger att aktiverings-/statuskontroller fungerade och ett uttryckligen beställt iso-jobb 512x512 köades, startades och misslyckades efter 644 ms; `failed`, `terminal`, `RENDER_FAILED`, `artifactIds: []`, 1 jobb/24 h, 0 aktiva, 0 artefaktbytes. Job-worker-loggen i Coolify var tom. Faktisk sandbox-create, image-import, debitering och grundorsak är inte verifierade. Inga automatiska omkörningar. Samma test bekräftar att `lego_get_model_source` returnerade originalets LDraw-text (2 delar, 2 steg), så verktyget har rapporterad liveacceptans; ingen ny implementation behövs. Byte-hash från återhämtad text har inte separat redovisats i detta test. PR #13 fem CI-runs PASS, se work-status; signed-download liveacceptans fortfarande separat.
