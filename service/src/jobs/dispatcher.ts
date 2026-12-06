@@ -25,7 +25,7 @@ export class Dispatcher{
     stop?.addEventListener('abort',halt,{once:true});
     if(stop?.aborted)halt();
     const timer=setTimeout(()=>abort.abort('TIMEOUT'),this.budgetMs);
-    let accountRevision:string|undefined,checking=false;
+    let accountRevision:string|undefined,checking=false,controllerOwnsStage=false;
     const check=async()=>{
       if(checking||abort.signal.aborted)return;
       checking=true;
@@ -52,7 +52,9 @@ export class Dispatcher{
       };
       await phase('preflight');
       jobDiagnostic(j.id,stage,'success',stageStart);
+      controllerOwnsStage=true;
       const output=await this.controller.execute(j,model.data,account.credentials,abort.signal,phase);
+      controllerOwnsStage=false;
       stage='artifact_publication';fallback='ARTIFACT_PUBLICATION_FAILED';stageStart=performance.now();jobDiagnostic(j.id,stage,'started',stageStart);
       await phase('cleanup');
       // Atomically publish verified metadata and complete the still-current, uncancelled claim.
@@ -65,7 +67,7 @@ export class Dispatcher{
       // run may be terminal only when cleanup has already succeeded.
       if(e instanceof Error&&e.message==='INTEGRITY_FAILED')code='INTEGRITY_FAILED';
       // Controller failures already have a precise stage event. Do not mislabel them as account failures.
-      if(stage!=='modal_account'||!(e instanceof DispatchFailure))jobDiagnostic(j.id,stage,'failure',stageStart,code);
+      if(!controllerOwnsStage)jobDiagnostic(j.id,stage,'failure',stageStart,code);
       const state=code==='NEEDS_RECOVERY'?'needs_recovery':code==='CANCELLED'?'cancelled':'failed';
       const finishStart=performance.now();jobDiagnostic(j.id,'job_finish','started',finishStart);
       try{const actual=await this.queue.finish(j,state,code);jobDiagnostic(j.id,'job_finish','success',finishStart);jobEvent(j.id,'lego_job_finished',started,actual,actual==='cancelled'?'CANCELLED':actual==='needs_recovery'?'NEEDS_RECOVERY':code);return {state:actual,jobId:j.id};}
