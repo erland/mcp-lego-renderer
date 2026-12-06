@@ -13,7 +13,7 @@ export type Phase='creating'|'transferring'|'rendering'|'collecting'|'cleanup';
 
 type Client=ModalTransport;
 type Factory=TransportFactory;
-const defaultFactory:Factory=c=>new PythonModalClient(c);
+const defaultFactory:Factory=(c,jobId)=>new PythonModalClient(c,undefined,undefined,jobId);
 type Sandbox=Awaited<ReturnType<Client['sandboxes']['create']>>;
 export function abortCode(signal:AbortSignal):SafeCode{
   return ['CANCELLED','TIMEOUT','ACCOUNT_CHANGED','DB_UNAVAILABLE'].includes(signal.reason)?signal.reason:'CANCELLED';
@@ -62,7 +62,7 @@ export class ModalController {
       if(!source.length||source.length>8*1024*1024||sha256(source)!==job.source_sha256)throw new DispatchFailure('INTEGRITY_FAILED');
       if(signal.aborted)throw new DispatchFailure(abortCode(signal));
       next('modal_client','MODAL_CLIENT_FAILED');
-      client=this.factory(credentials);
+      client=this.factory(credentials,job.id);
       next('modal_app_ensure','MODAL_APP_UNAVAILABLE');
       const app=await bounded(client.apps.fromName(this.appName,{createIfMissing:true}),signal);
       next('image_reference','IMAGE_REFERENCE_FAILED');

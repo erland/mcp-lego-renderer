@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {z} from 'zod';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {writeFile,readFile,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -15,10 +16,30 @@ export interface ModalTransport{
   sandboxes:{create(app:unknown,image:unknown,opts:SandboxOptions):Promise<Sandbox>};
   close():void;
 }
-export type TransportFactory=(credentials:ModalCredentials)=>ModalTransport;
+export type TransportFactory=(credentials:ModalCredentials,jobId?:string)=>ModalTransport;
 type Pending={op:string;resolve:(value:unknown)=>void;reject:(error:Error)=>void};
 const failure=()=>new Error('MODAL_PYTHON_OPERATION_FAILED');
 const reasons=new Set(['permission','not_found','invalid','timeout','quota','sdk','process_exit','protocol']);
+const exceptionType=z.enum(["FileNotFoundError","PermissionError","NotADirectoryError","IsADirectoryError","OSError","ValueError","TypeError","RuntimeError","TimeoutError","ConnectionError","NotFoundError","ServiceError","SandboxFilesystemError","SandboxFilesystemNotFoundError","SandboxFilesystemPermissionError","SandboxFilesystemNotADirectoryError","SandboxFilesystemIsADirectoryError","SandboxFilesystemFileTooLargeError","SandboxTerminatedError","SandboxTimeoutError","ExecTimeoutError","PermissionDeniedError","AuthError","InvalidError","ResourceExhaustedError","ExecutionError","InternalError","InternalFailure","ClientClosed","UnimplementedError","FilesystemExecutionError","GRPCError","OtherError"]);
+const exceptionTypes=z.array(exceptionType).min(1).max(4);
+const diagnosticReason=z.enum(['permission','not_found','invalid','timeout','quota','sdk']);
+const idNumber=z.number().int().min(0).max(4294967295);
+const exitCode=z.number().int().min(-255).max(255);
+const when=z.enum(['before_upload','after_upload_error']);
+const fields={reason:diagnosticReason,exceptionTypes};
+const diagnosticSchema=z.discriminatedUnion('kind',[
+  z.object({kind:z.literal('local_source'),readable:z.literal(true),regular:z.literal(true),bytes:z.number().int().min(1).max(8*1024*1024),uid:idNumber,gid:idNumber}),
+  z.object({kind:z.literal('sandbox_poll'),when,state:z.enum(['running','terminated']),exitCode:exitCode.optional()}),
+  z.object({kind:z.literal('remote_probe'),uid:idNumber,gid:idNumber,targetDirectory:z.boolean(),targetSymlink:z.boolean(),targetWritable:z.boolean(),targetFileExists:z.boolean(),helperExists:z.boolean(),helperRegular:z.boolean(),helperExecutable:z.boolean(),writeProbe:z.boolean()}),
+  z.object({kind:z.literal('probe_error'),probe:z.enum(['before_upload','after_upload_error','remote']),...fields}),
+  z.object({kind:z.literal('probe_exit'),exitCode}),
+  z.object({kind:z.literal('upload_error'),step:z.enum(['local_source','sdk_copy']),...fields})
+]);
+/** A second allowlist at the process boundary; never forward raw remote output. */
+export function sanitizedModalDiagnostic(value:unknown){
+  const result=diagnosticSchema.safeParse(value);
+  return result.success?result.data:undefined;
+}
 const script=fileURLToPath(new URL('../../modal_controller.py',import.meta.url));
 /** One private subprocess per claim; no inherited DB/OAuth/Modal profile secrets.
  *  Only small control JSON crosses pipes. Model and artifacts use SDK file copy.
@@ -32,7 +53,7 @@ export class PythonModalClient implements ModalTransport{
   private stopping=false;
   private closed=false;
   private buffer='';
-  constructor(credentials:ModalCredentials,python='/opt/modal/bin/python',runner=script){
+  constructor(credentials:ModalCredentials,python='/opt/modal/bin/python',runner=script,private readonly jobId?:string){
     this.child=spawn(python,['-I','-u',runner,this.dir],{
       env:{PATH:'/usr/bin:/bin',HOME:this.dir,XDG_CONFIG_HOME:this.dir,MODAL_CONFIG_PATH:join(this.dir,'empty.toml'),
         MODAL_TOKEN_ID:credentials.tokenId,MODAL_TOKEN_SECRET:credentials.tokenSecret,MODAL_FUNCTION_RUNTIME:'gvisor',
@@ -55,12 +76,18 @@ export class PythonModalClient implements ModalTransport{
         try{
           const reply=JSON.parse(line);
           if(typeof reply.cleanup==='boolean'){this.cleanup=reply.cleanup;continue;}
+          if(Object.hasOwn(reply,'diagnostic')){
+            const diagnostic=sanitizedModalDiagnostic(reply.diagnostic);
+            if(diagnostic&&this.pending?.op==='upload')console.info(JSON.stringify({event:'lego_modal_diagnostic',jobId:this.jobId,...diagnostic}));
+            continue;
+          }
           const p=this.pending;this.pending=undefined;
           if(!p)throw failure();
           if(reply.ok===true)p.resolve(reply.value);
           else{
             const reason=reasons.has(reply.reason)?reply.reason:'protocol';
-            console.info(JSON.stringify({event:'lego_modal_operation',operation:p.op,reason}));
+            const types=exceptionTypes.safeParse(reply.exceptionTypes);
+            console.info(JSON.stringify({event:'lego_modal_operation',jobId:this.jobId,operation:p.op,reason,...(types.success?{exceptionTypes:types.data}:{})}));
             p.reject(failure());
           }
         }catch{this.reject();this.close();return;}

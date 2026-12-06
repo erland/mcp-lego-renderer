@@ -16,6 +16,12 @@ class Streams:
     PIPE = "pipe"
     DEVNULL = "ignore"
 
+class NotFoundError(Exception):
+    pass
+
+class ServiceError(Exception):
+    pass
+
 class FakeSDK:
     def __init__(self, mode):
         self.mode = mode
@@ -44,7 +50,20 @@ class FakeSDK:
             raise RuntimeError("private provider details")
         return self
 
+    def poll(self):
+        return 0 if self.mode == "terminated" else None
+
     def exec(self, *cmd, **opts):
+        if cmd[:2] == ("/usr/bin/python3", "-c"):
+            assert cmd[2] == controller.REMOTE_PROBE
+            assert opts["timeout"] == 10 and opts["stderr"] == Streams.DEVNULL
+            report = dict.fromkeys(controller.REMOTE_FLAGS, True)
+            report.update(uid=0,gid=0,targetFileExists=False,targetSymlink=False,
+                          private="private provider details")
+            if self.mode == "probe_error":
+                raise RuntimeError("private provider details")
+            self.stdout = io.StringIO(json.dumps(report))
+            return self
         assert cmd[:3] == ("/usr/bin/python3", "-m", "renderer.modal_io")
         assert opts["stderr"] == Streams.DEVNULL and opts["workdir"] == "/app"
         self.stdout = io.StringIO("{}")
@@ -56,6 +75,11 @@ class FakeSDK:
     def copy_from_local(self, local, remote):
         if self.mode == "upload":
             raise PermissionError("private provider details")
+        if self.mode in ("not_found", "terminated"):
+            try:
+                raise ServiceError("private provider details")
+            except ServiceError:
+                raise NotFoundError("private provider details") from None
         self.files[remote] = Path(local).read_bytes()
 
     def copy_to_local(self, remote, local):
@@ -74,7 +98,8 @@ class Tests(unittest.TestCase):
         source = b"0 test\r\n" + bytes(range(256))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root/"source.mpd").write_bytes(source)
+            if mode != "missing_local":
+                (root/"source.mpd").write_bytes(source)
             calls = [
                 {"op":"app","name":"lego-renderer"},
                 {"op":"image","image":"ghcr.io/example/worker@sha256:"+"a"*64},
@@ -98,25 +123,61 @@ class Tests(unittest.TestCase):
         self.assertEqual(sdk.created,1)
         self.assertEqual(sdk.terminated,1)
         self.assertEqual(result,source)
-        self.assertTrue(all(r["ok"] for r in replies[:-1]))
+        self.assertTrue(all(r["ok"] for r in replies[:-1] if "diagnostic" not in r))
+        diagnostics = [r["diagnostic"] for r in replies if "diagnostic" in r]
+        self.assertEqual([r["kind"] for r in diagnostics], ["local_source","sandbox_poll","remote_probe"])
+        self.assertTrue(diagnostics[2]["writeProbe"])
+        self.assertNotIn("private", diagnostics[2])
         self.assertEqual(replies[-1],{"cleanup":True})
 
     def test_upload_and_ambiguous_cleanup(self):
         for mode,reason,cleanup in [("upload","permission",True),("create","sdk",False)]:
             sdk,replies,_,result=self.invoke(mode)
             self.assertIsNone(result)
-            self.assertEqual(replies[-2],{"ok":False,"reason":reason})
+            self.assertEqual(replies[-2]["ok"],False)
+            self.assertEqual(replies[-2]["reason"],reason)
             self.assertEqual(replies[-1],{"cleanup":cleanup})
             self.assertEqual(sdk.terminated,int(cleanup))
         _,replies,_,_=self.invoke("cleanup")
         self.assertEqual(replies[-1],{"cleanup":False})
+
+    def test_not_found_context_and_lifecycle(self):
+        for mode, state in [("not_found","running"),("terminated","terminated")]:
+            sdk,replies,_,result = self.invoke(mode)
+            self.assertIsNone(result)
+            events = [r["diagnostic"] for r in replies if "diagnostic" in r]
+            self.assertEqual(events[-2], {"kind":"upload_error","step":"sdk_copy",
+                "reason":"not_found","exceptionTypes":["NotFoundError","ServiceError"]})
+            self.assertEqual(events[-1]["when"],"after_upload_error")
+            self.assertEqual(events[-1]["state"],state)
+            self.assertEqual(replies[-1],{"cleanup":True})
+            self.assertEqual(sdk.terminated,1)
+
+    def test_local_failure_and_probe_failure(self):
+        sdk,replies,_,result = self.invoke("missing_local")
+        self.assertIsNone(result)
+        events = [r["diagnostic"] for r in replies if "diagnostic" in r]
+        self.assertEqual(events,[{"kind":"upload_error","step":"local_source",
+            "reason":"not_found","exceptionTypes":["FileNotFoundError"]}])
+        self.assertFalse(sdk.files)
+        self.assertEqual(replies[-1],{"cleanup":True})
+        _,replies,source,result = self.invoke("probe_error")
+        self.assertEqual(source,result)
+        self.assertTrue(any(r.get("diagnostic",{}).get("kind")=="probe_error" for r in replies))
+
+    def test_unknown_exception_type_not_forwarded(self):
+        class PrivateAccountToken(Exception):
+            pass
+        self.assertEqual(controller.exception_types(PrivateAccountToken("private provider details")),
+                         ["OtherError"])
 
     def test_allowlist(self):
         for req in ({"op":"download","name":"../source.mpd"},
                     {"op":"exec","cmd":["sh","-c","id"],"capture":False}):
             _,replies,_,result=self.invoke("ok",req)
             self.assertIsNone(result)
-            self.assertEqual(replies[-2],{"ok":False,"reason":"invalid"})
+            self.assertEqual(replies[-2]["ok"],False)
+            self.assertEqual(replies[-2]["reason"],"invalid")
             self.assertEqual(replies[-1],{"cleanup":True})
 
 if __name__ == "__main__":
