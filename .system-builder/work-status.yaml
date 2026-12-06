@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-SOURCE-SIMPLIFY-01
-in_progress: DEV-012B-SOURCE-SIMPLIFY-01
+selected_step: DEV-012B-OAUTH-ORIGIN-01
+in_progress: DEV-012B-OAUTH-ORIGIN-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -23,6 +23,7 @@ completed_steps:
 - DEV-012B-CI-OPT-01
 - DEV-012B-STORAGE-SIMPLIFY-01
 - DEV-012B-CI-DEDUP-01
+- DEV-012B-SOURCE-SIMPLIFY-01
 verification:
   planning_handoff:
     status: PASS
@@ -401,7 +402,11 @@ verification:
     source_collection_gate: UNCHANGED
     image_release_required_for_ci_change: false
   dev012b_source_simplify_01:
-    status: REPAIR_PENDING_CI
+    status: COMPLETE
+    repaired_verified_head_sha: 50a796418e3a2b703491a77d82672f254a303c2c
+    repaired_verified_tree_sha: 0ca44360c8b187c62d2a30c178bea8977b07c71d
+    repaired_pr_run_ids: [47614049010, 47614049020, 47614049016, 47614049007, 47614049012]
+    completion_scope: technical CI; live release acceptance separate
     prior_verified_head_sha: c61d836eab58f0c46e936cd60a4c60e90d13134b
     prior_verified_tree_sha: 61ca0e7c7e69d57b815d7cd37bee01b91000b549
     prior_pr_run_ids: [47497453895, 47497453908, 47497453940, 47497453898, 47497453948]
@@ -418,10 +423,15 @@ verification:
     manual_full_collection: REMOVED
     live_source_publication: NOT_PERFORMED
     live_release_authorized: false
+  dev012b_oauth_origin_01:
+    status: PENDING_CI
+    scope: exact HTTPS URI plus canonical HTTPS origin; exact client binding and policy epoch unchanged
+    db_migration: NOT_REQUIRED
+    live_release_authorized: false
 next:
-  recommended: DEV-012B-SOURCE-SIMPLIFY-01
+  recommended: DEV-012B-OAUTH-ORIGIN-01
 execution:
-  next_action: DEV-012B-SOURCE-SIMPLIFY-01
+  next_action: DEV-012B-OAUTH-ORIGIN-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -502,9 +512,13 @@ steps:
     dependencies:
     - DEV-012B-STORAGE-SIMPLIFY-01
   DEV-012B-SOURCE-SIMPLIFY-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-CI-DEDUP-01
+  DEV-012B-OAUTH-ORIGIN-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-SOURCE-SIMPLIFY-01
   DEV-012B:
     status: PENDING
     dependencies:
@@ -515,6 +529,7 @@ steps:
     - DEV-012B-STORAGE-SIMPLIFY-01
     - DEV-012B-CI-DEDUP-01
     - DEV-012B-SOURCE-SIMPLIFY-01
+    - DEV-012B-OAUTH-ORIGIN-01
   DEV-012C:
     status: PENDING
     dependencies:
