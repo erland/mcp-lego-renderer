@@ -1,6 +1,6 @@
 schema_version: 1
 project: mcp-lego-renderer
-mode: CREATE
+mode: IMPROVE
 complexity: medium
 source_mode: github
 language:

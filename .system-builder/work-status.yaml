@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
-mode: CREATE
+mode: IMPROVE
 status: in_progress
-selected_step: DEV-012C-REPAIR-03
-in_progress: DEV-012C-REPAIR-03
+selected_step: IMP-001A
+in_progress: IMP-001A
 completed_steps:
 - DEV-001
 - DEV-002
@@ -30,6 +30,11 @@ completed_steps:
 - DEV-012B-DOWNLOAD-01
 - DEV-012C-REPAIR-01
 - DEV-012C-REPAIR-02
+- DEV-012C-REPAIR-03
+- DEV-012C-REPAIR-04
+- DEV-012C-REPAIR-05
+- DEV-012C-REPAIR-06
+- DEV-012C-REPAIR-07
 verification:
   planning_handoff:
     status: PASS
@@ -498,18 +503,83 @@ verification:
     paid_retry_authorized: false
     live_release_authorized: false
   dev012c_repair_03:
-    status: PENDING_CI
-    blocker: OWNER_REPORTED_MODEL_TRANSFER_FAILED_AFTER_320_MS
-    scope: replace provider filesystem helper with bounded binary exec streams, separate write/verify/read diagnostics
-    root_cause: FILESYSTEM_HELPER_OR_INPUT_CHECK_NOT_YET_PROVEN
-    live_sandbox_cleanup: PASS_OWNER_LOG_REPORTED
-    migration: NOT_REQUIRED
-    paid_retry_authorized: false
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 16
+    verified_head_sha: f175b2703fde3b0ba0db3298223964a8764081fb
+    merged_main_sha: 87e19a4110ef69727a1893f58f6fd2b2a3709a0d
+    pr_run_ids: [47659199649, 47659199656, 47659199641, 47659199650, 47659199714]
+    scope: "Trusted binary exec transport; superseded by REPAIR-04; live transfer still failed"
+    evidence: docs/dev-012c-repair-03.md
     live_release_authorized: false
+    paid_retry_authorized: false
+  dev012c_repair_04:
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 17
+    verified_head_sha: 7fec02198bab8fc52f22e0b31f6d205d4bca833e
+    merged_main_sha: ec79e64798ab6b805503554451193d4e8058849d
+    pr_run_ids: [47673273266, 47673273257, 47673273287, 47673273216, 47673273217]
+    scope: "Pinned Python Modal 1.4.1 transport and reviewed dependency inventory; live transfer still failed"
+    evidence: docs/dev-012c-repair-04.md
+    live_release_authorized: false
+    paid_retry_authorized: false
+  dev012c_repair_05:
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 18
+    verified_head_sha: 030bc7f3a7f051d75225ceee6d5852460996d9fa
+    merged_main_sha: 626c4a619a0b7d7e1db11a66ac7a84a876e14043
+    pr_run_ids: [47677062076, 47677062152, 47677062047, 47677062057, 47677062042]
+    scope: "Sanitized lifecycle diagnostics; confirmed sandbox exit 2"
+    evidence: docs/dev-012c-repair-05.md
+    live_release_authorized: false
+    paid_retry_authorized: false
+  dev012c_repair_06:
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 19
+    verified_head_sha: 9663676b520cb9873938b676f205eeedc33ea71f
+    merged_main_sha: e7669952ae3779c93155a9b9e01540533c9b3788
+    pr_run_ids: [47689358411, 47689358462, 47689358412, 47689358467, 47689358383]
+    scope: "Clear inherited ENTRYPOINT; live PNG completed"
+    evidence: docs/dev-012c-repair-06.md
+    live_release_authorized: false
+    paid_retry_authorized: false
+  dev012c_repair_07:
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 20
+    verified_head_sha: 8a053438066ff11ae2d98befb3d830931f54306a
+    merged_main_sha: 52f800cb13643772492f31e49e542f29b2dfb607
+    pr_run_ids: [47706743530, 47706743271, 47706743343, 47706743249, 47706743290]
+    scope: "DB pool disconnect recovery, restart policy; live deployment unverified"
+    evidence: docs/dev-012c-repair-07.md
+    live_release_authorized: false
+    paid_retry_authorized: false
+  reconciled_main:
+    status: PASS
+    verified_merge_sha: 52f800cb13643772492f31e49e542f29b2dfb607
+    push_run_ids: [47708065226, 47708065157, 47708065230, 47708065304, 47708065249]
+  live_acceptance:
+    status: PENDING_OWNER_TEST
+    png_job: a1391d17-065e-40d6-83cb-392006b7feff
+    png_status: PASS_MCP
+    at01_job: ff0f025b-0197-441c-8296-6d4bd6182a36
+    at01_status: QUEUED
+    repair07_live_deployment: UNVERIFIED
+    evidence: docs/live-acceptance-status.md
+  imp001a:
+    status: PENDING_CI
+    scope: state reconciliation, plan and image size measurement only
+    baseline_source_sha: 52f800cb13643772492f31e49e542f29b2dfb607
+    evidence: docs/imp-001-image-optimization.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
-  recommended: DEV-012C-REPAIR-03
+  recommended: IMP-001A
 execution:
-  next_action: DEV-012C-REPAIR-03
+  next_action: IMP-001A
 steps:
   DEV-001:
     status: COMPLETE
@@ -632,15 +702,57 @@ steps:
     dependencies:
     - DEV-012C-REPAIR-01
   DEV-012C-REPAIR-03:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012C-REPAIR-02
+  DEV-012C-REPAIR-04:
+    status: COMPLETE
+    dependencies:
+    - DEV-012C-REPAIR-03
+  DEV-012C-REPAIR-05:
+    status: COMPLETE
+    dependencies:
+    - DEV-012C-REPAIR-04
+  DEV-012C-REPAIR-06:
+    status: COMPLETE
+    dependencies:
+    - DEV-012C-REPAIR-05
+  DEV-012C-REPAIR-07:
+    status: COMPLETE
+    dependencies:
+    - DEV-012C-REPAIR-06
   DEV-012C:
     status: PENDING
     dependencies:
     - DEV-012B
-    - DEV-012C-REPAIR-03
+    - DEV-012C-REPAIR-07
   DEV-013:
     status: PENDING
     dependencies:
     - DEV-012
+
+  IMP-001A:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012C-REPAIR-07
+  IMP-001B:
+    status: PENDING
+    dependencies:
+    - IMP-001A
+    - DEV-012C
+  IMP-001C:
+    status: PENDING
+    dependencies:
+    - IMP-001B
+  IMP-001D:
+    status: PENDING
+    dependencies:
+    - IMP-001C
+  IMP-001E:
+    status: PENDING
+    dependencies:
+    - IMP-001D
+  IMP-001F:
+    status: PENDING
+    dependencies:
+    - IMP-001E
