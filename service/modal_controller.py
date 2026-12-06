@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import stat
 import sys
 
 ROOT = "/tmp/lego-job"
@@ -33,6 +34,117 @@ def reason(exc):
     if isinstance(exc, (ValueError, TypeError)):
         return "invalid"
     return "sdk"
+
+# Only literal class names cross the diagnostics boundary. Modal can suppress
+# the original exception using "from None"; its context still exists.
+ERROR_TYPES = set(["FileNotFoundError","PermissionError","NotADirectoryError","IsADirectoryError","OSError","ValueError","TypeError","RuntimeError","TimeoutError","ConnectionError","NotFoundError","ServiceError","SandboxFilesystemError","SandboxFilesystemNotFoundError","SandboxFilesystemPermissionError","SandboxFilesystemNotADirectoryError","SandboxFilesystemIsADirectoryError","SandboxFilesystemFileTooLargeError","SandboxTerminatedError","SandboxTimeoutError","ExecTimeoutError","PermissionDeniedError","AuthError","InvalidError","ResourceExhaustedError","ExecutionError","InternalError","InternalFailure","ClientClosed","UnimplementedError","FilesystemExecutionError","GRPCError"])
+
+def exception_types(exc):
+    chain = []
+    seen = set()
+    while exc is not None and id(exc) not in seen and len(chain) < 4:
+        seen.add(id(exc))
+        name = type(exc).__name__
+        chain.append(name if name in ERROR_TYPES else "OtherError")
+        exc = exc.__cause__ or exc.__context__
+    return chain
+
+def diagnostic(emit, kind, **fields):
+    emit({"diagnostic": {"kind": kind, **fields}})
+
+def poll_diagnostic(sandbox, emit, when):
+    try:
+        code = sandbox.poll()
+        if code is None:
+            diagnostic(emit, "sandbox_poll", when=when, state="running")
+        elif type(code) is int and -255 <= code <= 255:
+            diagnostic(emit, "sandbox_poll", when=when, state="terminated", exitCode=code)
+        else:
+            raise ValueError()
+    except Exception as exc:
+        diagnostic(emit, "probe_error", probe=when, reason=reason(exc), exceptionTypes=exception_types(exc))
+
+# Fixed data-free command. No directory listing, arbitrary path or raw output.
+REMOTE_PROBE = r"""
+import json, os, tempfile
+from pathlib import Path
+root = Path('/tmp/lego-job/in')
+helper = Path('/__modal/.bin/modal-sandbox-fs-tools')
+result = {
+    'uid': os.geteuid(), 'gid': os.getegid(),
+    'targetDirectory': root.is_dir(), 'targetSymlink': root.is_symlink(),
+    'targetWritable': os.access(root, os.W_OK | os.X_OK),
+    'targetFileExists': os.path.lexists(root / 'model.mpd'),
+    'helperExists': helper.exists(), 'helperRegular': helper.is_file(),
+    'helperExecutable': os.access(helper, os.X_OK),
+    'writeProbe': False,
+}
+fd = None
+path = None
+try:
+    if result['targetDirectory'] and not result['targetSymlink']:
+        fd, path = tempfile.mkstemp(prefix='.lego-probe-', dir=root)
+        result['writeProbe'] = os.write(fd, b'x') == 1
+except OSError:
+    pass
+finally:
+    if fd is not None:
+        os.close(fd)
+    if path is not None:
+        os.unlink(path)
+print(json.dumps(result, separators=(',', ':')))
+"""
+REMOTE_FLAGS = ("targetDirectory", "targetSymlink", "targetWritable",
+                "targetFileExists", "helperExists", "helperRegular",
+                "helperExecutable", "writeProbe")
+
+def remote_diagnostic(sandbox, stream_type, emit):
+    try:
+        proc = sandbox.exec("/usr/bin/python3", "-c", REMOTE_PROBE,
+                            stdout=stream_type.PIPE, stderr=stream_type.DEVNULL,
+                            timeout=10, workdir="/app")
+        output = proc.stdout.read()
+        code = proc.wait()
+        if code != 0:
+            diagnostic(emit, "probe_exit", exitCode=code if type(code) is int and -255 <= code <= 255 else -1)
+            return
+        if len(output) > 2048:
+            raise ValueError()
+        report = json.loads(output)
+        if not isinstance(report, dict):
+            raise ValueError()
+        fields = {}
+        for key in ("uid", "gid"):
+            if type(report.get(key)) is not int or not 0 <= report[key] <= 4294967295:
+                raise ValueError()
+            fields[key] = report[key]
+        for key in REMOTE_FLAGS:
+            if type(report.get(key)) is not bool:
+                raise ValueError()
+            fields[key] = report[key]
+        diagnostic(emit, "remote_probe", **fields)
+    except Exception as exc:
+        diagnostic(emit, "probe_error", probe="remote", reason=reason(exc), exceptionTypes=exception_types(exc))
+
+def upload_model(sandbox, source, stream_type, emit):
+    step = "local_source"
+    try:
+        fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            s = os.fstat(f.fileno())
+            if not stat.S_ISREG(s.st_mode) or not 1 <= s.st_size <= 8*1024*1024 or not f.read(1):
+                raise ValueError()
+            diagnostic(emit, "local_source", readable=True, regular=True, bytes=s.st_size,
+                       uid=os.geteuid(), gid=os.getegid())
+        step = "sdk_copy"
+        poll_diagnostic(sandbox, emit, "before_upload")
+        remote_diagnostic(sandbox, stream_type, emit)
+        sandbox.filesystem.copy_from_local(str(source), ROOT + "/in/model.mpd")
+    except Exception as exc:
+        diagnostic(emit, "upload_error", step=step, reason=reason(exc), exceptionTypes=exception_types(exc))
+        if step == "sdk_copy":
+            poll_diagnostic(sandbox, emit, "after_upload_error")
+        raise
 
 def create_sandbox(sdk, app, image, name):
     if not re.fullmatch(r"lego-[a-f0-9-]{36}", name):
@@ -97,9 +209,7 @@ def execute(sdk, folder, requests, emit, stream_type):
                     value = worker_exec(sandbox, stream_type, cmd, capture)
                 elif op == "upload" and sandbox is not None:
                     source = folder / "source.mpd"
-                    if source.is_symlink() or not source.is_file() or not 1 <= source.stat().st_size <= 8*1024*1024:
-                        raise ValueError()
-                    sandbox.filesystem.copy_from_local(str(source), ROOT + "/in/model.mpd")
+                    upload_model(sandbox, source, stream_type, emit)
                 elif op == "download" and sandbox is not None:
                     name = request["name"]
                     if name not in FILES or (folder / name).exists():
@@ -110,7 +220,7 @@ def execute(sdk, folder, requests, emit, stream_type):
                 emit({"ok": True, "value": value})
             except Exception as exc:
                 # The provider message, traceback and user data never leave the process.
-                emit({"ok": False, "reason": reason(exc)})
+                emit({"ok": False, "reason": reason(exc), "exceptionTypes": exception_types(exc)})
                 break
     except Cancelled:
         pass
