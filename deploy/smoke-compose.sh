@@ -88,6 +88,21 @@ bindings="$(docker inspect "$(dc ps -q mcp)" --format '{{json .HostConfig.PortBi
 # Profile is disabled: no renderer/dispatcher can start automatically.
 test -z "$(dc --profile dispatch ps -q job-worker)"
 dc exec -T mcp node dist/ops/health.js
+# Real API process regression: terminate idle connections, not the database or
+# container. The same process must recover without relying on restart policy.
+api_id="$(dc ps -q mcp)"
+api_restarts="$(docker inspect "$api_id" --format '{{.RestartCount}}')"
+api_started="$(docker inspect "$api_id" --format '{{.State.StartedAt}}')"
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d lego_test -Atc "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename='lego_runtime' AND datname='lego_test' AND state='idle'" > "$out/api-db-termination.txt"
+grep -qx t "$out/api-db-termination.txt"
+recovered=0
+for i in $(seq 1 30); do
+  if dc logs --no-color mcp | grep -F '"event":"lego_db_pool_error","service":"api","code":"57P01"' >/dev/null && dc exec -T mcp node dist/ops/health.js; then recovered=1; break; fi
+  sleep 1
+done
+test "$recovered" = 1
+test "$(docker inspect "$api_id" --format '{{.RestartCount}}')" = "$api_restarts"
+test "$(docker inspect "$api_id" --format '{{.State.StartedAt}}')" = "$api_started"
 test "$(docker inspect "$(dc ps -q mcp)" --format '{{range .Mounts}}{{if eq .Destination "/private"}}{{.Type}}:{{.Name}}{{end}}{{end}}')" = "volume:$volume"
 test "$(dc exec -T mcp stat -c '%u:%g %a' /private)" = "10001:10001 700"
 dc exec -T mcp node --input-type=module < deploy/seed-smoke.mjs | tee "$out/compose-seed.log"
@@ -191,4 +206,4 @@ dc rm -sf mcp migrate
 dc up -d --wait --wait-timeout 90 mcp
 dc exec -T mcp node dist/ops/health.js
 dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs
-printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"disabledDispatcher":true,"privateSharedStorage":true,"namedVolume":true,"storageMigration":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"
+printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"apiDbTerminationRecovery":true,"disabledDispatcher":true,"privateSharedStorage":true,"namedVolume":true,"storageMigration":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"

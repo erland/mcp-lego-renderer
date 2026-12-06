@@ -1,4 +1,4 @@
-import pg from 'pg';
+import {runtimePool} from './db-pool.js';
 import {dispatchDatabaseUrl} from './db-roles.js';
 import {modalAppName} from './modal/app.js';
 let startupStage:'configuration'|'release'|'database_storage'|'dispatch_loop'='configuration';
@@ -24,7 +24,7 @@ async function main(){
   const release=await resolveRelease(process.env);
   startupStage='database_storage';
   const db=dispatchDatabaseUrl(process.env);
-  const pool=new pg.Pool({connectionString:db,max:4,connectionTimeoutMillis:5000,statement_timeout:5000});
+  const pool=runtimePool({connectionString:db,max:4,connectionTimeoutMillis:5000,statement_timeout:5000},'dispatcher');
   const modalPool=pool;
   const stop=new AbortController();
   process.once('SIGINT',()=>stop.abort());process.once('SIGTERM',()=>stop.abort());

@@ -59,6 +59,8 @@ for name,svc in s.items():
 assert s["job-worker"]["depends_on"]["mcp"]["condition"]=="service_healthy"
 assert s["job-worker"]["environment"]["LEGO_ENABLE_MODAL_DISPATCH"]=="0"
 assert s["job-worker"]["profiles"]==["dispatch"]
+assert s["migrate"]["restart"]=="no"
+assert s["mcp"]["restart"]==s["job-worker"]["restart"]=="unless-stopped"
 assert s["mcp"]["healthcheck"]["test"]==["CMD","node","dist/ops/health.js"]
 assert s["mcp"]["expose"]==["3000"]
 PY
