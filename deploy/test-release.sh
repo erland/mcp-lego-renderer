@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/project/deploy" "$work/project/worker/output/deployment/distribution" "$work/bin"
-cp deploy/publish-images.sh deploy/check-pilot-approval.sh deploy/source-reuse-baseline.json "$work/project/deploy/"
+cp deploy/publish-images.sh deploy/check-pilot-approval.sh deploy/source-access-baseline.json "$work/project/deploy/"
 cp deploy/public-source.py "$work/project/deploy/public-source-real.py"
 # Explicitly fake the already-verified image/source build evidence and upstream
 # access in this registry fixture. Run the real index/asset verification gate;
@@ -18,7 +18,7 @@ spec=importlib.util.spec_from_file_location("public_source",Path(__file__).with_
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 assert sys.argv[1]=="verify"
 with patch.object(m,"current_evidence",return_value=(None,None,None,None,None)), \
-     patch.object(m,"compatible",return_value=True),patch.object(m,"verify_access"), \
+     patch.object(m,"compatible",return_value=True),patch.object(m,"verify_access",return_value="b"*64), \
      patch.object(m,"public_head"):
     m.verify_uploaded(Path(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],sys.argv[5])
 PY
@@ -26,7 +26,7 @@ cd "$work/project"
 git init -q
 git -c user.name=CI -c user.email=ci@example.test commit --allow-empty -qm fixture
 export GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_REPOSITORY=erland/mcp-lego-renderer GITHUB_EVENT_NAME=release
-export RELEASE_TAG=v0.5.2 RELEASE_REVISION="$GITHUB_SHA" GITHUB_REF=refs/tags/v0.5.2 GITHUB_ACTOR=erland GITHUB_TRIGGERING_ACTOR=erland
+export RELEASE_TAG=v9.8.7 RELEASE_REVISION="$GITHUB_SHA" GITHUB_REF=refs/tags/v9.8.7 GITHUB_ACTOR=erland GITHUB_TRIGGERING_ACTOR=erland
 export FAKE_LOG="$work/registry.log" FAKE_MODE=normal
 export PATH="$work/bin:$PATH"
 out=worker/output/deployment
@@ -40,16 +40,23 @@ names=("lego-api-dev011","lego-dispatch-dev011","lego-worker-dev004")
 (out/"security/scan-summary.json").write_text(json.dumps({"status":"NO_HIGH_CRITICAL_REPORTED","highCriticalTotal":0,"images":{n:{"imageId":img} for n in names}}))
 inv=out/"distribution/source-versions.tsv"
 inv.write_text("source\tversion\nacl\t2.3.2-1build1.1\nldview\t4.7\n")
-baseline_path=pathlib.Path("deploy/source-reuse-baseline.json")
+baseline_path=pathlib.Path("deploy/source-access-baseline.json")
 baseline=json.loads(baseline_path.read_text())
 baseline["sourceInventorySha256"]=hashlib.sha256(inv.read_bytes()).hexdigest()
 baseline_path.write_text(json.dumps(baseline))
-index={"status":"CORRESPONDING_SOURCE_REFERENCED","revision":os.environ["RELEASE_REVISION"],"imageIds":{n:img for n in names},"sourceInventorySha256":baseline["sourceInventorySha256"],"ubuntuSourcePackages":1,"ldviewRevision":"1e390e405e0dd9cc252c4e448ccfdd4fc22291ea","ldviewBinarySha256":"f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad","nodeVersion":"v22.23.1","nodeBinarySha256":baseline["nodeBinarySha256"],"ldrawSha256":"5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241","accessMode":baseline["accessMode"],"baselineTag":baseline["tag"],"baselineIndexSha256":baseline["indexSha256"],"sourceAccessSha256":hashlib.sha256(baseline_path.read_bytes()).hexdigest(),"assets":[{"name":n,"size":10,"sha256":h} for n in ("THIRD-PARTY-SOURCES.md","third-party-notices.tar.gz")]}
+index={"status":"CORRESPONDING_SOURCE_REFERENCED","revision":os.environ["RELEASE_REVISION"],"imageIds":{n:img for n in names},"sourceInventorySha256":baseline["sourceInventorySha256"],"ubuntuSourcePackages":1,"ldviewRevision":"1e390e405e0dd9cc252c4e448ccfdd4fc22291ea","ldviewBinarySha256":"f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad","nodeVersion":"v22.23.1","nodeBinarySha256":baseline["nodeBinarySha256"],"ldrawSha256":"5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241","accessMode":baseline["accessMode"],"sourceAccessReviewSha256":"b"*64,"sourceAccessSha256":hashlib.sha256(baseline_path.read_bytes()).hexdigest(),"assets":[{"name":n,"size":10,"sha256":h} for n in ("THIRD-PARTY-SOURCES.md","third-party-notices.tar.gz")]}
 (out/"public-source-index.json").write_text(json.dumps(index))
 PY
-cat > "$work/bin/curl" <<'SH'
+cat > "$work/bin/gh" <<'SH'
 #!/usr/bin/env python3
 import hashlib,json,os,pathlib
+import sys
+repo="repos/"+os.environ["GITHUB_REPOSITORY"]
+assert sys.argv[1]=="api"
+if sys.argv[2]==repo:
+    print(json.dumps({"private":os.environ["FAKE_MODE"]=="private-source","visibility":"private" if os.environ["FAKE_MODE"]=="private-source" else "public"}))
+    sys.exit(0)
+assert sys.argv[2]==repo+"/releases/tags/"+os.environ["RELEASE_TAG"], "Old release API must never be called"
 p=pathlib.Path("worker/output/deployment/public-source-index.json")
 a=json.loads(p.read_text())["assets"]+[{"name":p.name,"size":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}]
 if os.environ["FAKE_MODE"]=="missing-source": a=a[1:]
@@ -83,7 +90,7 @@ if [ "$1" = push ]; then
 fi
 exit 2
 SH
-chmod 700 "$work/bin/docker" "$work/bin/curl"
+chmod 700 "$work/bin/docker" "$work/bin/gh"
 bash deploy/publish-images.sh --preflight
 test "$(grep -c '^push ' "$FAKE_LOG" || true)" = 0
 bash deploy/publish-images.sh
@@ -97,7 +104,7 @@ assert all("@sha256:" in x["digest"] for x in m["images"].values())
 assert all(x["tag"].endswith(":"+m["version"]) for x in m["images"].values())
 PY
 test "$(grep -c '^push ' "$FAKE_LOG")" = 3
-for mode in existing denied mismatch missing-source corrupt-source; do
+for mode in existing denied mismatch missing-source corrupt-source private-source; do
   : > "$FAKE_LOG"
   if FAKE_MODE="$mode" bash deploy/publish-images.sh; then exit 1; fi
   if grep -q '^push ' "$FAKE_LOG"; then echo "Unexpected registry push in $mode" >&2; exit 1; fi

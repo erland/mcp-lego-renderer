@@ -1,8 +1,4 @@
 {
-  "tag": "v0.5.2",
-  "revision": "632ab012619654f2a31d14a304a18daf5807ceb5",
-  "indexSha256": "e87c993966a989ba520b096ba710e47d116d6cbd018b009260d39478fcace15c",
-  "indexSize": 1273,
   "sourceInventorySha256": "2769eeb5a47569b05addb0f2933c5e43b2a78e79abaa0181539dab3f51fb4f34",
   "nodeBinarySha256": "93956de2e59480474a7b46571da1651180b1a050cdf32641ebec4ce6e478e068",
   "imageSourceInventories": {
@@ -10,18 +6,6 @@
     "lego-dispatch-dev011": "44d67d4d6d8d2374f82ac5fcaaae0ec2b5bf67f725501c97c6db7af0dc3d56c4",
     "lego-worker-dev004": "9a9a5887edb115e42b0aa60aaa8413477b088b468833ae91bb0dbfad2e01f046"
   },
-  "assets": [
-    {
-      "name": "third-party-source.tar.part-000",
-      "size": 943718400,
-      "sha256": "b8960f993b37cb6d8dcaacb52d505b462abcc93d2bb498c1b5ecb06cbea0d36e"
-    },
-    {
-      "name": "third-party-source.tar.part-001",
-      "size": 285009920,
-      "sha256": "e6e92babec6a122f759b87a3069d8a7db0ab87edbd39d867336bb9c0e847aeea"
-    }
-  ],
   "gitObjects": {
     "worker/deps.Dockerfile": "e59009e7ab173405672c75566558478388b2ebd3",
     "worker/Dockerfile": "75792d260fbb1adb12dc656c11c43e199f278c7b",
@@ -38,5 +22,6 @@
     "deploy/notices": "5b0b11f74c4e1fe8b04a62d6147d2fa77b860751",
     "poc/.dockerignore": "016dbe7fba993a752a1ab5f3c5d99735661f9486"
   },
-  "accessMode": "existing-archive"
+  "accessMode": "documented-source-access",
+  "reviewFile": "deploy/source-access-review.md"
 }

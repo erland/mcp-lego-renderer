@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish source REFERENCES and license evidence, never third-party source archives.
-Existing archives remain accessible for their covered builds. Changed dependencies
-require a reviewed source-access plan, not an automated collection fallback.
+Current dependency evidence and documented source access are local inputs.
+No past release is contacted. Changed dependencies require reviewed access.
 """
 import csv
 import hashlib
@@ -24,7 +24,7 @@ NODE_VERSION = "v22.23.1"
 SNAPSHOT = "20261130T000000Z"
 # The pinned Ubuntu base image may retain a source version superseded in the
 # dependency snapshot. Ubuntu USN-8737-2 identifies this exact glibc version
-# published 2026-09-10. Fetch its signed historical Sources index, not newer code.
+# published 2026-09-10. Reference its signed historical Sources index, not newer code.
 HISTORICAL_SOURCES = {("glibc", "2.39-0ubuntu8.9"): "20260911T000000Z"}
 HEX = re.compile(r"[a-f0-9]{64}")
 GAPS = {
@@ -63,15 +63,6 @@ def run(*args, **kw):
 
 def output(*args):
     return sp.check_output(args, text=True).strip()
-
-
-def download_index(url, dest):
-    # The only GET for source availability is the tiny, pinned JSON index.
-    require(url == PUBLIC_URL + baseline()["tag"] + "/public-source-index.json", "Only the source index may be downloaded")
-    run("curl", "--fail", "--silent", "--show-error", "--location",
-        "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
-        "--connect-timeout", "20", "--max-time", "60", "--max-filesize", "65536",
-        "--output", str(dest), url)
 
 
 def pairs_from_inventory(path):
@@ -117,10 +108,11 @@ def check_notices(root, dist, scan):
     return report
 
 
-BASELINE_PATH = Path(__file__).with_name("source-reuse-baseline.json")
+BASELINE_PATH = Path(__file__).with_name("source-access-baseline.json")
 PUBLIC_REPO = "erland/mcp-lego-renderer"
 PUBLIC_URL = "https://github.com/" + PUBLIC_REPO + "/releases/download/"
 REFERENCE_STATUS = "CORRESPONDING_SOURCE_REFERENCED"
+SOURCE_ACCESS_CONTRACT = 2
 SMALL_ASSETS = ("THIRD-PARTY-SOURCES.md", "third-party-notices.tar.gz")
 
 
@@ -136,44 +128,13 @@ def verify_asset_records(records, needed):
                 "Missing or mismatched release source asset: " + item["name"])
 
 
-def anonymous_assets(tag):
-    # No GH_TOKEN, credentials, or authenticated visibility fallback.
-    require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?", tag), "Invalid public tag")
-    info = json.loads(output("curl", "--fail", "--silent", "--show-error",
-                             "--proto", "=https", "--retry", "3", "--max-time", "60",
-                             "https://api.github.com/repos/" + PUBLIC_REPO + "/releases/tags/" + tag))
-    require(info["tag_name"] == tag and not info["draft"] and info["published_at"], "Source release unavailable")
-    return {a["name"]: a for a in info["assets"]}
-
-
 def public_head(tag, name):
-    # Check anonymous asset access without downloading 1.23 GB again.
+    # Check only the current release assets anonymously; never send GH_TOKEN.
     require(re.fullmatch(r"[A-Za-z0-9._-]+", name), "Unsafe asset name")
     run("curl", "--fail", "--silent", "--show-error", "--head", "--location",
         "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
         "--connect-timeout", "20", "--max-time", "90", "--output", os.devnull,
         PUBLIC_URL + tag + "/" + name)
-
-
-def verify_baseline(b):
-    needed = b["assets"] + [{"name": "public-source-index.json",
-                             "size": b["indexSize"], "sha256": b["indexSha256"]}]
-    verify_asset_records(anonymous_assets(b["tag"]), needed)
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "index.json"
-        download_index(PUBLIC_URL + b["tag"] + "/public-source-index.json", path)
-        require(sha(path) == b["indexSha256"] and path.stat().st_size == b["indexSize"],
-                "Published baseline index differs")
-        i = read(path)
-        require(i["status"] == "CORRESPONDING_SOURCE_COLLECTED" and i["revision"] == b["revision"]
-                and i["sourceInventorySha256"] == b["sourceInventorySha256"]
-                and i["nodeBinarySha256"] == b["nodeBinarySha256"]
-                and i["ldviewRevision"] == LDVIEW_REV and i["ldviewBinarySha256"] == LDVIEW_SHA
-                and i["nodeVersion"] == NODE_VERSION and i["ldrawSha256"] == LDRAW_SHA
-                and i["assets"] == b["assets"], "Baseline provenance mismatch")
-    for item in b["assets"]:
-        public_head(b["tag"], item["name"])
-    return i
 
 
 def current_evidence(root):
@@ -192,29 +153,19 @@ def current_evidence(root):
 
 
 def verify_access(root, b):
-    """Technical verification, not legal approval of third-party distribution."""
-    mode = b.get("accessMode")
-    if mode == "existing-archive":
-        return verify_baseline(b)
-    require(mode == "reviewed-upstream", "Unknown source access mode")
-    # For a changed dependency baseline, the owner reviews actual GPL/LGPL etc.
-    # obligations and documents the real arrangements, not a generic promise.
-    review = root / "deploy/source-access-review.md"
-    require(review.is_file() and not review.is_symlink()
-            and HEX.fullmatch(b.get("reviewSha256", ""))
-            and sha(review) == b["reviewSha256"]
-            and len(review.read_text().strip()) >= 100,
-            "Reviewed external source-access record is missing or changed")
-    urls = b.get("reviewedAccessUrls", [])
-    require(isinstance(urls, list) and urls and len(urls) <= 500
-            and all(isinstance(u, str) and re.fullmatch(r"https://[^\s]+", u) for u in urls),
-            "No reviewed source-access locations")
-    for url in urls:
-        # Metadata-only check; never download source files.
-        run("curl", "--fail", "--silent", "--show-error", "--head", "--location",
-            "--proto", "=https", "--proto-redir", "=https", "--retry", "2",
-            "--connect-timeout", "15", "--max-time", "60", "--output", os.devnull, url)
-    return {}
+    """Check local documented source-access evidence; no old release or upstream requests.
+    Actual ongoing access and license compliance remain an owner review obligation."""
+    require(b.get("accessMode") == "documented-source-access", "Unknown source access mode")
+    require(b.get("reviewFile") == "deploy/source-access-review.md", "Unexpected source access record")
+    review = root / b["reviewFile"]
+    require(review.is_file() and not review.is_symlink() and len(review.read_text().strip()) >= 100,
+            "Documented source-access record is missing")
+    # Bind reviewed document to the same committed tree as the dependency fingerprints.
+    require(output("git", "-C", str(root), "status", "--porcelain", "--", b["reviewFile"]) == "",
+            "Source access record must be committed")
+    require(output("git", "-C", str(root), "rev-parse", "HEAD:" + b["reviewFile"]) ==
+            output("git", "-C", str(root), "hash-object", str(review)), "Source access record differs from revision")
+    return sha(review)
 
 
 def compatible(root, dist, report, b):
@@ -253,18 +204,8 @@ def source_links(root, pairs, report, b):
              "The original distributors are the primary source references. "
              "No third-party source archive is generated by this release.", "",
              "## Source availability"]
-    if b["accessMode"] == "existing-archive":
-        lines.append("The previously published corresponding-source archive remains available for these exact dependencies.")
-        lines.append("[Verified archive and index](" + PUBLIC_URL + b["tag"] + "/public-source-index.json)")
-        for a in b["assets"]:
-            lines.append("- [" + a["name"] + "](" + PUBLIC_URL + b["tag"] + "/" + a["name"] +
-                         ") — SHA-256 " + a["sha256"])
-        lines += ["", "Download both parts, verify their SHA-256 and concatenate in numeric order before tar extraction.",
-                  "Retain this archive for as long as any referencing images are distributed."]
-    else:
-        lines.append("[Reviewed source-access arrangements](https://github.com/" + PUBLIC_REPO +
-                     "/blob/" + revision + "/deploy/source-access-review.md)")
-        lines.extend("- " + url for url in b["reviewedAccessUrls"])
+    lines.append("[Documented source access and recipient obligations](https://github.com/" + PUBLIC_REPO +
+                 "/blob/" + revision + "/deploy/source-access-review.md)")
     lines += ["", "## Original distributors",
               "- [LDView 4.7 exact source and packaging](https://github.com/tcobbs/ldview/tree/" + LDVIEW_REV + ")",
               "- [Node.js " + NODE_VERSION + " official distribution and signed checksums](https://nodejs.org/dist/" + NODE_VERSION + "/)",
@@ -291,7 +232,7 @@ def prepare(root, dest):
     require(compatible(root, dist, report, b),
             "Third-party dependencies/build inputs changed: review source availability and update "
             "deploy/source-reuse-baseline.json; no source archive will be collected. See docs/private-pilot-release.md.")
-    verify_access(root, b)
+    review_digest = verify_access(root, b)
     require(not dest.exists(), "Use a fresh source bundle directory")
     dest.mkdir(parents=True)
     (dest / SMALL_ASSETS[0]).write_text(source_links(root, pairs, report, b))
@@ -300,6 +241,7 @@ def prepare(root, dest):
         shutil.copytree(dist, folder)
         shutil.copytree(root / "deploy/notices", folder / "supplemental-notices")
         shutil.copy(root / "service/package-lock.json", folder / "npm-package-lock.json")
+        shutil.copy(root / b["reviewFile"], folder / "source-access-review.md")
         # Small release-specific notices, exact inventory, not the large source archive.
         run("tar", "--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner",
             "-C", str(folder.parent), "-czf", str(dest / SMALL_ASSETS[1]), folder.name)
@@ -311,10 +253,9 @@ def prepare(root, dest):
              "nodeVersion": NODE_VERSION, "nodeBinarySha256": b["nodeBinarySha256"],
              "ldrawSha256": LDRAW_SHA, "accessMode": b["accessMode"],
              "sourceAccessSha256": sha(BASELINE_PATH),
+             "sourceAccessReviewSha256": review_digest,
              "assets": [{"name": name, "size": (dest/name).stat().st_size, "sha256": sha(dest/name)}
                         for name in SMALL_ASSETS]}
-    if b["accessMode"] == "existing-archive":
-        index.update(baselineTag=b["tag"], baselineIndexSha256=b["indexSha256"])
     (dest / "public-source-index.json").write_text(json.dumps(index, indent=2) + "\n")
     shutil.copy(dest / "public-source-index.json", out / "public-source-index.json")
     print(json.dumps(index, indent=2))
@@ -337,9 +278,8 @@ def check_index(index, scan, revision):
             and index["accessMode"] == b["accessMode"]
             and index["sourceInventorySha256"] == b["sourceInventorySha256"]
             and index["nodeBinarySha256"] == b["nodeBinarySha256"], "Unexpected source access baseline")
-    if b["accessMode"] == "existing-archive":
-        require(index["baselineTag"] == b["tag"] and index["baselineIndexSha256"] == b["indexSha256"],
-                "Unexpected archived source reference")
+    require(HEX.fullmatch(index["sourceAccessReviewSha256"]) and "baselineTag" not in index
+            and "baselineIndexSha256" not in index, "Invalid source access record or legacy release reference")
     assets = index["assets"]
     require([a["name"] for a in assets] == list(SMALL_ASSETS)
             and all(0 < a["size"] <= 50*1024*1024 and HEX.fullmatch(a["sha256"]) for a in assets),
@@ -350,6 +290,10 @@ def release_assets(tag):
     require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?",tag),"Invalid release tag")
     repo=os.environ["GITHUB_REPOSITORY"]
     require(repo=="erland/mcp-lego-renderer","Unexpected repository")
+    # Authenticated metadata avoids anonymous GitHub API limits. Public access
+    # is independently checked with credential-free HEAD on current assets.
+    repo_info=json.loads(output("gh","api",f"repos/{repo}"))
+    require(repo_info["private"] is False and repo_info.get("visibility")=="public", "Source repository must be public")
     info=json.loads(output("gh","api",f"repos/{repo}/releases/tags/{tag}"))
     require(info["tag_name"]==tag and not info["draft"] and info["published_at"],"Release not published")
     return {a["name"]:a for a in info["assets"]}
@@ -366,8 +310,8 @@ def verify_uploaded(index_path, scan_path, revision, tag):
     _, dist, _, report, _ = current_evidence(root)
     b = baseline()
     require(compatible(root, dist, report, b), "Current image dependencies differ from reviewed source access")
-    verify_access(root, b)
-    verify_asset_records(anonymous_assets(tag), needed)
+    require(verify_access(root, b) == index["sourceAccessReviewSha256"], "Source access review mismatch")
+    verify_asset_records(release_assets(tag), needed)
     for item in needed:
         public_head(tag, item["name"])
     print("Release source assets verified against exact local image/source evidence")

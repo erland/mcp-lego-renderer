@@ -33,7 +33,7 @@ jobs:
         run: |
           bash deploy/resolve-release.sh "$REQUESTED_TAG"
           # Never retry a historical tag with the retired full-source collector.
-          git show "refs/tags/$REQUESTED_TAG^{commit}:deploy/public-source.py" | grep -q '^REFERENCE_STATUS = "CORRESPONDING_SOURCE_REFERENCED"$' || { echo "Use a new tag containing the source-reference-only release contract"; exit 1; }
+          git show "refs/tags/$REQUESTED_TAG^{commit}:deploy/public-source.py" | grep -q '^SOURCE_ACCESS_CONTRACT = 2$' || { echo "Use a new tag containing the source-reference-only release contract"; exit 1; }
   ldview:
     needs: gate
     uses: ./.github/workflows/dev001-render.yml
@@ -94,7 +94,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
         run: bash deploy/resolve-release.sh "$RELEASE_TAG"
-      - name: Verify source references and prepare current notices (no source archives)
+      - name: Verify local source references and prepare current notices
         working-directory: source
         run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Authenticate to GHCR only after all checks
