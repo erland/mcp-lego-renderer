@@ -16,13 +16,15 @@ PREFIXES = ("license", "licence", "copyright", "copying", "notice", "careadme")
 
 def notice_paths():
     for root in (Path("/usr/share/doc"), Path("/usr/share/common-licenses"),
-                 Path("/usr/local/share/doc/node"), Path("/srv/lego/node_modules")):
+                 Path("/usr/local/share/doc/node"), Path("/srv/lego/node_modules"), Path("/opt/modal/lib")):
         if not root.is_dir():
             continue
         for path in sorted(root.rglob("*")):
             if not path.is_file():
                 continue
-            if root.name == "common-licenses" or path.name.lower().startswith(PREFIXES):
+            if (root.name == "common-licenses" or path.name.lower().startswith(PREFIXES)
+                    or (root == Path("/opt/modal/lib") and path.parent.name.endswith(".dist-info")
+                        and path.name in ("METADATA", "RECORD", "WHEEL"))):
                 yield path
     # Debian packages may share a documentation directory via a symlink.
     # pathlib.rglob does not traverse symlinked directories; inspect each
@@ -55,7 +57,7 @@ def inside():
     # Archive regular contents, including package copyright symlinks, at original paths.
     # Restrict dereferenced targets to known documentation/library trees.
     roots = tuple(Path(p) for p in ("/usr/share/doc", "/usr/share/common-licenses",
-                  "/usr/local/share/doc/node", "/srv/lego/node_modules", "/opt/ldraw"))
+                  "/usr/local/share/doc/node", "/srv/lego/node_modules", "/opt/ldraw", "/opt/modal/lib"))
     with tarfile.open(fileobj=sys.stdout.buffer, mode="w|gz") as archive:
         for path in sorted(set(notice_paths())):
             resolved = path.resolve(strict=True)
@@ -146,11 +148,30 @@ def main():
                          "coverageSha256": hashlib.sha256(coverage_path.read_bytes()).hexdigest(),
                          "noticeSha256": hashlib.sha256(dest.read_bytes()).hexdigest(),
                          "sourceInventorySha256": hashlib.sha256(source_file.read_bytes()).hexdigest()}
+    python_packages = out.parent / "dispatcher-python-packages.json"
+    assert python_packages.is_file(), "Missing Python SDK inventory"
+    packages = json.loads(python_packages.read_text())
+    assert any(p["name"].lower() == "modal" and p["version"] == "1.4.1" for p in packages)
+    (out / python_packages.name).write_bytes(python_packages.read_bytes())
+    # Canonical digest of the installed Python license/notice bytes; independent
+    # of tar timestamps and ordering. The one missing license is supplemental.
+    with tarfile.open(out / "lego-dispatch-dev011.notices.tar.gz", "r:gz") as archive:
+        python_notices = sorted(n for n in archive.getnames()
+            if n.startswith("opt/modal/lib/") and n.rsplit("/", 1)[1].lower().startswith(PREFIXES))
+        assert python_notices
+        lines = "".join(n + "\t" + hashlib.sha256(archive.extractfile(n).read()).hexdigest() + "\n"
+                        for n in python_notices)
+    (out / "dispatcher-python-notices.tsv").write_text(lines)
+    install_report = out.parent / "dispatcher-python-install-report.json"
+    assert install_report.is_file(), "Missing Python installation evidence"
+    (out / install_report.name).write_bytes(install_report.read_bytes())
     (out / "source-versions.tsv").write_text(
         "source\tversion\n" + "".join(f"{p}\t{v}\n" for p, v in sorted(source_pairs)))
     result = {"status": "EVIDENCE_COLLECTED_NOT_APPROVED",
               "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
               "images": records, "sourceVersionPairs": len(source_pairs),
+              "dispatcherPythonInventorySha256": hashlib.sha256(python_packages.read_bytes()).hexdigest(),
+              "dispatcherPythonNoticesSha256": hashlib.sha256(lines.encode()).hexdigest(),
               "correspondingSourceVerified": False,
               "ownerApprovalRequired": True}
     (out / "distribution-report.json").write_text(json.dumps(result, indent=2) + "\n")

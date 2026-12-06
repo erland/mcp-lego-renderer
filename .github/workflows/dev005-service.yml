@@ -74,6 +74,8 @@ jobs:
         run: |
           set -euo pipefail
           npm run build 2>&1 | tee output/build.log
+      - name: Offline Python Modal controller tests (no credentials or compute)
+        run: python3 -m unittest discover -s tests -p test_modal_controller.py -v
       - name: Real PostgreSQL, HTTP MCP, OAuth, TLS, Modal accounts, dispatcher and lifecycle tests
         run: |
           set -euo pipefail

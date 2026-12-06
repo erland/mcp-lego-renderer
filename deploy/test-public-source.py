@@ -74,6 +74,18 @@ class Tests(unittest.TestCase):
         self.assertFalse(hasattr(m,"collect"))
         self.assertFalse(hasattr(m,"check_dscs"))
 
+    def test_missing_or_changed_python_evidence_blocks_release(self):
+        b = m.baseline()
+        if "dispatcherPythonInventorySha256" not in b:
+            self.skipTest("legacy JS-only baseline")
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            self.assertFalse(m.compatible(dist,dist,{},b))
+            (dist/"dispatcher-python-packages.json").write_text("[]")
+            self.assertFalse(m.compatible(dist,dist,{},b))
+            (dist/"dispatcher-python-notices.tsv").write_text("unreviewed")
+            self.assertFalse(m.compatible(dist,dist,{},b))
+
     def test_source_access_is_local_and_committed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);(root/"deploy").mkdir()
@@ -96,6 +108,8 @@ class Tests(unittest.TestCase):
             dist.mkdir(parents=True);(dist/"source-versions.tsv").write_text("source\tversion\nacl\t1\nldview\t4.7\n")
             (root/"deploy/notices").mkdir(parents=True);(root/"service").mkdir()
             (root/"service/package-lock.json").write_text("{}")
+            (root/"service/modal-requirements.txt").write_text("modal==1.4.1\n")
+            (root/"deploy/python-source-review.md").write_text("fixture Python dependency review")
             (root/"deploy/source-access-review.md").write_text("fixture")
             pairs={("acl","1"),("ldview","4.7")}
             report={"revision":"a"*40,"images":{n:{"imageId":"sha256:"+"a"*64} for n in m.NAMES}}

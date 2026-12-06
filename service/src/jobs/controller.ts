@@ -1,19 +1,19 @@
-import {ModalClient} from 'modal';
+import {PythonModalClient,type ModalTransport,type TransportFactory} from './python-modal.js';
 import {z} from 'zod';
 import {sha256} from '../files/storage.js';
 import type {ModalCredentials} from '../modal/credentials.js';
 import {args,checkManifest,plan,releaseSchema} from './contract.js';
 import type {Claim} from './queue.js';
-import {modalAppName,ensureModalApp} from '../modal/app.js';
+import {modalAppName} from '../modal/app.js';
 import {DispatchFailure,jobDiagnostic,type SafeCode,type Stage} from './diagnostics.js';
 export {DispatchFailure,type SafeCode} from './diagnostics.js';
 
 export const ROOT='/tmp/lego-job';
 export type Phase='creating'|'transferring'|'rendering'|'collecting'|'cleanup';
 
-type Client=Pick<ModalClient,'apps'|'images'|'sandboxes'|'close'>;
-type Factory=(credentials:ModalCredentials)=>Client;
-const defaultFactory:Factory=c=>new ModalClient({tokenId:c.tokenId,tokenSecret:c.tokenSecret,timeoutMs:60000,maxRetries:0});
+type Client=ModalTransport;
+type Factory=TransportFactory;
+const defaultFactory:Factory=c=>new PythonModalClient(c);
 type Sandbox=Awaited<ReturnType<Client['sandboxes']['create']>>;
 export function abortCode(signal:AbortSignal):SafeCode{
   return ['CANCELLED','TIMEOUT','ACCOUNT_CHANGED','DB_UNAVAILABLE'].includes(signal.reason)?signal.reason:'CANCELLED';
@@ -64,9 +64,9 @@ export class ModalController {
       next('modal_client','MODAL_CLIENT_FAILED');
       client=this.factory(credentials);
       next('modal_app_ensure','MODAL_APP_UNAVAILABLE');
-      const app=await bounded(ensureModalApp(client,this.appName),signal);
+      const app=await bounded(client.apps.fromName(this.appName,{createIfMissing:true}),signal);
       next('image_reference','IMAGE_REFERENCE_FAILED');
-      const image=client.images.fromRegistry(release.image);
+      const image=await bounded(Promise.resolve(client.images.fromRegistry(release.image)),signal);
       next('sandbox_create','SANDBOX_CREATE_FAILED');
       await onPhase('creating');
       if(signal.aborted)throw new DispatchFailure(abortCode(signal));
@@ -77,18 +77,10 @@ export class ModalController {
       next('sandbox_init','MODEL_TRANSFER_FAILED');
       await onPhase('transferring',sandbox.sandboxId);
       await run(['python3','-m','renderer.modal_io','init']);
-      // Use the same exec/UID path as init and verification. Avoid the SDK
-      // filesystem helper (a separate provider-injected executable/stream).
-      // No model content in argv, shell, environment or logs.
+      // Copy via the pinned Python SDK, as in Blender Workspace. The
+      // trusted worker still verifies the exact bytes before it runs LDView.
       next('model_write','MODEL_TRANSFER_FAILED');
-      const receiver=await bounded(sandbox.exec(['python3','-m','renderer.modal_io','receive'],{mode:'binary',stdout:'ignore',stderr:'ignore',timeoutMs:370000,workdir:'/app'}),signal);
-      for(let offset=0;offset<source.length;offset+=256*1024){
-        if(signal.aborted)throw new DispatchFailure(abortCode(signal));
-        await bounded(receiver.stdin.writeBytes(source.subarray(offset,offset+256*1024)),signal);
-      }
-      if(signal.aborted)throw new DispatchFailure(abortCode(signal));
-      await bounded(receiver.stdin.close(),signal);
-      if(await bounded(receiver.wait(),signal)!==0)throw new DispatchFailure('MODEL_TRANSFER_FAILED');
+      await bounded(sandbox.filesystem.writeBytes(source,ROOT+'/in/model.mpd'),signal);
       next('model_verify','MODEL_TRANSFER_FAILED');
       const input=fileInfo.parse(JSON.parse(await run(['python3','-m','renderer.modal_io','input'],true)));
       verified(source,input);
@@ -104,26 +96,7 @@ export class ModalController {
       const read=async(name:string)=>{
         if(signal.aborted)throw new DispatchFailure(abortCode(signal));
         // Names come only from the fixed plan and checked manifest, never a path from model input.
-        const proc=await bounded(sandbox!.exec(['python3','-m','renderer.modal_io','read',name],{mode:'binary',stdout:'pipe',stderr:'ignore',timeoutMs:370000,workdir:'/app'}),signal);
-        if(await bounded(proc.wait(),signal)!==0)throw new DispatchFailure('ARTIFACT_COLLECTION_FAILED');
-        const reader=proc.stdout.getReader();
-        const chunks:Buffer[]=[];let total=0;
-        try{
-          while(true){
-            if(signal.aborted)throw new DispatchFailure(abortCode(signal));
-            const part=await bounded(reader.read(),signal);
-            if(part.done)break;
-            total+=part.value.byteLength;
-            if(total>listing[name].bytes)throw new DispatchFailure('INTEGRITY_FAILED');
-            chunks.push(Buffer.from(part.value));
-          }
-        }finally{
-          // On abort/oversize stop consuming; sandbox cleanup is still mandatory.
-          // A pending read can prevent releaseLock; cancel first, best effort.
-          if(signal.aborted||total!==listing[name].bytes)void reader.cancel().catch(()=>{});
-          try{reader.releaseLock();}catch{}
-        }
-        return verified(Buffer.concat(chunks,total),listing[name]);
+        return verified(await bounded(sandbox!.filesystem.readBytes(ROOT+'/out/result/'+name),signal),listing[name]);
       };
       const manifest:unknown=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await read('manifest.json')));
       const m=checkManifest(manifest,p,release,job.source_sha256);

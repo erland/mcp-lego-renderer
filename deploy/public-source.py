@@ -169,6 +169,20 @@ def verify_access(root, b):
 
 
 def compatible(root, dist, report, b):
+    # A new Python dependency set must have its exact installed inventory and
+    # source/notice review committed. Never inherit approval from the JS-only baseline.
+    python_inventory = dist / "dispatcher-python-packages.json"
+    if "dispatcherPythonInventorySha256" in b or python_inventory.is_file():
+        python_notices = dist / "dispatcher-python-notices.tsv"
+        if not python_inventory.is_file() or not python_notices.is_file():
+            return False
+        for path, key in [(python_inventory, "dispatcherPythonInventorySha256"),
+                          (python_notices, "dispatcherPythonNoticesSha256")]:
+            digest = sha(path)
+            if digest != b.get(key) or digest != report.get(key):
+                return False
+        if not (dist / "dispatcher-python-install-report.json").is_file():
+            return False
     if sha(dist / "source-versions.tsv") != b["sourceInventorySha256"]:
         return False
     if {n: report["images"][n]["sourceInventorySha256"] for n in NAMES} != b["imageSourceInventories"]:
@@ -178,6 +192,8 @@ def compatible(root, dist, report, b):
                 "service/package.json", "service/package-lock.json", "service/tsconfig.json",
                 "deploy/build-renderer.sh", "deploy/build-services.sh", "deploy/collect-distribution.py",
                 "deploy/notices", "poc/.dockerignore"}
+    if "dispatcherPythonInventorySha256" in b:
+        required.add("service/modal-requirements.txt")
     require(required.issubset(b["gitObjects"]), "Incomplete reviewed build/dependency baseline")
     for path, digest in b["gitObjects"].items():
         if output("git", "-C", str(root), "rev-parse", "HEAD:" + path) != digest:
@@ -223,6 +239,10 @@ def source_links(root, pairs, report, b):
               "in third-party-notices.tar.gz; registry resolutions are recorded in the lock.",
               "Reviewed supplemental notices are retained in the applicable source-access material. "
               "The LDraw data is already shipped with its attribution in the images.", ""]
+    if "dispatcherPythonInventorySha256" in b:
+        lines += ["## Python dispatcher packages", "Exact upstream release references and installed notice review: ",
+                  "[Python dependency review](https://github.com/" + PUBLIC_REPO + "/blob/" + revision + "/deploy/python-source-review.md).",
+                  "The Python package inventory, installation report and notices are included in third-party-notices.tar.gz.", ""]
     return "\n".join(lines)
 
 
@@ -231,7 +251,7 @@ def prepare(root, dest):
     b = baseline()
     require(compatible(root, dist, report, b),
             "Third-party dependencies/build inputs changed: review source availability and update "
-            "deploy/source-reuse-baseline.json; no source archive will be collected. See docs/private-pilot-release.md.")
+            "deploy/source-access-baseline.json; no source archive will be collected. See docs/private-pilot-release.md.")
     review_digest = verify_access(root, b)
     require(not dest.exists(), "Use a fresh source bundle directory")
     dest.mkdir(parents=True)
@@ -241,6 +261,9 @@ def prepare(root, dest):
         shutil.copytree(dist, folder)
         shutil.copytree(root / "deploy/notices", folder / "supplemental-notices")
         shutil.copy(root / "service/package-lock.json", folder / "npm-package-lock.json")
+        if "dispatcherPythonInventorySha256" in b:
+            shutil.copy(root / "service/modal-requirements.txt", folder / "modal-requirements.txt")
+            shutil.copy(root / "deploy/python-source-review.md", folder / "python-source-review.md")
         shutil.copy(root / b["reviewFile"], folder / "source-access-review.md")
         # Small release-specific notices, exact inventory, not the large source archive.
         run("tar", "--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner",

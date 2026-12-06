@@ -7,3 +7,5 @@
 !service/src/**
 !service/migrations/
 !service/migrations/**
+!service/modal_controller.py
+!service/modal-requirements.txt
