@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes} from 'node:crypto';
 import pg from 'pg';
+import {runtimePool} from '../dist/db-pool.js';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {migrate} from '../dist/migrations.js';
 import {Repositories,owned} from '../dist/repositories.js';
 import {CredentialCipher} from '../dist/modal/credentials.js';
@@ -167,6 +169,46 @@ test('DEV-009 real DB claim, no replay, controller failure and cleanup',async t=
       assert.equal(await queue.claim(),null);
       assert.equal(await queue.acknowledgeRecovery(a.owner,j.id,r.claim_id,'confirmed_stopped'),'failed');
     }
+  });
+  await t.test('real connection termination in queue scan resumes only new queued work, never stale claims',{timeout:20000},async()=>{
+    mode='render-error';
+    const old=await setup(),oldJob=await reserve(old),oldClaim=await queue.claim();
+    assert.equal(oldClaim.id,oldJob.id);
+    await admin.query("UPDATE lego.jobs SET heartbeat_at=now()-interval '2 minutes' WHERE id=$1",[oldJob.id]);
+    const fresh=await setup(),key='db-recovery',freshJob=await reserve(fresh,options,key);
+    const pool=runtimePool({connectionString:dispatchUrl,max:1,connectionTimeoutMillis:5000,statement_timeout:5000},'dispatcher');
+    const stop=new AbortController(),records=[],original=console.warn;
+    let first=true;
+    class InterruptedQueue extends DispatchQueue{
+      async quarantine(){
+        if(first){first=false;await pool.query('SELECT pg_sleep(30) /* lego_db_recovery_fixture */');}
+        return super.quarantine();
+      }
+      async finish(...args){const result=await super.finish(...args);stop.abort();return result;}
+    }
+    const before=created;
+    console.warn=line=>records.push(String(line));
+    const pending=new Dispatcher(new InterruptedQueue(pool,release),accounts,files,new ModalController(factory),1000,25).run(stop.signal);
+    // Attach rejection handler immediately, even if the test fails before await.
+    pending.catch(()=>{});
+    try{
+      let pid;
+      for(let i=0;i<100&&!pid;i++){
+        pid=(await admin.query("SELECT pid FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND state='active' AND query=$1",['SELECT pg_sleep(30) /* lego_db_recovery_fixture */'])).rows[0]?.pid;
+        if(!pid)await sleep(20);
+      }
+      assert.ok(pid,'fixture query must be active before terminating it');
+      assert.equal((await admin.query('SELECT pg_terminate_backend($1) AS stopped',[pid])).rows[0].stopped,true);
+      await pending;
+      assert.equal((await row(oldJob.id)).status,'needs_recovery');
+      assert.equal((await row(oldJob.id)).claim_id,oldClaim.claim_id);
+      assert.equal((await row(freshJob.id)).status,'failed');
+      assert.equal(created,before+1);
+      assert.equal((await reserve(fresh,options,key)).id,freshJob.id);
+      assert.equal(await queue.claim(),null);
+      assert.ok(records.map(JSON.parse).some(x=>x.event==='lego_dispatch_db_retry'&&x.code==='57P01'&&x.delayMs===1000));
+      assert.equal(await queue.acknowledgeRecovery(old.owner,oldJob.id,oldClaim.claim_id,'confirmed_stopped'),'failed');
+    }finally{stop.abort();await pending.catch(()=>{});console.warn=original;await pool.end();}
   });
   await t.test('manifest release, options and file allowlist are validated',()=>{
     const p=plan('render',options),digest=sha256(source);

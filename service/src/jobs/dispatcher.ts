@@ -1,4 +1,5 @@
 import {setTimeout as sleep} from 'node:timers/promises';
+import {transientDatabaseCode} from '../db-pool.js';
 import {sha256} from '../files/storage.js';
 import {FileError} from '../files/errors.js';
 import type {Transfers} from '../files/transfer.js';
@@ -14,6 +15,7 @@ export class Dispatcher{
   async once(stop?:AbortSignal){
     if(stop?.aborted)return {state:'idle'};
     await this.queue.quarantine();
+    if(stop?.aborted)return {state:'idle'};
     const j=await this.queue.claim();
     if(!j)return {state:'idle'};
     const started=performance.now();jobEvent(j.id,'lego_job_claimed',started);
@@ -77,9 +79,24 @@ export class Dispatcher{
     }
   }
   async run(stop:AbortSignal){
+    let delay=1000;
     while(!stop.aborted){
-      const r=await this.once(stop);
-      if(r.state==='idle')await sleep(2000,undefined,{signal:stop}).catch(()=>{});
+      try{
+        const r=await this.once(stop);
+        if(delay!==1000)console.info(JSON.stringify({event:'lego_dispatch_db_recovered'}));
+        delay=1000;
+        if(r.state==='idle')await sleep(2000,undefined,{signal:stop}).catch(()=>{});
+      }catch(error){
+        const code=transientDatabaseCode(error);
+        if(!code)throw error;
+        if(stop.aborted)break;
+        // Only resume the normal queue scan, never replay a claim or Modal call.
+        // An ambiguous committed claim remains running and is quarantined by
+        // the existing heartbeat fence; no transition back to queued exists.
+        console.warn(JSON.stringify({event:'lego_dispatch_db_retry',code,delayMs:delay}));
+        await sleep(delay,undefined,{signal:stop}).catch(()=>{});
+        delay=Math.min(delay*2,30000);
+      }
     }
   }
 }

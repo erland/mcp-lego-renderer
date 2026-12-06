@@ -1,0 +1,16 @@
+# DEV-012C-REPAIR-07 — Database connection resilience
+
+## Evidence
+The successful live render a1391d17-065e-40d6-83cb-392006b7feff published artifacts and completed. The dispatcher then crashed on an unhandled idle pg-pool error with PostgreSQL SQLSTATE 57P01 (administrator shutdown). AT-01 ff0f025b-0197-441c-8296-6d4bd6182a36 remained queued. The original cause of the database-side termination is unknown. Both long-running entrypoints lacked a pool error listener and job-worker had restart: no.
+
+## Design
+- Shared runtimePool installs a listener before any query, logging only a finite error code and service name. pg-pool discards the dead idle connection; next request/check obtains a fresh one. API readiness remains dependent on the database and authorization policy. No automatic replay of API writes or transactions.
+- Dispatcher retries ordinary queue scans on allowlisted transient connection errors, with abortable exponential delays 1, 2, 4, 8, 16, 30 seconds capped at 30; resets after successful iteration. Unexpected/permanent errors still fail closed. No per-query or per-job retries. Startup errors still exit normally with sanitized diagnostics; Docker restart handles process failures.
+- Existing heartbeat abort, claim fencing, integrity checks, cleanup and 90-second stale-claim quarantine remain unchanged. A lost commit acknowledgement can leave a claim running; it is never requeued, even when no Modal call was made. Operator recovery still requires independently confirmed stopped compute. No additional Modal call or credentials.
+- job-worker restart: unless-stopped, consistent with API; migrate remains restart: no. Explicit dispatch profile and flags unchanged. An enabled worker may process previously authorized queued jobs on restart, not replay claimed ones. Disable admission and stop worker before maintenance/backup/version changes; manually stopped worker remains stopped. Queued jobs remain bound to their original release: drain or cancel before changing release, do not rewrite release/claim metadata.
+
+## Tests
+Real PostgreSQL idle connection termination for both runtime pools and reconnect on same pool; real active query termination in dispatcher queue scan followed by one fresh job execution with fake SDK and stale claim quarantine; deterministic backoff and permanent failure checks; actual Docker Compose API idle connection termination and readiness recovery without container restart; Compose restart-policy assertion. Existing regression suite remains in place. All use disposable CI PostgreSQL and offline fixtures only, no live Modal. Live acceptance is separate.
+
+## Operator recovery
+For current deployed version, manually restart the existing dispatcher once database is healthy, and follow the already queued AT-01, not a new job. Check no active/uncertain claim or sandbox before manual intervention. New release requires separate approval. Inspect lego_db_pool_error, lego_dispatch_db_retry and lego_dispatch_db_recovered; do not dump raw pg errors, clients or credentials into logs. If persistent errors, investigate PostgreSQL maintenance/restart logs and network. No new env variables, migrations, dependencies or changes to release gate.
