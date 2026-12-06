@@ -22,3 +22,7 @@ Tidigare HTTP 415 vid MCP probe är inte en observerad blockerare efter korrekt 
 ## Första renderingsförsöket och återläsning, ägarrapporterad
 
 Ägaren uppger att aktiverings-/statuskontroller fungerade och ett uttryckligen beställt iso-jobb 512x512 köades, startades och misslyckades efter 644 ms; `failed`, `terminal`, `RENDER_FAILED`, `artifactIds: []`, 1 jobb/24 h, 0 aktiva, 0 artefaktbytes. Job-worker-loggen i Coolify var tom. Faktisk sandbox-create, image-import, debitering och grundorsak är inte verifierade. Inga automatiska omkörningar. Samma test bekräftar att `lego_get_model_source` returnerade originalets LDraw-text (2 delar, 2 steg), så verktyget har rapporterad liveacceptans; ingen ny implementation behövs. Byte-hash från återhämtad text har inte separat redovisats i detta test. PR #13 fem CI-runs PASS, se work-status; signed-download liveacceptans fortfarande separat.
+
+## Nästa renderingsförsök, ägarrapporterad faslogg
+
+Jobbet 512x512 iso blev failed/terminal, MODEL_TRANSFER_FAILED, 29,211 s, inga artefakter. Faktisk dispatcherlogg visar model_read 10 ms, modal_account 10 ms, modal_client 2 ms, modal_app_ensure 628 ms, sandbox_create 26823 ms, sandbox_init 1153 ms, model_transfer failure 320 ms, sandbox_cleanup success 253 ms, job_finish success. App-provisionering, faktisk sandbox-start, init och bekräftad cleanup är därmed ägarrapporterad PASS; faktisk rendering, PDF och artefakttransport ej verifierade. Inga credentials, ägar-/sandbox-ID eller råa providerfel sparas. Se docs/dev-012c-repair-03.md. Ingen omkörning.

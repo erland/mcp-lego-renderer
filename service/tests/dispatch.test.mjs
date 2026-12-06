@@ -84,12 +84,18 @@ test('DEV-009 real DB claim, no replay, controller failure and cleanup',async t=
         created++;assert.equal(opts.blockNetwork,true);assert.equal(opts.runtime,'gvisor');assert.equal(opts.cpuLimit,2);assert.equal(opts.memoryLimitMiB,2048);
         assert.equal(opts.timeoutMs,480000);assert.deepEqual(opts.secrets,[]);assert.deepEqual(opts.volumes,{});assert.equal(opts.includeOidcIdentityToken,false);
         if(mode==='ambiguous-create')throw Error('simulated RPC failure');
-        return {sandboxId:'sb-'+randomUUID(),filesystem:{async writeBytes(data,path){assert.deepEqual(data,source);assert.equal(path,'/tmp/lego-job/in/model.mpd');}},
-          async exec(cmd){
+        return {sandboxId:'sb-'+randomUUID(),filesystem:{async writeBytes(){assert.fail('provider filesystem must not be used');}},
+          async exec(cmd,opts){
             assert.equal(cmd[0],'python3');assert.equal(cmd[1],'-m');
+            if(cmd[2]==='renderer.modal_io'&&cmd[3]==='receive'){
+              assert.equal(opts.mode,'binary');assert.deepEqual(cmd,['python3','-m','renderer.modal_io','receive']);
+              const chunks=[];let closed=false;
+              return {stdin:{async writeBytes(data){if(mode==='write-error')throw Error('raw-private-write-error');chunks.push(Buffer.from(data));},async close(){closed=true;}},
+                async wait(){assert.equal(closed,true);assert.deepEqual(Buffer.concat(chunks),source);return mode==='receive-error'?2:0;}};
+            }
             if(cmd[2]==='renderer.modal_io'&&cmd[3]!=='run'){
               assert.ok(['init','input'].includes(cmd[3]));
-              return {stdout:{async readText(){return JSON.stringify({bytes:source.length,sha256:sha256(source)});}},async wait(){return 0;}};
+              return {stdout:{async readText(){return JSON.stringify({bytes:source.length,sha256:mode==='verify-mismatch'?'d'.repeat(64):sha256(source)});}},async wait(){return cmd[3]==='input'&&mode==='verify-error'?2:0;}};
             }
             assert.equal(cmd[2],'renderer.modal_io');assert.equal(cmd[3],'run');assert.equal(cmd[4],'render');
             return {async wait(){if(mode==='hold'){started?.();return new Promise(r=>go=r);}return 2;}};
@@ -140,6 +146,24 @@ test('DEV-009 real DB claim, no replay, controller failure and cleanup',async t=
       assert.equal(await queue.claim(),null);
     }
     assert.equal(terminated,4);
+  });
+  await t.test('transfer write, receiver exit, verification exit and digest failure are separately logged; cleanup confirmed',async()=>{
+    const records=[],original=console.info;console.info=line=>records.push(String(line));
+    const prior=terminated;
+    try{
+      for(const [m,stage,code] of [['write-error','model_write','MODEL_TRANSFER_FAILED'],['receive-error','model_write','MODEL_TRANSFER_FAILED'],['verify-error','model_verify','MODEL_TRANSFER_FAILED'],['verify-mismatch','model_verify','INTEGRITY_FAILED']]){
+        mode=m;const a=await setup(),j=await reserve(a);
+        assert.equal((await run.once()).state,'failed');
+        assert.equal((await row(j.id)).safe_error,code);
+        const logs=records.map(x=>JSON.parse(x)).filter(x=>x.jobId===j.id);
+        assert.ok(logs.some(x=>x.stage===stage&&x.outcome==='failure'&&x.code===code));
+        assert.ok(logs.some(x=>x.stage==='sandbox_cleanup'&&x.outcome==='success'));
+        assert.ok(!logs.some(x=>x.stage==='rendering'));
+        assert.equal(await queue.claim(),null);
+      }
+      assert.equal(terminated,prior+4);
+      assert.doesNotMatch(records.join('\n'),/raw-private|ak-|as-|ghcr\.io/);
+    }finally{mode='render-error';console.info=original;}
   });
   await t.test('uncertain create and uncertain termination quarantine without replay',async()=>{
     for(const m of ['ambiguous-create','cleanup-error']){

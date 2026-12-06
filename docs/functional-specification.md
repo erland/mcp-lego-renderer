@@ -46,3 +46,5 @@ NFR-004: verklig CI-rendering utan betald Modal, därefter separat godkänd live
 NFR-005: portabel Python CLI för rendering; MCP är ett tunt protokollgränssnitt.
 NFR-006: övervakning via jobb-ID, fas, varaktighet, sanitiserad felkod; inga URL:er med tokens eller råa indata i loggar.
 NFR-007: initialt privat pilot, ingen permanent publik delning, inga generella 3D-arbetsytor. Explicit utfärdad kortlivad bearer-länk enligt FR-016 är enda avgränsade undantaget; behandla länken som en hemlighet.
+
+FR-018 (Must): Överför exakt original och verifierade resultat via avgränsad binär transport i betrodd sandbox-helper; inga modellbytes i kommandoradsargument, loggar eller miljö. Kontrollera storlek och SHA-256 innan render respektive lagring; fel får inte ge omkörning eller publicering av delresultat.

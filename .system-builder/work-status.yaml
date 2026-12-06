@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012C-REPAIR-02
-in_progress: DEV-012C-REPAIR-02
+selected_step: DEV-012C-REPAIR-03
+in_progress: DEV-012C-REPAIR-03
 completed_steps:
 - DEV-001
 - DEV-002
@@ -29,6 +29,7 @@ completed_steps:
 - DEV-012B-WEB-UI-01
 - DEV-012B-DOWNLOAD-01
 - DEV-012C-REPAIR-01
+- DEV-012C-REPAIR-02
 verification:
   planning_handoff:
     status: PASS
@@ -484,16 +485,31 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   dev012c_repair_02:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: fab5164be7cb80eb861599141ec86cc5b7d78c4a
+    merged_main_sha: baf4d06244e82c1bfe65f96e12a3209df565a412
+    verified_tree_sha: 5d13a1630ae3d4be3634a12088b93ecfe54dcac3
+    pr_run_ids: [47639097221, 47639097036, 47639097097, 47639097035, 47639097041]
+    live_app_ensure: PASS_OWNER_LOG_REPORTED
+    live_sandbox_creation_and_init: PASS_OWNER_LOG_REPORTED
     blocker: OWNER_REPORTED_MODAL_APP_UNAVAILABLE
     scope: explicit ensure app via MCP and confirmed job admission/dispatch; status lookup remains read-only
     migration: NOT_REQUIRED
     paid_retry_authorized: false
     live_release_authorized: false
+  dev012c_repair_03:
+    status: PENDING_CI
+    blocker: OWNER_REPORTED_MODEL_TRANSFER_FAILED_AFTER_320_MS
+    scope: replace provider filesystem helper with bounded binary exec streams, separate write/verify/read diagnostics
+    root_cause: FILESYSTEM_HELPER_OR_INPUT_CHECK_NOT_YET_PROVEN
+    live_sandbox_cleanup: PASS_OWNER_LOG_REPORTED
+    migration: NOT_REQUIRED
+    paid_retry_authorized: false
+    live_release_authorized: false
 next:
-  recommended: DEV-012C-REPAIR-02
+  recommended: DEV-012C-REPAIR-03
 execution:
-  next_action: DEV-012C-REPAIR-02
+  next_action: DEV-012C-REPAIR-03
 steps:
   DEV-001:
     status: COMPLETE
@@ -612,14 +628,18 @@ steps:
     dependencies:
     - DEV-012B-DOWNLOAD-01
   DEV-012C-REPAIR-02:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012C-REPAIR-01
+  DEV-012C-REPAIR-03:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012C-REPAIR-02
   DEV-012C:
     status: PENDING
     dependencies:
     - DEV-012B
-    - DEV-012C-REPAIR-02
+    - DEV-012C-REPAIR-03
   DEV-013:
     status: PENDING
     dependencies:
