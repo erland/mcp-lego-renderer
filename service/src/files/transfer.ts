@@ -121,6 +121,18 @@ export class Transfers {
       return {data:await this.storage.read(owner,m.sourceSha256,m.sourceBytes),name:'model.mpd',mediaType:'application/octet-stream'};
     });
   }
+  async modelSource(owner:string,id:string){
+    // Limit inline output before reading. Preserve the full original UTF-8
+    // bytes (including BOM and line endings), never silently truncate.
+    const m=await this.modelInfo(owner,id);
+    if(!m?.downloadPath)throw new FileError('NOT_FOUND');
+    if(m.sourceBytes>65536)throw new FileError('RESOURCE_LIMIT');
+    const f=await this.modelBytes(owner,id);
+    if(f.data.length>65536)throw new FileError('RESOURCE_LIMIT');
+    const text=f.data.toString('utf8');
+    if(!Buffer.from(text,'utf8').equals(f.data))throw new FileError('INVALID_MODEL');
+    return {modelId:id,name:m.name,encoding:'utf-8',text,sourceBytes:f.data.length,sourceSha256:sha256(f.data),downloadPath:m.downloadPath};
+  }
   async artifactBytes(owner:string,id:string){
     return this.reading(async()=>{
       const a=await this.artifactInfo(owner,id);if(!a?.downloadPath)throw new FileError('NOT_FOUND');

@@ -24,6 +24,8 @@ Ta emot redan konstruerade LEGO-modeller (LDraw) och leverera korrekta renderade
 | FR-011 | Must | Ge användaren möjlighet att ladda ned och radera privata modeller/resultat enligt dokumenterad retention. |
 | FR-012 | Should | Rendera valt byggsteg, flera standardvyer, illustrerad dellista. |
 | FR-013 | Could | Fotorealistisk Blender-rendering, interaktiv HTML, GLB. |
+| FR-014 | Should | Responsiv privat webbportal med återgång till exakt begärd fil efter Google-inloggning. |
+| FR-015 | Must | Återläsa ägarens verifierade originalmodell direkt som exakt UTF-8 via MCP upp till 64 KiB; större via privat nedladdning. |
 
 ## Regler
 - Utan användbar STEP/ROTSTEP-sekvens (flera verkliga steg) kan modellen renderas, men ingen flerstegsinstruktion får presenteras som komplett. Returnera `BUILD_SEQUENCE_REQUIRED`. En uttryckligt avsedd enstegsmodell kan senare stödjas efter särskild produktregel.

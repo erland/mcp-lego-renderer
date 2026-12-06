@@ -6,24 +6,18 @@ import {FileError} from '../files/errors.js';
 import {z} from 'zod';
 import {mountMcp} from '../app.js';
 import type {Repositories} from '../repositories.js';
-import {AuthStore,challenge,hash,opaquePattern,type Authorization} from './store.js';
+import {AuthStore,challenge,hash,opaquePattern,type Authorization,type FlowRequest} from './store.js';
 import {Tokens,normalizeScope,scopes} from './tokens.js';
 import type {GoogleProvider} from './google.js';
 import {redirectAllowed,type Config} from './config.js';
 import {Settings} from './settings.js';
 import type {Transfers} from '../files/transfer.js';
-import {mountDownloads} from '../files/routes.js';
+import {mountDownloads,downloadTarget} from '../files/routes.js';
+import {page,escape,browserHint,stylePolicy} from './web-ui.js';
 import type {ModalAccounts} from '../modal/accounts.js';
 import {ModalError} from '../modal/credentials.js';
 
 const FLOW='__Host-lego-flow',SESSION='__Host-lego-session';
-const escape=(s:unknown)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-// Only generated HTML documents containing forms need a non-opaque POST Origin.
-// strict-origin never sends the path/query in Referer, including OAuth callbacks.
-const page=(reply:FastifyReply,title:string,body:string)=>{
-  if(body.includes('<form '))reply.header('Referrer-Policy','strict-origin');
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><h1>'+escape(title)+'</h1>'+body+'</html>';
-};
 const cookie=(name:string,value:string,max:number)=>name+'='+value+'; Path=/; Max-Age='+max+'; Secure; HttpOnly; SameSite=Lax';
 function readCookie(req:FastifyRequest,name:string){
   const v=(req.headers.cookie??'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'='));
@@ -40,7 +34,7 @@ const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
 // Fixed route names only. Never log req.url, query, headers, body, session,
 // identity, upstream error messages or any credentials.
-const diagnosticRoutes=new Set(['/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
+const diagnosticRoutes=new Set(['/','/download/model/:id','/download/artifact/:id','/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
   '/.well-known/oauth-protected-resource','/.well-known/oauth-authorization-server','/jwks',
   '/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent',
   '/token','/revoke','/settings','/settings/logout','/settings/modal',
@@ -73,7 +67,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   });
   app.addHook('onRequest',async(req,reply)=>{
     reply.header('Cache-Control','no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer')
-      .header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; form-action 'self' "+consentOrigins+"; frame-ancestors 'none'; base-uri 'none'");
+      .header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; style-src "+stylePolicy+"; form-action 'self' "+consentOrigins+"; frame-ancestors 'none'; base-uri 'none'");
     if(req.headers.host!==host)return denied(req,reply,'host');
     if(req.headers.origin!==undefined&&req.headers.origin!==config.origin)
       return denied(req,reply,req.headers.origin==='null'?'origin_null':'origin_mismatch');
@@ -112,7 +106,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     const id=await store.register(uris);if(!id)return error(reply,429,'temporarily_unavailable');
     return reply.code(201).send({client_id:id,redirect_uris:uris,token_endpoint_auth_method:'none',grant_types:['authorization_code','refresh_token'],response_types:['code']});
   });
-  async function begin(reply:FastifyReply,request:Authorization|null){
+  async function begin(reply:FastifyReply,request:FlowRequest){
     const f=await store.startFlow(request);
     reply.header('Set-Cookie',cookie(FLOW,f.browser,600));
     return reply.redirect(provider.authorization(f.state,f.nonce,f.verifier),303);
@@ -125,7 +119,14 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     if(!c||!c.redirect_uris.includes(redirect))return error(reply,400,'invalid_client');
     return begin(reply,{client_id:id,redirect_uri:redirect,challenge:pkce,scope,resource:config.resource,state});
   });
-  app.get('/settings/login',async(_req,reply)=>begin(reply,null));
+  app.get('/settings/login',async(req,reply)=>{
+    const q=fields(req.query);
+    if(Object.keys(q).some(k=>k!=='download'))return error(reply,400,'invalid_request');
+    if(q.download===undefined)return begin(reply,null);
+    const target=downloadTarget(q.download);
+    if(!files||!target)return error(reply,400,'invalid_request');
+    return begin(reply,{downloadPath:target});
+  });
   app.get('/auth/google/callback',async(req,reply)=>{
     const q=fields(req.query),state=scalar(q.state),code=scalar(q.code),browser=readCookie(req,FLOW);
     if(!browser||!opaquePattern.test(state)||!code||q.error!==undefined)return error(reply,400,'invalid_request');
@@ -135,9 +136,13 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     let identity;
     try{identity=await provider.identity(code,f.nonce,f.upstream_verifier);}
     catch{return error(reply,401,'login_failed');}
-    const s=await store.login(identity.issuer,identity.subject,f.request as Authorization|null);
+    const isDownload=f.request!==null&&typeof f.request==='object'&&Object.hasOwn(f.request,'downloadPath');
+    const target=isDownload?downloadTarget(f.request.downloadPath):null;
+    if(isDownload&&(!files||!target))return error(reply,400,'invalid_request');
+    const s=await store.login(identity.issuer,identity.subject,isDownload?null:f.request as Authorization|null);
     const old=readCookie(req,SESSION);if(old)await store.logout(old);
     reply.header('Set-Cookie',[cookie(FLOW,'',0),cookie(SESSION,s.session,28800)]);
+    if(target)return reply.redirect(target+'?resume=1',303);
     if(!f.request)return reply.redirect('/settings',303);
     const a=f.request as Authorization;
     return reply.type('text/html').send(page(reply,'Authorize LEGO Renderer',
@@ -190,9 +195,15 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     if(opaquePattern.test(token))await store.revoke(token,id);
     return reply.code(200).send('');
   });
+  app.get('/',async(req,reply)=>{
+    const b=await browser(req);
+    return reply.type('text/html').send(page(reply,'Your LEGO workspace',
+      '<p>Store private LEGO models, inspect their status and request renders or building instructions when enabled.</p>'+
+      (b?'<div class="cards">'+(lifecycle?'<a href="/portal">Models &amp; jobs<small>Manage models and results</small></a>':'')+'<a href="/settings">Preferences<small>Default canvas and view</small></a>'+(modal?'<a href="/settings/modal">Modal account<small>Personal credentials and status</small></a>':'')+'</div>':'<p><a class="primary" href="/settings/login">Sign in with Google</a></p>'+browserHint)));
+  });
   app.get('/settings',async(req,reply)=>{
     const b=await browser(req);
-    if(!b)return reply.type('text/html').send(page(reply,'Private settings','<p><a href="/settings/login">Sign in with Google</a></p>'));
+    if(!b)return reply.type('text/html').send(page(reply,'Private settings','<p><a class="primary" href="/settings/login">Sign in with Google</a></p>'+browserHint));
     const p=await settings.get(b.owner),c=csrf(b.token);
     return reply.type('text/html').send(page(reply,'Private settings','<p>Rendering preferences.</p>'+(lifecycle?'<p><a href="/portal">Models and jobs</a></p>':'')+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
   });
@@ -220,7 +231,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
       const s=await modal.status(b.owner),c=csrf(b.token);
       const hidden='<input type="hidden" name="csrf" value="'+c+'">';
       return reply.type('text/html').send(page(reply,'Personal Modal account',
-        '<p>Status: '+escape(s.status)+'</p><p>Last successful verification: '+escape(s.verifiedAt??'Never')+'</p>'+
+        '<p class="notice">Status: '+escape(s.status)+'</p><p>Last successful verification: '+escape(s.verifiedAt??'Never')+'</p>'+
         '<p>Only your own Modal credentials are used. Verification reads account information and does not start compute. Render jobs will require a separate request.</p>'+
         '<form method="post" action="/settings/modal/connect" autocomplete="off">'+hidden+
         '<label>Token ID <input name="tokenId" type="password" maxlength="256" required autocomplete="off"></label> '+
@@ -250,7 +261,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
           const code=e instanceof ModalError?e.code:'MODAL_OPERATION_FAILED';
           const status=code==='RESOURCE_LIMIT'?429:code==='MODAL_ACCOUNT_CONFLICT'?409:code==='MODAL_OPERATION_FAILED'?500:400;
           diagnostic('modal_action_finished',{action,outcome:code,durationMs:Math.round(performance.now()-start)});
-          return reply.code(status).type('text/html').send(page(reply,'Modal account not updated','<p>'+escape(code)+'</p><p><a href="/settings/modal">Return to account settings</a></p>'));
+          return reply.code(status).type('text/html').send(page(reply,'Modal account not updated','<p class="notice">'+escape(code)+'</p><p>The account action could not be completed. Check the credentials and try again, or consult the safe server diagnostics.</p><p><a href="/settings/modal">Return to account settings</a></p>'));
         }
       });
     }

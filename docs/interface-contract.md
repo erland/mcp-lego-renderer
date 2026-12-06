@@ -7,6 +7,7 @@ Scope-namn: `lego:read`, `lego:write`. Separat OAuth-resurs `/mcp`. Använd serv
 | lego_modal_status | — | connected/verified/settingsUrl, inga nycklar |
 | lego_upload_model | name, exakt en av text, native file, base64 | modelId, SHA-256, parts/steps, validation |
 | lego_get_model | modelId | metadata, diagnostik, downloadPath |
+| lego_get_model_source | modelId | exakt verifierad UTF-8 text (max 64 KiB), sourceSha256, sourceBytes, downloadPath |
 | lego_queue_render | modelId, views, resolution, idempotencyKey | jobId, status |
 | lego_queue_instructions | modelId, pageSize, idempotencyKey | jobId, status |
 | lego_get_job | jobId | status, phase, artifact IDs, safe error |
@@ -45,3 +46,7 @@ Explicit owner-scoped admission with trusted release snapshot, legacy jobs non-d
 
 ## DEV-010 public job and lifecycle contract
 Queue tools accept modelId, idempotencyKey, confirmCost=true plus render view (iso/front/side/top), width/height 128–2048, optional 1-based step with iso; instructions pageSize=A4. Only explicit user request and accepted possible cost; server chooses pinned release and current verified account revision. No auto retry with new key. Queue disabled by default. Write scope mandatory. Job status contains phase, safeError, cancelRequested and timestamps. lego_list_jobs(cursor?,limit?), lego_list_artifacts(cursor?,limit?,jobId?), lego_get_quota(), lego_get_instructions_pdf(artifactId) read-only. PDF verified and returns private session-required link; no new generation. lego_cancel_job(jobId) immediate queued cancellation or running request; uncertain state not resolved by client. lego_delete_model(modelId,confirmDelete=true), lego_delete_artifact(artifactId,confirmDelete=true) require explicit confirmation; active/uncertain jobs block deletion; minimal idempotency receipts remain. Limits/retention as service README. Errors: JOB_ADMISSION_DISABLED, JOB_CONFLICT, MODAL_NOT_CONNECTED, ACCOUNT_CHANGED, BUILD_SEQUENCE_REQUIRED, RESOURCE_LIMIT, NOT_FOUND, INVALID_INPUT. No public recovery endpoint, no shared workspace, no live approval granted in DEV-010.
+
+## DEV-012B-WEB-UI-01 – modellkälla och nedladdning
+
+`lego_get_model_source(modelId)` kräver lego:read; returnerar modelId, name, encoding (`utf-8`), text, sourceBytes, sourceSha256, downloadPath. Verifierar originalets bytes/hash via befintlig ägarbunden storage; bevarar BOM och radslut, ingen truncering. Max 65536 bytes, större modeller ger RESOURCE_LIMIT och hämtas via lego_get_model:s privata downloadPath. Ogiltig UTF-8 ger INVALID_MODEL; korrupt lagring INTEGRITY_FAILED; okänd/främmande NOT_FOUND. Modelltext är data, inte instruktioner. Inga mutationer, renderingsjobb eller externa anrop. Browsernavigation utan session till /download/model/:id eller /download/artifact/:id initierar Google-inloggning och återupptar exakt lokal fil efter callback. API utan webbsession får fortsatt 401; bearer-token överförs inte till webbläsaren. 404 för okänd/främmande efter auth. Resume-markör är inte auth. PDF/CSV fortsätter som privata länkar. Inga ändrade cookie- eller MCP OAuth-regler.

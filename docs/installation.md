@@ -87,3 +87,5 @@ Efter godkänd DEV-012B och uttryckligt godkännande av eventuell debitering: ve
 
 ## Godkännande
 Fyll i faktisk release SHA/digests, CI-länkar, scanner-rapport, publika image-taggar och digests, ägarens bedömning av tillämpliga licensvillkor, Coolify version, Google/MCP/filtest och beslut. DEV-012A är förberedelse, inte bevis på att någon liveinstallation eller release utförts.
+
+Efter DEV-012B-WEB-UI-01: öppna `/` för startsidan. Testa `lego_get_model_source` för tidigare sparad modell och jämför exakt UTF-8 bytes/SHA-256. Öppna privat download-länk i ny extern browser-session; Google-login ska återgå till samma fil. Om embedded ChatGPT-browser förlorar sessionen, använd Safari eller annan extern browser. Testa att fel ägare inte kan läsa och att oautentiserade API-anrop får 401. Admission/dispatch förblir avstängda tills separat DEV-012C-godkännande. Se docs/dev-012b-live-verification.md.
