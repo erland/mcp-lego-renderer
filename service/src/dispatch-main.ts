@@ -1,6 +1,7 @@
 import pg from 'pg';
 import {dispatchDatabaseUrl} from './db-roles.js';
-import {z} from 'zod';
+import {modalAppName} from './modal/app.js';
+let startupStage:'configuration'|'release'|'database_storage'|'dispatch_loop'='configuration';
 import {CredentialCipher} from './modal/credentials.js';
 import {ModalAccounts,assertModalRole} from './modal/accounts.js';
 import {Repositories} from './repositories.js';
@@ -18,7 +19,10 @@ async function main(){
   if(process.env.LEGO_ENABLE_MODAL_DISPATCH!=='1')throw Error('Dispatcher disabled');
   if(process.env.NODE_ENV==='test'||process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH==='1')throw Error('No live dispatch in test mode');
   if(Object.keys(process.env).some(k=>k.startsWith('MODAL_')&&k!=='MODAL_CREDENTIAL_ENCRYPTION_KEY'))throw Error('Global Modal configuration forbidden');
+  const name=modalAppName(process.env.LEGO_MODAL_APP);
+  startupStage='release';
   const release=await resolveRelease(process.env);
+  startupStage='database_storage';
   const db=dispatchDatabaseUrl(process.env);
   const pool=new pg.Pool({connectionString:db,max:4,connectionTimeoutMillis:5000,statement_timeout:5000});
   const modalPool=pool;
@@ -35,8 +39,11 @@ async function main(){
     await storage.check();
     const files=new Transfers(pool,new Repositories(pool),storage,async()=>{throw Error('Upload disabled in worker');});
     const accounts=new ModalAccounts(modalPool,new CredentialCipher(process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY??''),async()=>{throw Error('Verification disabled in worker');},'');
-    const controller=new ModalController(undefined,process.env.LEGO_MODAL_APP??'lego-renderer');
+    const controller=new ModalController(undefined,name);
+    startupStage='dispatch_loop';
+    console.info(JSON.stringify({event:'lego_dispatcher_started'}));
     await new Dispatcher(new DispatchQueue(pool,release,true),accounts,files,controller).run(stop.signal);
+    console.info(JSON.stringify({event:'lego_dispatcher_stopped',outcome:'success'}));
   }finally{await pool.end();if(home)await rm(home,{recursive:true,force:true}).catch(()=>{});}
 }
-main().catch(()=>{console.error('Dispatcher stopped');process.exitCode=1;});
+main().catch(()=>{console.error(JSON.stringify({event:'lego_dispatcher_stopped',outcome:'failure',stage:startupStage}));process.exitCode=1;});

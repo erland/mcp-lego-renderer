@@ -15,7 +15,7 @@ export async function assertModalRole(pool:Pool){
 export class ModalAccounts{
   private active=0;
   private readonly busy=new Set<string>();
-  constructor(private readonly pool:Pool,private readonly cipher:CredentialCipher,private readonly verify:Verify,readonly settingsUrl:string){}
+  constructor(private readonly pool:Pool,private readonly cipher:CredentialCipher,private readonly verify:Verify,readonly settingsUrl:string,private readonly verifyApp?:Verify){}
   private async row(owner:string):Promise<Row|null>{
     return owned(this.pool,owner,async c=>(await c.query<Row>('SELECT revision,status,key_version,iv,ciphertext,auth_tag,token_fingerprint,verified_at,updated_at FROM lego_modal.accounts WHERE owner_id=$1',[owner])).rows[0]??null);
   }
@@ -24,11 +24,11 @@ export class ModalAccounts{
     const r=await owned(this.pool,owner,async c=>(await c.query<Pick<Row,'status'|'verified_at'|'updated_at'>>('SELECT status,verified_at,updated_at FROM lego_modal.accounts WHERE owner_id=$1',[owner])).rows[0]);
     return {connected:!!r&&r.status!=='disconnected',verified:r?.status==='verified',status:r?.status??'disconnected',verifiedAt:r?.verified_at?.toISOString()??null,updatedAt:r?.updated_at?.toISOString()??null,settingsUrl:this.settingsUrl};
   }
-  private async checked(owner:string,token:ModalCredentials){
+  private async checked(owner:string,token:ModalCredentials,verify:Verify=this.verify,error:'MODAL_VERIFICATION_FAILED'|'MODAL_APP_UNAVAILABLE'='MODAL_VERIFICATION_FAILED'){
     if(this.active>=4||this.busy.has(owner))throw new ModalError('RESOURCE_LIMIT');
     this.active++;this.busy.add(owner);
-    try{await this.verify(token);}
-    catch{throw new ModalError('MODAL_VERIFICATION_FAILED');}
+    try{await verify(token);}
+    catch{throw new ModalError(error);}
     finally{this.active--;this.busy.delete(owner);}
   }
   async connect(owner:string,input:unknown){
@@ -69,6 +69,19 @@ export class ModalAccounts{
   }
   async verifiedRevision(owner:string):Promise<string|null>{
     return owned(this.pool,owner,async c=>(await c.query("SELECT revision FROM lego_modal.accounts WHERE owner_id=$1 AND status='verified'",[owner])).rows[0]?.revision??null);
+  }
+  // Live metadata-only check, no account mutation and no sandbox. Share the
+  // same per-owner/global concurrency guard as credential verification.
+  async checkAppRevision(owner:string){
+    if(!this.verifyApp)throw new ModalError('MODAL_APP_CHECK_UNAVAILABLE');
+    const snapshot=await this.verifiedSnapshot(owner);
+    await this.checked(owner,snapshot.credentials,this.verifyApp,'MODAL_APP_UNAVAILABLE');
+    if(!await this.isVerifiedRevision(owner,snapshot.revision))throw new ModalError('MODAL_NOT_CONNECTED');
+    return snapshot.revision;
+  }
+  async checkApp(owner:string){
+    await this.checkAppRevision(owner);
+    return {appAccessible:true,computeStarted:false,checkedAt:new Date().toISOString()};
   }
   async verifiedSnapshot(owner:string){
     const r=await this.row(owner);

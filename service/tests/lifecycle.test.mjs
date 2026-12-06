@@ -25,7 +25,8 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
   const repo=new Repositories(db),storage=await PrivateStorage.create(join(dir,'private'));
   // Stub preflight only in this suite; real parser/renderer in dispatch.integration.mjs.
   const files=new Transfers(db,repo,storage,async b=>({sha256:sha256(b),parts:1,steps:1,hasSequence:false}));
-  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{},'');
+  let appChecks=0,appFails=false;
+  const accounts=new ModalAccounts(modalDb,new CredentialCipher(randomBytes(32).toString('base64')),async()=>{},'',async()=>{appChecks++;if(appFails)throw Error('private upstream text');});
   const lifecycle=new Lifecycle(db,repo,storage,files,accounts,release),disabled=new Lifecycle(db,repo,storage,files,accounts,null);
   async function setup(connect=true){
     const owner=randomUUID();
@@ -52,6 +53,23 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     assert.equal((await lifecycle.queue(b.owner,'render',input(b,'first'))).id,j.id);
     assert.equal((await lifecycle.quota(b.owner)).jobsLast24h,1);
     assert.equal((await lifecycle.listJobs(b.owner)).jobs[0].modelDeleted,true);
+  });
+  await t.test('new admission checks app before reservation; failed check consumes no quota; replay bypasses RPC',async()=>{
+    const a=await setup(),req=input(a,'app-check');
+    appFails=true;const before=appChecks;
+    await assert.rejects(lifecycle.queue(a.owner,'render',req),/MODAL_APP_UNAVAILABLE/);
+    assert.equal(appChecks,before+1);
+    assert.equal((await lifecycle.quota(a.owner)).jobsLast24h,0);
+    appFails=false;
+    const j=await lifecycle.queue(a.owner,'render',req);
+    assert.equal(appChecks,before+2);
+    appFails=true;
+    assert.equal((await lifecycle.queue(a.owner,'render',req)).id,j.id);
+    assert.equal(appChecks,before+2);
+    assert.equal((await lifecycle.quota(a.owner)).jobsLast24h,1);
+    await assert.rejects(lifecycle.queue(a.owner,'render',{...req,width:512}),/JOB_CONFLICT/);
+    assert.equal(appChecks,before+2);
+    await lifecycle.cancel(a.owner,j.id);appFails=false;
   });
   await t.test('persistent rolling admission quota survives cancellations and deletion',async()=>{
     const a=await setup();

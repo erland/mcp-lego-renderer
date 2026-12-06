@@ -79,7 +79,7 @@ test('DEV-009 real DB claim, no replay, controller failure and cleanup',async t=
   const factory=credential=>{
     received.push(credential);
     return {
-      apps:{async fromName(name,opts){assert.equal(name,'lego-renderer');assert.deepEqual(opts,{createIfMissing:false});return {};}},images:{fromRegistry(image){assert.equal(image,release.image);return {};}},
+      apps:{async fromName(name,opts){assert.equal(name,'lego-renderer');assert.deepEqual(opts,{createIfMissing:false});if(mode==='app-error')throw Error('raw-private-provider-error');return {};}},images:{fromRegistry(image){assert.equal(image,release.image);if(mode==='image-error')throw Error('raw-private-image-error');return {};}},
       sandboxes:{async create(_app,_image,opts){
         created++;assert.equal(opts.blockNetwork,true);assert.equal(opts.runtime,'gvisor');assert.equal(opts.cpuLimit,2);assert.equal(opts.memoryLimitMiB,2048);
         assert.equal(opts.timeoutMs,480000);assert.deepEqual(opts.secrets,[]);assert.deepEqual(opts.volumes,{});assert.equal(opts.includeOidcIdentityToken,false);
@@ -108,6 +108,24 @@ test('DEV-009 real DB claim, no replay, controller failure and cleanup',async t=
     assert.equal((await run.once()).state,'failed');assert.equal(created,1);assert.equal(terminated,1);
     assert.deepEqual(received[0],b.credentials);assert.equal((await row(k.id)).safe_error,'RENDER_FAILED');
     assert.equal(await queue.claim(),null);
+  });
+  await t.test('early failures are phase-specific, sanitized and never create sandboxes',async()=>{
+    const records=[],original=console.info;console.info=line=>records.push(String(line));
+    const prior=created;
+    try{
+      for(const [m,stage,code] of [['app-error','modal_app_lookup','MODAL_APP_UNAVAILABLE'],['image-error','image_reference','IMAGE_REFERENCE_FAILED']]){
+        mode=m;const a=await setup(),j=await reserve(a);
+        assert.equal((await run.once()).state,'failed');
+        assert.equal((await row(j.id)).safe_error,code);
+        const logs=records.map(x=>JSON.parse(x));
+        assert.ok(logs.some(x=>x.jobId===j.id&&x.stage===stage&&x.outcome==='failure'&&x.code===code));
+        assert.ok(logs.some(x=>x.jobId===j.id&&x.event==='lego_job_finished'&&x.state==='failed'&&x.code===code));
+        assert.ok(!records.join('\n').includes(a.credentials.tokenSecret));
+      }
+      assert.equal(created,prior);
+      assert.doesNotMatch(records.join('\n'),/raw-private|ak-|as-|ghcr\.io/);
+      assert.ok(records.map(x=>JSON.parse(x)).every(x=>Object.keys(x).every(k=>['event','jobId','stage','outcome','durationMs','code','state'].includes(k))));
+    }finally{mode='render-error';console.info=original;}
   });
   await t.test('cancel and account changes terminate, timeout does not replay',async()=>{
     for(const action of ['cancel','disconnect','timeout']){

@@ -25,7 +25,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
   t.after(async()=>{if(app)await app.close();await pool.end();await admin.end();});
   const repo=new Repositories(pool);
   await t.test('migration idempotence, concurrent migration, drift detection and restricted role',async()=>{
-    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql'],['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql']]);
+    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql','008_dispatch_diagnostics.sql'],['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql','008_dispatch_diagnostics.sql']]);
     await assertRuntimeRole(pool);
     await assert.rejects(assertRuntimeRole(admin));
     const temp=await mkdtemp(join(tmpdir(),'lego-migrate-'));
@@ -37,6 +37,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
       await cp(new URL('../migrations/005_dispatch.sql',import.meta.url),join(temp,'005_dispatch.sql'));
       await cp(new URL('../migrations/006_portal_lifecycle.sql',import.meta.url),join(temp,'006_portal_lifecycle.sql'));
       await cp(new URL('../migrations/007_auth_policy.sql',import.meta.url),join(temp,'007_auth_policy.sql'));
+      await cp(new URL('../migrations/008_dispatch_diagnostics.sql',import.meta.url),join(temp,'008_dispatch_diagnostics.sql'));
       await appendFile(join(temp,'001_private_metadata.sql'),'\n-- drift\n');
       await assert.rejects(migrate(admin,temp),/checksum drift/);
     }finally{await rm(temp,{recursive:true,force:true});}

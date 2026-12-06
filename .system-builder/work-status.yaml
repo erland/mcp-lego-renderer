@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-DOWNLOAD-01
-in_progress: DEV-012B-DOWNLOAD-01
+selected_step: DEV-012C-REPAIR-01
+in_progress: DEV-012C-REPAIR-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -27,6 +27,7 @@ completed_steps:
 - DEV-012B-OAUTH-ORIGIN-01
 - DEV-012B-MODAL-REPAIR-01
 - DEV-012B-WEB-UI-01
+- DEV-012B-DOWNLOAD-01
 verification:
   planning_handoff:
     status: PASS
@@ -459,15 +460,28 @@ verification:
     pdf_native_delivery: RESEARCH_ONLY_CLIENT_SUPPORT_UNVERIFIED
     live_release_authorized: false
   dev012b_download_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: e2479bd6c1fb04273d64c8be924cf61cb0756084
+    merged_main_sha: e082aa2f42960606892724260f680bc3cab8e439
+    verified_tree_sha: e0cbcaa653e847e408c14b9a44c2d4cdfa59afe8
+    pr_run_ids: [47630648281, 47630648219, 47630648282, 47630648229, 47630648277]
     scope: explicit OAuth-grant-bound signed download links for owned models and artifacts; 600 seconds max; no new dependencies or database migrations
     reference: erland/agent-workspace@c973c46c9bea62fdb953233b8c8230d789d352fc
     reverse_proxy_access_log_redaction: LIVE_ACCEPTANCE_REQUIRED
     live_release_authorized: false
+  dev012c_repair_01:
+    status: PENDING_CI
+    live_failure: OWNER_REPORTED_RENDER_FAILED_AFTER_644_MS_EMPTY_DISPATCHER_LOG
+    root_cause: UNCONFIRMED
+    model_source_mcp: PASS_OWNER_REPORTED
+    scope: finite stage logging and failure codes, read-only app lookup before new admission, existing app required
+    migration: 008_dispatch_diagnostics.sql
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
-  recommended: DEV-012B-DOWNLOAD-01
+  recommended: DEV-012C-REPAIR-01
 execution:
-  next_action: DEV-012B-DOWNLOAD-01
+  next_action: DEV-012C-REPAIR-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -564,7 +578,7 @@ steps:
     dependencies:
     - DEV-012B-MODAL-REPAIR-01
   DEV-012B-DOWNLOAD-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-WEB-UI-01
   DEV-012B:
@@ -581,10 +595,15 @@ steps:
     - DEV-012B-MODAL-REPAIR-01
     - DEV-012B-WEB-UI-01
     - DEV-012B-DOWNLOAD-01
+  DEV-012C-REPAIR-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-DOWNLOAD-01
   DEV-012C:
     status: PENDING
     dependencies:
     - DEV-012B
+    - DEV-012C-REPAIR-01
   DEV-013:
     status: PENDING
     dependencies:

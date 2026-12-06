@@ -28,6 +28,8 @@ Ta emot redan konstruerade LEGO-modeller (LDraw) och leverera korrekta renderade
 | FR-015 | Must | Återläsa ägarens verifierade originalmodell direkt som exakt UTF-8 via MCP upp till 64 KiB; större via privat nedladdning. |
 | FR-016 | Must | På uttrycklig begäran utfärda en högst 10 minuter giltig signerad nedladdningslänk för en egen modell eller artefakt, utan separat browser-login; kontrollera fortsatt aktiv OAuth-grant och filintegritet vid hämtning. |
 
+| FR-017 | Must | Live read-only kontroll av tillgång till konfigurerad Modal-app före ny jobbreservation; säker fasdiagnostik och oförändrat no-replay-skydd. |
+
 ## Regler
 - Utan användbar STEP/ROTSTEP-sekvens (flera verkliga steg) kan modellen renderas, men ingen flerstegsinstruktion får presenteras som komplett. Returnera `BUILD_SEQUENCE_REQUIRED`. En uttryckligt avsedd enstegsmodell kan senare stödjas efter särskild produktregel.
 - Delmodeller med egna steg byggs före användning; återanvändningar multipliceras korrekt i dellistan. Färgarv (16, och kantfärg 24 där relevant) samt rotationer måste hanteras korrekt. Testa mot oberoende förväntade resultat.

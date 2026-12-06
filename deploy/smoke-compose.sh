@@ -94,7 +94,7 @@ dc exec -T mcp node --input-type=module < deploy/seed-smoke.mjs | tee "$out/comp
 if dc run --rm --no-deps job-worker > "$out/disabled-dispatch.log" 2>&1; then
   echo 'Disabled dispatcher unexpectedly started' >&2; exit 1
 fi
-grep -q 'Dispatcher stopped' "$out/disabled-dispatch.log"
+grep -q '"event":"lego_dispatcher_stopped","outcome":"failure","stage":"configuration"' "$out/disabled-dispatch.log"
 # The production dispatcher image can verify both restricted roles and the shared bytes,
 # without entering dispatch-main or importing any external credentials.
 dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs | tee "$out/compose-volume.log"
