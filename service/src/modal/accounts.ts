@@ -5,6 +5,7 @@ import {owned} from '../repositories.js';
 import {CredentialCipher,ModalError,parseCredentials,type ModalCredentials,type Sealed} from './credentials.js';
 
 export type Verify=(credentials:ModalCredentials)=>Promise<void>;
+type AppAccess=(credentials:ModalCredentials,createIfMissing:boolean)=>Promise<void>;
 type Row=Sealed&{revision:string;status:'verified'|'verification_failed'|'disconnected';verified_at:Date|null;updated_at:Date};
 export async function assertModalRole(pool:Pool){
   const {role,b,sharedOwner}=await boundRole(pool,'modal');
@@ -15,7 +16,7 @@ export async function assertModalRole(pool:Pool){
 export class ModalAccounts{
   private active=0;
   private readonly busy=new Set<string>();
-  constructor(private readonly pool:Pool,private readonly cipher:CredentialCipher,private readonly verify:Verify,readonly settingsUrl:string,private readonly verifyApp?:Verify){}
+  constructor(private readonly pool:Pool,private readonly cipher:CredentialCipher,private readonly verify:Verify,readonly settingsUrl:string,private readonly verifyApp?:AppAccess){}
   private async row(owner:string):Promise<Row|null>{
     return owned(this.pool,owner,async c=>(await c.query<Row>('SELECT revision,status,key_version,iv,ciphertext,auth_tag,token_fingerprint,verified_at,updated_at FROM lego_modal.accounts WHERE owner_id=$1',[owner])).rows[0]??null);
   }
@@ -70,14 +71,21 @@ export class ModalAccounts{
   async verifiedRevision(owner:string):Promise<string|null>{
     return owned(this.pool,owner,async c=>(await c.query("SELECT revision FROM lego_modal.accounts WHERE owner_id=$1 AND status='verified'",[owner])).rows[0]?.revision??null);
   }
-  // Live metadata-only check, no account mutation and no sandbox. Share the
-  // same per-owner/global concurrency guard as credential verification.
-  async checkAppRevision(owner:string){
-    if(!this.verifyApp)throw new ModalError('MODAL_APP_CHECK_UNAVAILABLE');
+  // Share the credential-verification concurrency guard. Ensure may create
+  // only the configured app, not compute; lookup remains read-only.
+  private async appRevision(owner:string,createIfMissing:boolean){
+    const verifyApp=this.verifyApp;
+    if(!verifyApp)throw new ModalError('MODAL_APP_CHECK_UNAVAILABLE');
     const snapshot=await this.verifiedSnapshot(owner);
-    await this.checked(owner,snapshot.credentials,this.verifyApp,'MODAL_APP_UNAVAILABLE');
+    await this.checked(owner,snapshot.credentials,credentials=>verifyApp(credentials,createIfMissing),'MODAL_APP_UNAVAILABLE');
     if(!await this.isVerifiedRevision(owner,snapshot.revision))throw new ModalError('MODAL_NOT_CONNECTED');
     return snapshot.revision;
+  }
+  async checkAppRevision(owner:string){return this.appRevision(owner,false);}
+  async ensureAppRevision(owner:string){return this.appRevision(owner,true);}
+  async ensureApp(owner:string){
+    await this.ensureAppRevision(owner);
+    return {appAccessible:true,computeStarted:false,checkedAt:new Date().toISOString()};
   }
   async checkApp(owner:string){
     await this.checkAppRevision(owner);

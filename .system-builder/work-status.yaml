@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012C-REPAIR-01
-in_progress: DEV-012C-REPAIR-01
+selected_step: DEV-012C-REPAIR-02
+in_progress: DEV-012C-REPAIR-02
 completed_steps:
 - DEV-001
 - DEV-002
@@ -28,6 +28,7 @@ completed_steps:
 - DEV-012B-MODAL-REPAIR-01
 - DEV-012B-WEB-UI-01
 - DEV-012B-DOWNLOAD-01
+- DEV-012C-REPAIR-01
 verification:
   planning_handoff:
     status: PASS
@@ -470,7 +471,11 @@ verification:
     reverse_proxy_access_log_redaction: LIVE_ACCEPTANCE_REQUIRED
     live_release_authorized: false
   dev012c_repair_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: 6ce6624f3a70bed68ee852718f5bacec5fa670d8
+    merged_main_sha: 1b521980f066b5202a7fe50e45fdd35ac6084985
+    verified_tree_sha: 3a0d312d2da5f1565383ae9565d6342a0a58f449
+    pr_run_ids: [47634624601, 47634624599, 47634624663, 47634624606, 47634624679]
     live_failure: OWNER_REPORTED_RENDER_FAILED_AFTER_644_MS_EMPTY_DISPATCHER_LOG
     root_cause: UNCONFIRMED
     model_source_mcp: PASS_OWNER_REPORTED
@@ -478,10 +483,17 @@ verification:
     migration: 008_dispatch_diagnostics.sql
     live_release_authorized: false
     paid_retry_authorized: false
+  dev012c_repair_02:
+    status: PENDING_CI
+    blocker: OWNER_REPORTED_MODAL_APP_UNAVAILABLE
+    scope: explicit ensure app via MCP and confirmed job admission/dispatch; status lookup remains read-only
+    migration: NOT_REQUIRED
+    paid_retry_authorized: false
+    live_release_authorized: false
 next:
-  recommended: DEV-012C-REPAIR-01
+  recommended: DEV-012C-REPAIR-02
 execution:
-  next_action: DEV-012C-REPAIR-01
+  next_action: DEV-012C-REPAIR-02
 steps:
   DEV-001:
     status: COMPLETE
@@ -596,14 +608,18 @@ steps:
     - DEV-012B-WEB-UI-01
     - DEV-012B-DOWNLOAD-01
   DEV-012C-REPAIR-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-DOWNLOAD-01
+  DEV-012C-REPAIR-02:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012C-REPAIR-01
   DEV-012C:
     status: PENDING
     dependencies:
     - DEV-012B
-    - DEV-012C-REPAIR-01
+    - DEV-012C-REPAIR-02
   DEV-013:
     status: PENDING
     dependencies:

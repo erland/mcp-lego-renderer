@@ -4,7 +4,7 @@ import {sha256} from '../files/storage.js';
 import type {ModalCredentials} from '../modal/credentials.js';
 import {args,checkManifest,plan,releaseSchema} from './contract.js';
 import type {Claim} from './queue.js';
-import {modalAppName,lookupModalApp} from '../modal/app.js';
+import {modalAppName,ensureModalApp} from '../modal/app.js';
 import {DispatchFailure,jobDiagnostic,type SafeCode,type Stage} from './diagnostics.js';
 export {DispatchFailure,type SafeCode} from './diagnostics.js';
 
@@ -63,8 +63,8 @@ export class ModalController {
       if(signal.aborted)throw new DispatchFailure(abortCode(signal));
       next('modal_client','MODAL_CLIENT_FAILED');
       client=this.factory(credentials);
-      next('modal_app_lookup','MODAL_APP_UNAVAILABLE');
-      const app=await bounded(lookupModalApp(client,this.appName),signal);
+      next('modal_app_ensure','MODAL_APP_UNAVAILABLE');
+      const app=await bounded(ensureModalApp(client,this.appName),signal);
       next('image_reference','IMAGE_REFERENCE_FAILED');
       const image=client.images.fromRegistry(release.image);
       next('sandbox_create','SANDBOX_CREATE_FAILED');
