@@ -51,9 +51,10 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
   const storage=await PrivateStorage.create(join(dir,'private'));
   const inspect=localPreflight('/usr/bin/python3',process.env.LEGO_INSPECT_SCRIPT,process.env.LEGO_LDRAW_DIR);
   const repo=new Repositories(db),files=new Transfers(db,repo,storage,inspect,dl,origin);
-  const store=new AuthStore(authDb);
+  const store=new AuthStore(authDb,true);
   const keys=generateKeyPairSync('ed25519');
   const cfg=configuration({PUBLIC_ORIGIN:origin,OAUTH_ALLOWED_REDIRECT_URIS:redirect,GOOGLE_ALLOWED_EMAILS:'test@example.test',GOOGLE_CLIENT_ID:'fixture',GOOGLE_CLIENT_SECRET:'fixture',OAUTH_SIGNING_KEY:keys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')});
+  await store.initializePolicy(cfg.google.allowedEmails,cfg.redirects);
   const tokens=await Tokens.create(store,origin,resource,cfg.key);
   // Create sessions and grants through the real store. DEV-006 separately covers OIDC browser exchange.
   const client=await store.register([redirect]);
@@ -61,9 +62,10 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     const verifier=opaque(),r=await store.login('https://accounts.google.com',subject,{client_id:client,redirect_uri:redirect,challenge:challenge(verifier),scope,resource,state:opaque()});
     const c=await store.consent(r.consent,r.session,r.owner,true);
     const grant=await store.exchange(c.code,client,redirect,challenge(verifier),resource);
-    return {owner:r.owner,cookie:'__Host-lego-session='+r.session,token:(await tokens.issue(grant)).access_token};
+    return {owner:r.owner,cookie:'__Host-lego-session='+r.session,token:(await tokens.issue(grant)).access_token,refresh:grant.refresh};
   }
-  const a=await identity('transfer-alpha-'+randomUUID(),'lego:read lego:write'),b=await identity('transfer-bravo-'+randomUUID(),'lego:read');
+  const subjectA='transfer-alpha-'+randomUUID();
+  const a=await identity(subjectA,'lego:read lego:write'),b=await identity('transfer-bravo-'+randomUUID(),'lego:read');
   const noGoogle={authorization(){throw Error('Not used');},async identity(){throw Error('Not used');}};
   app=oauthApp(cfg,store,tokens,noGoogle,new Settings(db),repo,files);
   const base=await app.listen({host:'127.0.0.1',port:0});
@@ -77,6 +79,13 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     return {error:p.result.isError??false,data:JSON.parse(p.result.content[0].text),content:p.result.content,raw:text};
   }
   const upload=(who,body)=>tool(who,'lego_upload_model',body);
+  const signed=async(who,kind,id)=>tool(who,'lego_get_download_link',{kind,id});
+  const signedPath=link=>{
+    const url=new URL(link.url);
+    assert.equal(url.origin,origin);assert.equal(url.pathname,'/download/signed');
+    assert.ok(url.searchParams.get('token'));
+    return url.pathname+url.search;
+  };
   let models,jobId,ids;
   await t.test('three input transports preserve exact bytes and preflight; invalid input never creates jobs',async()=>{
     models=[];
@@ -120,6 +129,42 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.equal(first.status,303);assert.equal(first.headers.location,'/settings/login?download='+encodeURIComponent(path));
     assert.equal((await http(path+'?resume=1',{headers:{accept:'text/html'}})).status,401);
   });
+  await t.test('signed model download is explicitly requested, owner-scoped, bounded and revocable',async()=>{
+    const modelId=models[0].modelId;
+    const foreign=await signed(b,'model',modelId);
+    assert.equal(foreign.data.code,'NOT_FOUND');
+    assert.deepEqual(foreign.data,(await signed(b,'model',randomUUID())).data);
+    const noauth=await http('/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'model',id:modelId}}})});
+    assert.equal(noauth.status,401);
+    const readOnly=await identity(subjectA,'lego:read');
+    const issued=await signed(readOnly,'model',modelId);
+    assert.equal(issued.error,false);
+    assert.equal(issued.data.sha256,sha256(source));
+    assert.equal(issued.data.sizeBytes,source.length);
+    assert.equal(issued.data.filename,'model.mpd');
+    const remaining=Date.parse(issued.data.expiresAt)-Date.now();
+    assert.ok(remaining>0&&remaining<=600000);
+    const path=signedPath(issued.data);
+    const r=await http(path);
+    assert.equal(r.status,200);assert.deepEqual(r.bytes,source);
+    assert.match(r.headers['content-disposition'],/attachment/);
+    assert.equal(r.headers['referrer-policy'],'no-referrer');
+    assert.match(r.headers['cache-control'],/no-store/);
+    assert.match(r.headers['x-robots-tag'],/noindex/);
+    const tampered=path.slice(0,-1)+(path.endsWith('A')?'B':'A');
+    assert.equal((await http(tampered)).status,404);
+    assert.equal((await http(path+'&token=invalid')).status,404);
+    assert.equal((await http(path+'&extra=1')).status,404);
+    assert.equal((await http('/download/signed')).status,404);
+    assert.equal((await http('/download/signed?token=invalid')).status,404);
+    assert.equal((await http('/download/signed?token='+('a'.repeat(2049)))).status,404);
+    // Link is a capability: a browser with a different login can fetch
+    // it if deliberately given the full link, but cannot create one.
+    assert.deepEqual((await http(path,{headers:{cookie:b.cookie}})).bytes,source);
+    await store.revoke(readOnly.refresh,client);
+    assert.equal((await http(path)).status,404);
+    assert.equal((await signed(a,'model',modelId)).error,false);
+  });
   await t.test('trusted worker handoff validates manifest, type, owner, hash and atomic metadata',async()=>{
     const j=await repo.reserveJob(a.owner,{modelId:models[0].modelId,kind:'instructions',idempotencyKey:'transfer-worker',options:{pageSize:'A4'}});
     jobId=j.id;
@@ -143,22 +188,49 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.deepEqual(foreign.data,(await tool(b,'lego_get_render_image',{artifactId:randomUUID()})).data);
     assert.equal(foreign.data.code,'NOT_FOUND');
     for(const m of metas){
+      const issued=await signed(a,'artifact',m.id);
+      assert.equal(issued.error,false);
+      assert.equal(issued.data.sha256,m.sha256);
+      assert.equal(issued.data.sizeBytes,m.bytes);
+      assert.equal(issued.data.filename,m.fileName);
+      const downloaded=await http(signedPath(issued.data));
+      assert.equal(downloaded.status,200);
+      assert.deepEqual(downloaded.bytes,artifacts.get(m.fileName));
+      assert.equal((await signed(b,'artifact',m.id)).data.code,'NOT_FOUND');
       const path='/download/artifact/'+m.id;
       const r=await http(path,{headers:{cookie:a.cookie}});assert.equal(r.status,200);assert.deepEqual(r.bytes,artifacts.get(m.fileName));
       assert.equal(sha256(r.bytes),m.sha256);assert.match(r.headers['cache-control'],/no-store/);
       assert.equal((await http(path,{headers:{cookie:b.cookie}})).status,404);
       assert.equal((await http(path)).status,401);
     }
+    const pdfLink=signedPath((await signed(a,'artifact',pdf.id)).data);
+    const modelLink=signedPath((await signed(a,'model',models[0].modelId)).data);
+    const pngLink=signedPath((await signed(a,'artifact',png.id)).data);
     const p=join(storage.root,a.owner,pdf.sha256),bad=Buffer.from(artifacts.get('instructions.pdf'));bad[20]^=1;
     await chmod(p,0o600);await writeFile(p,bad);await chmod(p,0o400);
     assert.equal((await http('/download/artifact/'+pdf.id,{headers:{cookie:a.cookie}})).status,409);
+    assert.equal((await http(pdfLink)).status,404);
     const original=join(storage.root,a.owner,sha256(source));
     const altered=Buffer.from(source);altered[0]^=1;
     await chmod(original,0o600);await writeFile(original,altered);await chmod(original,0o400);
     assert.equal((await tool(a,'lego_get_model_source',{modelId:models[0].modelId})).data.code,'INTEGRITY_FAILED');
+    assert.equal((await http(modelLink)).status,404);
     const q=join(storage.root,a.owner,png.sha256);await unlink(q);await symlink(p,q);
     assert.equal((await tool(a,'lego_get_render_image',{artifactId:png.id})).data.code,'INTEGRITY_FAILED');
     assert.equal((await http('/download/artifact/'+png.id,{headers:{cookie:a.cookie}})).status,409);
+    assert.equal((await http(pngLink)).status,404);
+  });
+  await t.test('policy change invalidates links without resurrection on A -> B -> A',async()=>{
+    const metas=await Promise.all(ids.map(id=>files.artifactInfo(a.owner,id)));
+    const csv=metas.find(x=>x.fileName==='bom.csv');
+    const path=signedPath((await signed(a,'artifact',csv.id)).data);
+    assert.equal((await http(path)).status,200);
+    const changed=new AuthStore(authDb,true);
+    await changed.initializePolicy(new Set(['changed@example.test']),cfg.redirects);
+    assert.equal((await http(path)).status,404);
+    const restored=new AuthStore(authDb,true);
+    await restored.initializePolicy(cfg.google.allowedEmails,cfg.redirects);
+    assert.equal((await http(path)).status,404);
   });
   const evidence={sourceSha256:sha256(source),transportModels:models.length,artifacts:manifest.artifacts.map(x=>({file:x.file,bytes:x.bytes,sha256:x.sha256})),status:'PASS'};
   if(process.env.TEST_TRANSFER_REPORT)await writeFile(process.env.TEST_TRANSFER_REPORT,JSON.stringify(evidence,null,2)+'\n');

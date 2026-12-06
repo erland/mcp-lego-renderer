@@ -33,7 +33,7 @@ export class Tokens {
       const {payload,protectedHeader}=await jwtVerify(header.slice(7),this.publicKey,{issuer:this.issuer,audience:this.resource,algorithms:['EdDSA'],typ:'at+jwt',requiredClaims:['sub','exp','iat','jti','client_id','grant_id','scope'],maxTokenAge:'15 minutes'});
       if(protectedHeader.kid!==this.kid||payload.aud!==this.resource||!uuid.safeParse(payload.sub).success||!uuid.safeParse(payload.grant_id).success||typeof payload.client_id!=='string'||typeof payload.scope!=='string'||normalizeScope(payload.scope)!==payload.scope)return null;
       if(!await this.store.activeGrant(payload.grant_id as string,payload.sub!,payload.client_id,payload.scope,this.resource))return null;
-      return {ownerId:payload.sub!,scopes:new Set(payload.scope.split(' '))};
+      return {ownerId:payload.sub!,scopes:new Set(payload.scope.split(' ')),oauthGrant:{id:payload.grant_id as string,clientId:payload.client_id,scope:payload.scope}};
     }catch{return null;}
   }
 }

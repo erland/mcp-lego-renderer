@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CREATE
 status: in_progress
-selected_step: DEV-012B-WEB-UI-01
-in_progress: DEV-012B-WEB-UI-01
+selected_step: DEV-012B-DOWNLOAD-01
+in_progress: DEV-012B-DOWNLOAD-01
 completed_steps:
 - DEV-001
 - DEV-002
@@ -26,6 +26,7 @@ completed_steps:
 - DEV-012B-SOURCE-SIMPLIFY-01
 - DEV-012B-OAUTH-ORIGIN-01
 - DEV-012B-MODAL-REPAIR-01
+- DEV-012B-WEB-UI-01
 verification:
   planning_handoff:
     status: PASS
@@ -446,17 +447,27 @@ verification:
     modal_sdk_and_timeout: UNCHANGED
     live_release_authorized: false
   dev012b_web_ui_01:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_head_sha: 84bac66739b0ee54514227415f06fa8c24a3a40c
+    merged_main_sha: 47c7ffab467a60830222fe0def3d5d484c23bb71
+    verified_tree_sha: 687a2e06d70d9be007027540231fda99c1bdc509
+    pr_run_ids: [47625467561, 47625467521, 47625467567, 47625467547, 47625467540]
     scope: responsive server-rendered UI; safe Google download return; bounded verified MCP model source
     db_migration: NOT_REQUIRED
     production_dependencies: UNCHANGED
     live_evidence: docs/dev-012b-live-verification.md
     pdf_native_delivery: RESEARCH_ONLY_CLIENT_SUPPORT_UNVERIFIED
     live_release_authorized: false
+  dev012b_download_01:
+    status: PENDING_CI
+    scope: explicit OAuth-grant-bound signed download links for owned models and artifacts; 600 seconds max; no new dependencies or database migrations
+    reference: erland/agent-workspace@c973c46c9bea62fdb953233b8c8230d789d352fc
+    reverse_proxy_access_log_redaction: LIVE_ACCEPTANCE_REQUIRED
+    live_release_authorized: false
 next:
-  recommended: DEV-012B-WEB-UI-01
+  recommended: DEV-012B-DOWNLOAD-01
 execution:
-  next_action: DEV-012B-WEB-UI-01
+  next_action: DEV-012B-DOWNLOAD-01
 steps:
   DEV-001:
     status: COMPLETE
@@ -549,9 +560,13 @@ steps:
     dependencies:
     - DEV-012B-OAUTH-ORIGIN-01
   DEV-012B-WEB-UI-01:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012B-MODAL-REPAIR-01
+  DEV-012B-DOWNLOAD-01:
+    status: IN_PROGRESS
+    dependencies:
+    - DEV-012B-WEB-UI-01
   DEV-012B:
     status: PENDING
     dependencies:
@@ -565,6 +580,7 @@ steps:
     - DEV-012B-OAUTH-ORIGIN-01
     - DEV-012B-MODAL-REPAIR-01
     - DEV-012B-WEB-UI-01
+    - DEV-012B-DOWNLOAD-01
   DEV-012C:
     status: PENDING
     dependencies:
