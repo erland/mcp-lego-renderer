@@ -12,7 +12,7 @@ import sys
 import tempfile
 import uuid
 
-from modal_controller import SDK_VERSION, ROOT, create_sandbox, worker_exec, upload_model
+from modal_controller import SDK_VERSION, ROOT, sandbox_image, create_sandbox, worker_exec, upload_model
 
 def main():
     parser = argparse.ArgumentParser()
@@ -47,7 +47,7 @@ def main():
         source = folder/"source.mpd"
         source.write_bytes(model)
         app = modal.App.lookup(args.app,create_if_missing=True)
-        image = modal.Image.from_registry(args.image,add_python="3.11")
+        image = sandbox_image(modal, args.image)
         sandbox = None
         stage = "create"
         passed = False

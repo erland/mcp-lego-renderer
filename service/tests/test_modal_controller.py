@@ -28,6 +28,7 @@ class FakeSDK:
         self.files = {}
         self.App = self.Image = self.Sandbox = self.filesystem = self
         self.object_id = "sb-fixture"
+        self.entrypoint_commands = ["python3", "-m", "renderer.worker"]
         self.created = 0
         self.terminated = 0
 
@@ -40,9 +41,16 @@ class FakeSDK:
         assert opts == {"add_python": "3.11"}
         return self
 
+    def entrypoint(self, commands):
+        assert commands == []
+        self.entrypoint_commands = list(commands)
+        return self
+
     def create(self, *args, **opts):
         self.created += 1
         assert args == ("/bin/sleep", "480")
+        assert opts["image"] is self
+        assert self.entrypoint_commands == [], "Inherited renderer ENTRYPOINT would interpret /bin/sleep as CLI input"
         assert opts["block_network"] and opts["cpu"] == (2, 2) and opts["memory"] == (2048, 2048)
         assert opts["timeout"] == 480 and not opts["secrets"] and not opts["volumes"]
         assert opts["include_oidc_identity_token"] is False
@@ -117,6 +125,13 @@ class Tests(unittest.TestCase):
             result = (root/"model.png").read_bytes() if (root/"model.png").exists() else None
         self.assertNotIn("private provider details", json.dumps(replies))
         return sdk,replies,source,result
+
+    def test_sandbox_image_clears_entrypoint_and_rejects_unpinned_ref(self):
+        sdk = FakeSDK("ok")
+        self.assertIs(controller.sandbox_image(sdk, "ghcr.io/example/worker@sha256:" + "a"*64), sdk)
+        self.assertEqual(sdk.entrypoint_commands, [])
+        with self.assertRaises(ValueError):
+            controller.sandbox_image(sdk, "ghcr.io/example/worker:latest")
 
     def test_roundtrip(self):
         sdk,replies,source,result = self.invoke("ok")
