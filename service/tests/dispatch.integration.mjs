@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {execFile,spawn} from 'node:child_process';
+import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -86,30 +86,24 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
         await docker(['run','-d','--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--cpus','2','--memory','2g','--memory-swap','2g','--pids-limit','128','--tmpfs','/tmp:rw,nosuid,nodev,size=512m,mode=1777','--entrypoint','/bin/sleep','lego-worker:dev004','480']);
         assert.equal((await docker(['inspect',name,'--format','{{.HostConfig.NetworkMode}}'])).trim(),'none');
         return {sandboxId:'sb-'+name,
-          // The SDK filesystem API uses a provider helper unavailable in Docker.
-          // Assert it is not used. Exercise actual binary stdin/stdout of our
-          // trusted helper with the production UID and no network.
+          // Simulate the Python SDK copy methods with actual Docker file copies.
+          // This tests the real renderer and integrity checks, not Modal itself.
           filesystem:{
-            async writeBytes(){assert.fail('unexpected provider filesystem write');},
-            async readBytes(){assert.fail('unexpected provider filesystem read');}
+            async writeBytes(data,path){
+              assert.equal(path,'/tmp/lego-job/in/model.mpd');
+              const local=join(dir,name+'.mpd');await writeFile(local,data,{mode:0o644});
+              await docker(['cp',local,name+':'+path]);
+              // Docker cp creates root-owned files; restore production worker ownership
+              // in a test-only root exec. The sandbox helper verifies bytes.
+              await docker(['exec','--user','0',name,'chown','10001:10001',path]);
+            },
+            async readBytes(path){
+              assert.match(path,/^\/tmp\/lego-job\/out\/result\/(manifest\.json|model\.json|model\.png|step\.png|instructions\.pdf|bom\.csv)$/);
+              const local=join(dir,name+'-'+path.split('/').pop());await docker(['cp',name+':'+path,local]);return readFile(local);
+            }
           },
           async exec(cmd,opts){
             assert.equal(cmd[0],'python3');assert.equal(cmd[1],'-m');
-            if(cmd[3]==='receive'){
-              assert.equal(opts.mode,'binary');
-              const p=spawn('docker',['exec','-i',name,...cmd],{stdio:['pipe','ignore','ignore']});
-              const done=new Promise((ok,fail)=>{p.once('error',fail);p.once('close',code=>ok(code));p.stdin.on('error',fail);});
-              done.catch(()=>{});
-              return {stdin:{
-                async writeBytes(data){await new Promise((ok,fail)=>p.stdin.write(data,e=>e?fail(e):ok()));},
-                async close(){await new Promise((ok,fail)=>{p.stdin.once('error',fail);p.stdin.end(ok);});}
-              },async wait(){return done;}};
-            }
-            if(cmd[3]==='read'){
-              assert.equal(opts.mode,'binary');assert.match(cmd[4],/^(?:manifest\.json|model\.json|model\.png|step\.png|instructions\.pdf|bom\.csv)$/);
-              const out=await docker(['exec',name,...cmd],'buffer');
-              return {stdout:new ReadableStream({start(controller){for(let offset=0;offset<out.length;offset+=65536)controller.enqueue(out.subarray(offset,offset+65536));controller.close();}}),async wait(){return 0;}};
-            }
             const out=await docker(['exec',name,...cmd]);return {stdout:{async readText(){return out;}},async wait(){return 0;}};
           },
           async terminate(params){assert.deepEqual(params,{wait:true});await docker(['rm','-f',name]);running.delete(name);terminations++;return 137;}

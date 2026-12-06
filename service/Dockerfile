@@ -38,6 +38,13 @@ COPY --from=build /build/dist /srv/lego/dist
 COPY --from=build /build/node_modules /srv/lego/node_modules
 COPY --from=build /build/package.json /srv/lego/package.json
 COPY --from=build /build/migrations /srv/lego/migrations
+COPY service/modal_controller.py /srv/lego/modal_controller.py
+# Match Blender Workspace's pinned SDK. Ubuntu packages use the existing signed snapshot.
+RUN retry-apt apt-get -o APT::Update::Error-Mode=any update && \
+    DEBIAN_FRONTEND=noninteractive retry-apt apt-get install -y --no-install-recommends python3-venv && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb && \
+    python3 -m venv /opt/modal && /opt/modal/bin/pip install --no-cache-dir 'modal==1.4.1' && \
+    /opt/modal/bin/pip check && /opt/modal/bin/python -c "import modal; from importlib.metadata import version; assert version('modal') == '1.4.1'"
 RUN printf '%s\n' "$RELEASE_REVISION" | grep -Eq '^[a-f0-9]{40}$' && printf '%s\n' "$RELEASE_REVISION" > /srv/lego/revision
 WORKDIR /srv/lego
 ENV NODE_ENV=production HOME=/tmp LEGO_PRIVATE_STORAGE=/private
