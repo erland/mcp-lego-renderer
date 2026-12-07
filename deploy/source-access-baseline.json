@@ -3,7 +3,7 @@
   "nodeBinarySha256": "93956de2e59480474a7b46571da1651180b1a050cdf32641ebec4ce6e478e068",
   "imageSourceInventories": {
     "lego-api-dev011": "9a9a5887edb115e42b0aa60aaa8413477b088b468833ae91bb0dbfad2e01f046",
-    "lego-dispatch-dev011": "d803273f5823a6b1e401b1b05944d0e37f57423d635cb3c34f6c2e5a5355bfc6",
+    "lego-dispatch-dev011": "c8a4f20665f593c664282b405af7b70abea6485be29748cd3dcb5f38f99fff32",
     "lego-worker-dev004": "9a9a5887edb115e42b0aa60aaa8413477b088b468833ae91bb0dbfad2e01f046"
   },
   "gitObjects": {
@@ -11,13 +11,13 @@
     "worker/Dockerfile": "75792d260fbb1adb12dc656c11c43e199f278c7b",
     "worker/Dockerfile.dockerignore": "1d6857213106682d380419563b8edf25b8d68f6a",
     "worker/deps.Dockerfile.dockerignore": "56456ac094478fd535eff200214ed5d7665a489e",
-    "service/Dockerfile": "23047484ac36f79ad33e918cb80608a22e29f5ae",
-    "service/Dockerfile.dockerignore": "5afdb87437411d41b07db803fb80094d26ea996e",
+    "service/Dockerfile": "35b8763331f81f2f346a57555859acb759e81ac9",
+    "service/Dockerfile.dockerignore": "88054dbb3c732a36c4500423c20b4d457046ecda",
     "service/package.json": "8ddc44688d762e08967820c6d96c3ba59c71d1c7",
     "service/package-lock.json": "af7a319f0a124a0576c365f829ffecc809765c3c",
     "service/tsconfig.json": "e63bbb4acfa6d5eb720f2af4455170ee48709d44",
     "deploy/build-renderer.sh": "6e9b214afb03b1bfed853c0dd302a94fbeeb106a",
-    "deploy/build-services.sh": "e1ffe442d4943f86426eaa5af6c6ec76b82d3fec",
+    "deploy/build-services.sh": "3b62558be602548efa1eb174c8e1e47c0ab4f90d",
     "deploy/collect-distribution.py": "91a799a1ebd677bda157a4f8c31eb9dc8cff3e87",
     "deploy/notices": "8f2d0b5616c84748c7e8499a1ef9243660ceb128",
     "poc/.dockerignore": "016dbe7fba993a752a1ab5f3c5d99735661f9486",

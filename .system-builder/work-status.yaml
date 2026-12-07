@@ -2,7 +2,7 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: DEV-012B
+selected_step: IMP-001C
 in_progress: null
 completed_steps:
 - DEV-001
@@ -37,6 +37,7 @@ completed_steps:
 - DEV-012C-REPAIR-07
 - IMP-001A
 - DEV-012C-QUOTA-01
+- IMP-001B
 verification:
   planning_handoff:
     status: PASS
@@ -584,11 +585,19 @@ verification:
     verified_merge_sha: 52f800cb13643772492f31e49e542f29b2dfb607
     push_run_ids: [47708065226, 47708065157, 47708065230, 47708065304, 47708065249]
   live_acceptance:
-    status: PENDING_OWNER_TEST
+    status: DEFERRED_TO_IMP_001F
+    deferred_by_owner: 2026-12-07
+    release_readiness_blocked: true
     png_job: a1391d17-065e-40d6-83cb-392006b7feff
     png_status: PASS_MCP
-    at01_job: ff0f025b-0197-441c-8296-6d4bd6182a36
-    at01_status: QUEUED
+    at01_job: 8283944c-7ebf-46a5-8048-1afa080f69a8
+    at01_status: PASS
+    at02_job: 863475a8-c45f-4b4e-9e75-b02c053bbf97
+    at02_status: PASS
+    at03_status: PASS
+    at04_job: 8a2c6b92-b148-48fd-9edc-2ddf65cb362c
+    at04_status: PASS
+    at05_to_at08_status: PENDING_OR_PARTIAL
     repair07_live_deployment: UNVERIFIED
     evidence: docs/live-acceptance-status.md
   imp001a:
@@ -614,11 +623,46 @@ verification:
     evidence: docs/imp-001a-baseline.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp001b:
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 25
+    verified_head_sha: 22c2fd0e6894cdb0fafc36bfbab1ccda894e5de5
+    verified_ci_revision: f927a45af19dd7b51e861f1a33a41866c382b239
+    verified_tree_sha: d938b05f24af8f7d7c44da92fa13bf061db048bd
+    pr_run_ids: [47758938859, 47758938853, 47758938903, 47758938883, 47758938886]
+    verified_artifact_id: 16033271998
+    verified_artifact_zip_sha256: 2068a72d05cb2a3df3ffc63287f852ec1ec1c121375936efd7b82ce15f21663b
+    image_inspect_bytes:
+      api: 1329565409
+      dispatcher: 357846579
+      renderer: 1159877841
+    dispatcher_saved_bytes: 348329535
+    dispatcher_reduction_percent: 49.33
+    dispatcher_os_packages: 113
+    dispatcher_os_installed_kib: 126892
+    measurement_repeat: PASS
+    source_and_security_gates: PASS
+    service_tests_passed: 65
+    service_tests_failed: 0
+    production_live_acceptance: DEFERRED_TO_IMP_001F
+    source_review_required: false
+    candidate_ci_revision: 33f19c5b469d03b69f9814d4cff87e20fec220b3
+    candidate_ci_run: 47758245187
+    candidate_artifact: 16032484086
+    candidate_dispatcher_bytes: 357846579
+    candidate_os_packages: 113
+    candidate_source_review: PASS_REMOVAL_ONLY
+    source_gate_rerun: PASS
+    baseline_dispatcher_bytes: 706176114
+    evidence: docs/imp-001b-dispatcher.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
-  recommended: DEV-012B
-  reason: Complete outstanding live acceptance DEV-012B then DEV-012C before IMP-001B; reconcile live evidence separately, never automatically replay jobs.
+  recommended: IMP-001C
+  reason: IMP-001B technically verified; after merge proceed with lightweight API and full pinned LDraw. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
 execution:
-  next_action: DEV-012B
+  next_action: IMP-001C
 steps:
   DEV-001:
     status: COMPLETE
@@ -775,10 +819,9 @@ steps:
     dependencies:
     - DEV-012C-REPAIR-07
   IMP-001B:
-    status: PENDING
+    status: COMPLETE
     dependencies:
     - IMP-001A
-    - DEV-012C
   IMP-001C:
     status: PENDING
     dependencies:

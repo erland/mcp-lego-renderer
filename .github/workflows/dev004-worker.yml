@@ -146,15 +146,29 @@ jobs:
         run: bash deploy/scan-images.sh
       - name: DEV-012A collect actual distribution notices and source inventory
         run: python3 deploy/collect-distribution.py
-      - name: Verify source references and notices (no source archives or publication)
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')
-        run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: IMP-001A measure existing production image sizes (no rebuild or publish)
         run: |
           set -euo pipefail
           python3 deploy/test-image-sizes.py -v
           python3 deploy/measure-image-sizes.py | tee worker/output/deployment/image-size-summary.txt
           test -s worker/output/deployment/image-size-report.json
+      - name: Compare dispatcher size with IMP-001A
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("worker/output/deployment")
+          report=json.loads((p/"image-size-report.json").read_text())
+          before=706176114
+          after=report["images"]["dispatcher"]["imageInspectBytes"]
+          comparison={"baselineRevision":"6393c32f5e308449fbaf2b4f7e8e9c8916203b1b","revision":report["revision"],"beforeBytes":before,"afterBytes":after,"savedBytes":before-after,"reductionPercent":round((before-after)*100/before,2)}
+          (p/"dispatcher-size-comparison.json").write_text(json.dumps(comparison,indent=2)+"\n")
+          print(json.dumps(comparison))
+          assert after<before,"Dispatcher must be smaller than IMP-001A"
+          PY
+      - name: Verify source references and notices (no source archives or publication)
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')
+        run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

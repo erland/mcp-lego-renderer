@@ -92,11 +92,11 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 ## IMP-001 – Image-optimering (IMPROVE, separat från DEV-013)
 Oförändrat MCP-kontrakt och funktion. Se [avgränsning, verifiering och done-kriterier](imp-001-image-optimization.md).
 - IMP-001A: reconciliat projektstatus, mät baseline i befintlig CI utan imageändringar. Beroende REPAIR-07 teknisk CI.
-- IMP-001B: lättviktig dispatcher; beroende A och slutförd DEV-012C liveacceptans.
+- IMP-001B: lättviktig dispatcher; beroende A. Ägarbeslut 2026-12-07: kvarstående liveacceptans skjuts upp till F, inte avskrivs.
 - IMP-001C: lättviktigt API med hela låsta LDraw-biblioteket; beroende B.
 - IMP-001D: kompakt, versionsbundet valideringsindex med ekvivalenstest; beroende C.
 - IMP-001E: eliminera arkivlager i renderer; beroende D.
-- IMP-001F: slutmätning, full regression och releaseberedskap; beroende E. Release/deploy kräver separat beslut.
+- IMP-001F: slutmätning, full regression och releaseberedskap; beroende E. Slutför kvarstående DEV-012B/C liveacceptans och regression på optimerad version före produktionsgodkännande. Release/deploy/Modal kräver separat beslut.
 
 ## Efter MVP (separata beslut)
 Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.

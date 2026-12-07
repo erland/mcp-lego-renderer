@@ -25,4 +25,4 @@ DEV-012B-REPAIR public images: faktisk källinventering (Ubuntu signed source/ve
 
 
 ## Aktuell liveacceptans
-Historiska privata GHCR-krav ovan är ersatta av beslutet om publika versionerade images i ADR-009; tjänsten förblir privat. Faktisk status och kvarstående manuella/live-gates finns i [live-acceptance-status.md](live-acceptance-status.md). Teknisk CI PASS ersätter inte dessa. IMP-001A får samla baseline före liveacceptans; inga förändringar av runtime-images i IMP-001B–E innan DEV-012C är avklarad.
+Historiska privata GHCR-krav ovan är ersatta av beslutet om publika versionerade images i ADR-009; tjänsten förblir privat. Faktisk status och kvarstående manuella/live-gates finns i [live-acceptance-status.md](live-acceptance-status.md). Teknisk CI PASS ersätter inte dessa. Ägarbeslut 2026-12-07: IMP-001B–E får implementeras med full teknisk CI före kvarstående liveacceptans. Slutför DEV-012B/C och optimerad live-regression i IMP-001F före produktionsgodkännande. Inga säkerhets-, licens- eller publiceringsgrindar upphävs; release, driftsättning och compute kräver separat ägarbeslut.
