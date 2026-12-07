@@ -557,6 +557,13 @@ verification:
     evidence: docs/dev-012c-repair-07.md
     live_release_authorized: false
     paid_retry_authorized: false
+  dev012c_quota_01:
+    status: PENDING_CI
+    scope: operator configurable daily admission quota default 10 range 1-1000
+    evidence: docs/dev-012c-quota-01.md
+    migration: NOT_REQUIRED
+    paid_retry_authorized: false
+    live_release_authorized: false
   reconciled_main:
     status: PASS
     verified_merge_sha: 52f800cb13643772492f31e49e542f29b2dfb607
@@ -756,3 +763,7 @@ steps:
     status: PENDING
     dependencies:
     - IMP-001E
+  DEV-012C-QUOTA-01:
+    status: PENDING
+    dependencies:
+    - DEV-012C-REPAIR-07

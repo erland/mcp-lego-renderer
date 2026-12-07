@@ -38,6 +38,8 @@ prefix="ghcr.io/erland/mcp-lego-renderer-"
 assert s["mcp"]["image"]==prefix+"api:v0.5.2"
 assert s["migrate"]["image"]==s["job-worker"]["image"]==prefix+"dispatcher:v0.5.2"
 assert s["migrate"]["command"]==["dist/migrate-cli.js"]
+assert s["mcp"]["environment"]["LEGO_MAX_DAILY_JOBS"]=="10"
+assert all("LEGO_MAX_DAILY_JOBS" not in s[n]["environment"] for n in ("migrate","job-worker"))
 assert s["mcp"]["environment"]["LEGO_MODAL_APP"]==s["job-worker"]["environment"]["LEGO_MODAL_APP"]
 assert not s["migrate"].get("volumes")
 for name,svc in s.items():
@@ -64,4 +66,8 @@ assert s["mcp"]["restart"]==s["job-worker"]["restart"]=="unless-stopped"
 assert s["mcp"]["healthcheck"]["test"]==["CMD","node","dist/ops/health.js"]
 assert s["mcp"]["expose"]==["3000"]
 PY
+for value in 1 50 1000 ""; do
+  LEGO_MAX_DAILY_JOBS="$value" dc --profile dispatch config --format json |
+    python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["mcp"]["environment"]["LEGO_MAX_DAILY_JOBS"]==(sys.argv[1] or "10")' "$value"
+done
 echo 'Compose config, named shared volume, storage defaults, migration gate, image version, hardening and disabled dispatch: PASS'

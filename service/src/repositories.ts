@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import {boundRole,assertRls} from './db-roles.js';
 import { z } from 'zod';
 import {plan,releaseSchema,type Release} from './jobs/contract.js';
+import {isDailyJobLimit} from './jobs/limits.js';
 
 const uuid=z.string().uuid();
 const sha=z.string().regex(/^[0-9a-f]{64}$/);
@@ -74,7 +75,7 @@ export class Repositories {
     const j=parse(jobInput,input);
     const release=dispatchRelease===undefined?null:parse(releaseSchema,dispatchRelease);
     if(release){try{plan(j.kind,j.options);}catch{throw new RepoError('INVALID_INPUT');}}
-    if(admission&&(!release||admission.dailyLimit!==10))throw new RepoError('INVALID_INPUT');
+    if(admission&&(!release||!isDailyJobLimit(admission.dailyLimit)))throw new RepoError('INVALID_INPUT');
     const fingerprint=createHash('sha256').update(JSON.stringify([j.modelId,j.kind,j.options])).digest('hex');
     const receipt=async(c:PoolClient)=>{
       const old=(await c.query('SELECT '+jobCols+',request_sha256,dispatch_authorized,account_revision FROM lego.jobs WHERE owner_id=$1 AND idempotency_key=$2',[owner,j.idempotencyKey])).rows[0];
