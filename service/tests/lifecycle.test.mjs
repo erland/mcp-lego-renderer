@@ -146,10 +146,14 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     assert.equal(q.models,1);assert.equal(q.versions,2);
     assert.equal(q.sourceBytes,2*source.length);assert.equal(q.physicalBytes,source.length);
     assert.equal(q.retentionPolicy,'manual');
+    assert.deepEqual(await lifecycle.usageFor(a.owner,'model',a.logicalModelId),{versions:2,sourceBytes:2*source.length,artifactBytes:0});
+    assert.deepEqual(await lifecycle.usageFor(a.owner,'version',another.versionId),{versions:1,sourceBytes:source.length,artifactBytes:0});
+    assert.equal(await lifecycle.usageFor(b.owner,'model',a.logicalModelId),null);
     assert.equal(await lifecycle.deleteVersion(b.owner,a.id),null);
     assert.equal(await lifecycle.deleteLogicalModel(b.owner,a.logicalModelId),null);
     assert.equal((await lifecycle.deleteVersion(a.owner,a.id)).deleted,true);
     assert.equal(await repo.getModel(a.owner,a.id),null);
+    assert.equal(await lifecycle.usageFor(a.owner,'version',a.id),null);
     assert.equal((await stat(path)).size,source.length); // still referenced by another version
     await assert.rejects(lifecycle.deleteVersion(a.owner,another.versionId),/JOB_CONFLICT/);
     const next=await files.uploadVersion(a.owner,{modelId:a.logicalModelId,text:source.toString()});

@@ -60,6 +60,19 @@ export class Lifecycle{
       return {models:groups,versions:m.n,sourceBytes:Number(m.bytes),artifactBytes:Number(a.bytes),physicalBytes:await this.storage.ownerUsage(owner),jobsLast24h:j.daily,activeJobs:j.active,limits:{models:MAX_MODEL_COUNT,versions:MAX_MODEL_COUNT,sourceBytes:MAX_MODEL_BYTES,artifactBytes:MAX_ARTIFACT_BYTES,physicalBytes:MAX_OWNER_DISK_BYTES,jobsPer24h:this.dailyLimit,activeJobs:1},retentionPolicy:'manual' as const,admissionEnabled:this.admissionEnabled};
     });
   }
+  // Logical byte attribution only: shared content digests count once per
+  // reference. Actual physical usage is exposed only at the owner level.
+  async usageFor(owner:string,kind:'model'|'version',id:string){
+    checked(uuid,id);
+    return owned(this.pool,owner,async c=>{
+      await ownerLock(c,owner);
+      const table=kind==='model'?'lego.models':'lego.model_versions';
+      if(!(await c.query('SELECT id FROM '+table+' WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id])).rowCount)return null;
+      const column=kind==='model'?'model_id':'id';
+      const r=(await c.query("WITH selected AS (SELECT id,source_stored,source_bytes FROM lego.model_versions WHERE owner_id=$1 AND "+column+"=$2 AND deleted_at IS NULL) SELECT (SELECT count(*)::int FROM selected) AS versions,(SELECT coalesce(sum(source_bytes) FILTER (WHERE source_stored),0)::text FROM selected) AS source,(SELECT coalesce(sum(a.bytes),0)::text FROM lego.artifacts a JOIN lego.jobs j ON a.owner_id=j.owner_id AND a.job_id=j.id JOIN selected s ON s.id=j.version_id WHERE a.owner_id=$1 AND a.stored) AS artifacts",[owner,id])).rows[0];
+      return {versions:r.versions,sourceBytes:Number(r.source),artifactBytes:Number(r.artifacts)};
+    });
+  }
   async listJobs(owner:string,cursor?:string,limit=20){
     checked(cursorSchema,cursor);checked(limitSchema,limit);
     return owned(this.pool,owner,async c=>{
