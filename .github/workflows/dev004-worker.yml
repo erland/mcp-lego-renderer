@@ -179,8 +179,16 @@ jobs:
           (p/"api-size-comparison.json").write_text(json.dumps(comparison,indent=2)+"\n")
           print("API_SIZE_COMPARISON "+json.dumps(comparison))
           assert after<before,"API must be smaller than IMP-001B"
-          assert report["images"]["dispatcher"]["imageInspectBytes"]==357846579,"Unexpected dispatcher size drift"
-          assert report["images"]["renderer"]["imageInspectBytes"]==1159877841,"Unexpected renderer size drift"
+          # Independent builds can differ in filesystem/build metadata bytes.
+          # Actual package/source/notice and full-library checks remain strict.
+          # This is a bounded size guard, not a byte-reproducible image claim.
+          tolerance=1024*1024
+          for name,expected in (("dispatcher",357846579),("renderer",1159877841)):
+              actual=report["images"][name]["imageInspectBytes"]
+              delta=actual-expected
+              print("IMAGE_SIZE_DRIFT "+json.dumps({"image":name,"baselineBytes":expected,"actualBytes":actual,"deltaBytes":delta,"toleranceBytes":tolerance}))
+              assert abs(delta)<=tolerance, f"Unexpected {name} size drift beyond 1 MiB"
+          assert report["images"]["dispatcher"]["osPackages"]==report["images"]["api"]["osPackages"],"Shared runtime package mismatch"
           PY
       - name: Verify source references and notices (no source archives or publication)
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')

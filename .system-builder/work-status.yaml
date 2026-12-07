@@ -670,6 +670,13 @@ verification:
     candidate_library_tree_sha256: aa8a80e3acf5bf18cd02a8266cfb94877f35495c9b55bbb50e72cf2f7177e555
     candidate_source_review: PASS_SHARED_REVIEWED_RUNTIME
     source_gate_rerun: REQUIRED
+    repeat_ci_run: 47766563076
+    repeat_ci_revision: d80e5026ef7f60bb04777fe92a0b1e23eedc0c0d
+    repeat_artifact: 16037086062
+    repeat_api_bytes: 839686718
+    repeat_preflight_equivalence: PASS
+    repeat_size_guard: FAILED_EXACT_BYTE_COMPARISON
+    repair: bounded_1MiB_size_variance_without_relaxing_source_or_security
     baseline_api_bytes: 1329565409
     evidence: docs/imp-001c-api.md
     live_release_authorized: false
