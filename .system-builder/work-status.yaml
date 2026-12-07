@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
 selected_step: IMP-002B
-in_progress: null
+in_progress: IMP-002B
 completed_steps:
 - DEV-001
 - DEV-002
@@ -908,9 +908,45 @@ verification:
     plan: docs/imp-002-ci-optimization.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp002b:
+    status: PENDING_CI
+    technical_phase: PASS
+    technical_pr: 31
+    technical_head_sha: a881b8ff3d255f50a9abcc3c10a7e7280b4f8928
+    technical_ci_revision: 6805e523fa25d64aec0f5044ec962cceb545d19f
+    technical_tree_sha: 83a03f0439582ee3fc0df8599b3e69fb58d86f6e
+    technical_run_ids: [47850872257, 47850872280, 47850872694, 47850872321, 47850872426]
+    technical_job_ids: [146738895379, 146738896267, 146738898689, 146738896095, 146738897666]
+    technical_run_attempts: [1, 1, 1, 1, 1]
+    full_evidence_required_steps_passed: 58
+    full_evidence_markers_verified: 5
+    full_evidence_revision_binding: PASS
+    full_evidence_review: actual_GitHub_API_metadata_and_job_logs
+    bootstrap_actual_profile: FULL
+    reuse_fixture_tests_passed: 30
+    advisory_classifier_tests_passed: 22
+    source_gate: PASS
+    source_fingerprints: 19
+    service_tests_passed: 65
+    webkit_test: PASS
+    preflight_fixtures_passed: 21
+    index_corruption_cases_passed: 17
+    renderer_regression_jobs: 16
+    high_critical_reported: 0
+    technical_job_seconds: [36, 47, 353, 347, 11]
+    technical_max_job_seconds: 353
+    technical_sum_job_seconds: 794
+    fast_time_saving_claimed: false
+    base_revision: 39e0c7c3e43c8ea9bd0f22cf52ddacfab6837e35
+    scope: revision-bound same-repository full CI reuse
+    max_evidence_age_hours: 24
+    bootstrap_policy_change: FULL
+    live_release_authorized: false
+    paid_retry_authorized: false
+    actual_fast_measurement: PENDING_TRUSTED_BASE
 next:
   recommended: IMP-002B
-  reason: IMP-002A verified on PR 30; after merge implement safe fast CI and revision-bound completion evidence. IMP-001F2 and DEV-012 remain blocked pending live acceptance and owner authorization.
+  reason: Technical implementation and actual full-evidence structure PASS on PR 31; after reviewed merge verify real FAST_DOC and FAST_COMPLETION paths and measured timing. Keep IMP-002B IN_PROGRESS and production readiness blocked.
 execution:
   next_action: IMP-002B
 steps:
@@ -1097,7 +1133,7 @@ steps:
     dependencies:
     - IMP-001E
   IMP-002B:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-002A
   IMP-002C:

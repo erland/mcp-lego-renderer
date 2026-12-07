@@ -32,3 +32,15 @@ jobs:
         run: python3 -B ci/test_classify_changes.py
       - name: IMP-002A observe change classification (never skips checks)
         run: python3 -B ci/classify_changes.py
+      - name: IMP-002B verify revision-bound fast CI
+        run: python3 -B ci/test_fast_ci.py
+      - name: FULL_EVIDENCE_V1 pr=${{ github.event.number }} base=${{ github.event.pull_request.base.sha }} head=${{ github.event.pull_request.head.sha }} merge=${{ github.sha }}
+        if: github.event_name == 'pull_request'
+        working-directory: ${{ github.workspace }}
+        env:
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$EXPECTED_BASE $EXPECTED_HEAD"

@@ -49,11 +49,31 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 2 # exact tested PR merge parents
           ref: ${{ inputs.source_revision || github.sha }}
+      - name: Verify reusable full CI evidence
+        id: fast
+        if: github.event_name == 'pull_request' && inputs.source_revision == ''
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Missing/changed policy, shallow history or script failure => FULL.
+          # Never execute a PR-controlled classifier for a reuse decision.
+          if git diff --quiet "$GITHUB_SHA^1" "$GITHUB_SHA" -- .github ci &&
+             git show "$GITHUB_SHA^1:ci/fast_ci.py" > "$RUNNER_TEMP/lego-fast-ci.py"; then
+            if python3 -I -B "$RUNNER_TEMP/lego-fast-ci.py"; then
+              exit 0
+            fi
+          fi
+          echo "CI_REUSE FULL: policy changed, unavailable or gate failed"
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.fast.outputs.reuse != 'true'
         with:
           node-version: '22.16.0'
       - name: Install committed npm lock
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           mkdir -p output
@@ -67,16 +87,20 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm ls --depth=0 > output/dependencies.txt
       - name: Provision isolated runtime database role
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           node tests/provision-ci.mjs
       - name: TypeScript build
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           npm run build 2>&1 | tee output/build.log
       - name: Offline Python Modal controller tests (no credentials or compute)
+        if: steps.fast.outputs.reuse != 'true'
         run: python3 -m unittest discover -s tests -p test_modal_controller.py -v
       - name: Real PostgreSQL, HTTP MCP, OAuth, TLS, Modal accounts, dispatcher and lifecycle tests
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           npm test 2>&1 | tee output/test.log
@@ -84,6 +108,7 @@ jobs:
         env:
           MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
       - name: Real WebKit HTML-form regression over local HTTPS
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           browser_dir="$RUNNER_TEMP/lego-browser"
@@ -94,14 +119,25 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$browser_dir/key.pem" -out "$browser_dir/cert.pem" 2>/dev/null
           LEGO_BROWSER_REQUIRE="$browser_dir/package.json" LEGO_BROWSER_CERT="$browser_dir/cert.pem" LEGO_BROWSER_KEY="$browser_dir/key.pem" node --test --test-reporter=spec tests/browser-forms.mjs 2>&1 | tee output/browser-forms.log
       - name: Verify dependency lock unchanged
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           sha256sum -c output/lock-sha256.txt
       - name: Upload evidence
-        if: always()
+        if: steps.fast.outputs.reuse != 'true' && (always())
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: dev011-service-evidence-${{ github.run_id }}
           path: service/output/
           if-no-files-found: warn
           retention-days: 14
+      - name: FULL_EVIDENCE_V1 pr=${{ github.event.number }} base=${{ github.event.pull_request.base.sha }} head=${{ github.event.pull_request.head.sha }} merge=${{ github.sha }}
+        if: github.event_name == 'pull_request' && steps.fast.outputs.reuse != 'true'
+        working-directory: ${{ github.workspace }}
+        env:
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$EXPECTED_BASE $EXPECTED_HEAD"

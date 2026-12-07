@@ -51,7 +51,25 @@ jobs:
           persist-credentials: false
           fetch-depth: 2 # PR merge commit and its base parent for exact path classification
           ref: ${{ inputs.source_revision || github.sha }}
+      - name: Verify reusable full CI evidence
+        id: fast
+        if: github.event_name == 'pull_request' && inputs.source_revision == ''
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Missing/changed policy, shallow history or script failure => FULL.
+          # Never execute a PR-controlled classifier for a reuse decision.
+          if git diff --quiet "$GITHUB_SHA^1" "$GITHUB_SHA" -- .github ci &&
+             git show "$GITHUB_SHA^1:ci/fast_ci.py" > "$RUNNER_TEMP/lego-fast-ci.py"; then
+            if python3 -I -B "$RUNNER_TEMP/lego-fast-ci.py"; then
+              exit 0
+            fi
+          fi
+          echo "CI_REUSE FULL: policy changed, unavailable or gate failed"
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
       - name: Acquire locked inputs
+        if: steps.fast.outputs.reuse != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -72,12 +90,14 @@ jobs:
           key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$BASE_IMAGE" "$APT_SNAPSHOT" "$LDVIEW_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
           echo "DEPS_KEY=$key" >> "$GITHUB_ENV"
       - name: Cache Ubuntu dependency image only
+        if: steps.fast.outputs.reuse != 'true'
         id: deps-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /tmp/lego-worker-deps.tar
           key: lego-ubuntu-deps-amd64-${{ env.DEPS_KEY }}
       - name: Restore or build dependency layers
+        if: steps.fast.outputs.reuse != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -91,6 +111,7 @@ jobs:
           fi
           docker run --rm --network none --entrypoint sh lego-worker-deps:dev004 -c 'test ! -e /opt/ldraw && ! dpkg-query -W ldview-qt5 2>/dev/null'
       - name: Build worker offline from locked inputs
+        if: steps.fast.outputs.reuse != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -98,25 +119,30 @@ jobs:
           docker image inspect lego-worker:dev004 --format '{{.Id}}' > worker/output/image-id.txt
           docker run --rm --network none --entrypoint cat lego-worker:dev004 /opt/renderer-provenance.json > worker/output/provenance.json
       - name: Unit tests in worker image
+        if: steps.fast.outputs.reuse != 'true'
         shell: bash
         run: |
           set -euo pipefail
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,size=512m,mode=1777 -v "$PWD/tests:/app/tests:ro" -v "$PWD/pdf-poc/fixtures:/app/pdf-poc/fixtures:ro" --entrypoint python3 lego-worker:dev004 -m unittest discover -s tests/worker -v 2>&1 | tee worker/output/unit-tests.log
       - name: Real isolated CLI regression
+        if: steps.fast.outputs.reuse != 'true'
         shell: bash
         run: |
           set -euo pipefail
           python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
           test -s worker/output/cli/report.json
       - name: IMP-001E compare actual archive-free renderer against locked reference
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           python3 deploy/test-renderer-archive-layers.py 2>&1 | tee worker/output/renderer-archive-equivalence.log
           test -s worker/output/renderer-archive-equivalence.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.fast.outputs.reuse != 'true'
         with:
           node-version: '22.16.0'
       - name: DEV-007 transfer regression and DEV-010 MCP portal dispatch E2E
+        if: steps.fast.outputs.reuse != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -139,6 +165,7 @@ jobs:
           node --test --test-reporter=spec tests/dispatch.integration.mjs 2>&1 | tee ../worker/output/dispatch-tests.log
           test -s "$TEST_DISPATCH_REPORT"
       - name: DEV-011 build production images and exercise Compose
+        if: steps.fast.outputs.reuse != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -148,16 +175,20 @@ jobs:
           bash deploy/smoke-compose.sh
           test -s worker/output/deployment/compose-report.json
       - name: DEV-012A scan actual local images (report, no publish)
+        if: steps.fast.outputs.reuse != 'true'
         run: bash deploy/scan-images.sh
       - name: DEV-012A collect actual distribution notices and source inventory
+        if: steps.fast.outputs.reuse != 'true'
         run: python3 deploy/collect-distribution.py
       - name: IMP-001A measure existing production image sizes (no rebuild or publish)
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           python3 deploy/test-image-sizes.py -v
           python3 deploy/measure-image-sizes.py | tee worker/output/deployment/image-size-summary.txt
           test -s worker/output/deployment/image-size-report.json
       - name: Compare dispatcher size with IMP-001A
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           python3 - <<'PY'
           import json
@@ -172,6 +203,7 @@ jobs:
           assert after<before,"Dispatcher must be smaller than IMP-001A"
           PY
       - name: Compare API size with IMP-001B
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           python3 - <<'PY'
           import json
@@ -196,6 +228,7 @@ jobs:
           assert report["images"]["dispatcher"]["osPackages"]==report["images"]["api"]["osPackages"],"Shared runtime package mismatch"
           PY
       - name: Compare compact index API size with IMP-001C
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           python3 - <<'PY'
           import json
@@ -214,6 +247,7 @@ jobs:
           assert report["images"]["api"]["directoryApparentBytes"]["/opt/ldraw"]<16*1024*1024,"Unexpected full-library data"
           PY
       - name: Compare archive-free renderer size with IMP-001D
+        if: steps.fast.outputs.reuse != 'true'
         run: |
           python3 - <<'PY'
           import json
@@ -234,13 +268,23 @@ jobs:
           assert abs(report["images"]["api"]["imageInspectBytes"]-291804534)<=1024*1024,"Unexpected API size drift"
           PY
       - name: Verify source references and notices (no source archives or publication)
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')
+        if: steps.fast.outputs.reuse != 'true' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == ''))
         run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Upload evidence
-        if: always()
+        if: steps.fast.outputs.reuse != 'true' && (always())
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: dev004-worker-evidence-${{ github.run_id }}
           path: worker/output/
           if-no-files-found: error
           retention-days: 14
+      - name: FULL_EVIDENCE_V1 pr=${{ github.event.number }} base=${{ github.event.pull_request.base.sha }} head=${{ github.event.pull_request.head.sha }} merge=${{ github.sha }}
+        if: github.event_name == 'pull_request' && steps.fast.outputs.reuse != 'true'
+        working-directory: ${{ github.workspace }}
+        env:
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$EXPECTED_BASE $EXPECTED_HEAD"
