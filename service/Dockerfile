@@ -27,10 +27,20 @@ ENTRYPOINT ["node"]
 CMD ["dist/main.js"]
 EXPOSE 3000
 
-# Use the validated Ubuntu dependency layer without LDView or LDraw.
-FROM lego-worker-deps:dev004 AS dispatcher
+# Independent minimal Ubuntu runtime. Same signed snapshot and base digest as
+# renderer, but no dependency on its Qt/GL/PDF layer.
+FROM ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS dispatcher
 ARG RELEASE_REVISION
 USER root
+COPY poc/inputs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
+    printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/20261130T000000Z\nSuites: noble noble-updates noble-security noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nCheck-Valid-Until: no\n' > /etc/apt/sources.list.d/snapshot.sources && \
+    printf 'Acquire::Retries "5";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-render-retries && \
+    printf '%s\n' '#!/bin/sh' 'set -eu' 'attempt=1' 'while ! "$@"; do' '  [ "$attempt" -lt 3 ] || exit 1' '  sleep "$((attempt * 15))"' '  attempt=$((attempt + 1))' 'done' > /usr/local/bin/retry-apt && chmod 755 /usr/local/bin/retry-apt && \
+    retry-apt apt-get -o APT::Update::Error-Mode=any update && \
+    DEBIAN_FRONTEND=noninteractive retry-apt apt-get install -y --no-install-recommends ca-certificates libatomic1 libstdc++6 python3 python3-venv && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb && \
+    useradd --uid 10001 --create-home renderer
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 RUN node --version && test ! -e /opt/ldraw && ! command -v npm && ! dpkg-query -W ldview-qt5 2>/dev/null && mkdir -p /private /srv/lego && chown 10001:10001 /private && chmod 700 /private
@@ -41,10 +51,7 @@ COPY --from=build /build/migrations /srv/lego/migrations
 COPY service/modal_controller.py /srv/lego/modal_controller.py
 COPY service/modal-requirements.txt /srv/lego/modal-requirements.txt
 # Match Blender Workspace's pinned SDK. Ubuntu packages use the existing signed snapshot.
-RUN retry-apt apt-get -o APT::Update::Error-Mode=any update && \
-    DEBIAN_FRONTEND=noninteractive retry-apt apt-get install -y --no-install-recommends python3-venv && \
-    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb && \
-    python3 -m venv /opt/modal && /opt/modal/bin/pip install --no-cache-dir --only-binary=:all: --report /srv/lego/modal-install-report.json -r /srv/lego/modal-requirements.txt && \
+RUN python3 -m venv /opt/modal && /opt/modal/bin/pip install --no-cache-dir --only-binary=:all: --report /srv/lego/modal-install-report.json -r /srv/lego/modal-requirements.txt && \
     /opt/modal/bin/pip check && /opt/modal/bin/python -c "import modal; from importlib.metadata import version; assert version('modal') == '1.4.1'"
 RUN printf '%s\n' "$RELEASE_REVISION" | grep -Eq '^[a-f0-9]{40}$' && printf '%s\n' "$RELEASE_REVISION" > /srv/lego/revision
 WORKDIR /srv/lego

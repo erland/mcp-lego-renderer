@@ -9,3 +9,6 @@
 !service/migrations/**
 !service/modal_controller.py
 !service/modal-requirements.txt
+!poc/
+!poc/inputs/
+!poc/inputs/ca-certificates.crt

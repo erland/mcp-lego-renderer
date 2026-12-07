@@ -6,7 +6,7 @@ mkdir -p "$out"
 revision="$(git rev-parse HEAD)"
 docker image inspect lego-worker:dev004 >/dev/null
 docker image inspect lego-worker-deps:dev004 >/dev/null
-# Build from the tested renderer layer and pinned Node base. No environment secrets are build args.
+# API keeps the renderer layer; dispatcher uses its own pinned Ubuntu runtime. No secret build args.
 docker build --platform linux/amd64 --target api -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-api:dev011 . 2>&1 | tee "$out/api-build.log"
 docker build --platform linux/amd64 --target dispatcher -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-dispatch:dev011 . 2>&1 | tee "$out/dispatcher-build.log"
 for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
@@ -23,7 +23,18 @@ done
 docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip list --format=json > "$out/dispatcher-python-packages.json"
 docker run --rm --network none --entrypoint cat lego-dispatch:dev011 /srv/lego/modal-install-report.json > "$out/dispatcher-python-install-report.json"
 docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip check | tee "$out/dispatcher-python-check.log"
-docker run --rm --network none --entrypoint sh lego-dispatch:dev011 -ec 'test ! -e /opt/ldraw; ! command -v npm; ! dpkg-query -W ldview-qt5 2>/dev/null' | tee -a "$out/image-smoke.log"
+# Inspect the actual runtime image, not just its Dockerfile. No credentials or compute.
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh lego-dispatch:dev011 -ec '
+  test ! -e /opt/ldraw; test ! -e /app/renderer; test ! -e /usr/bin/LDView
+  ! command -v npm
+  ! command -v Xvfb
+  dpkg-query -W -f="\${binary:Package}\\n" > /dev/stdout
+' > "$out/dispatcher-runtime-packages.txt"
+if grep -Ei '^(ldview|libqt[56]|qt[56]|libllvm|mesa|libgl[0-9x]|libegl|libopengl|libglapi|xvfb|xauth|python3-reportlab|python3-pil|poppler|libpoppler)' "$out/dispatcher-runtime-packages.txt"; then
+  echo 'Unexpected renderer package in dispatcher' >&2; exit 1
+fi
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -I -B -c 'import ssl,sys,modal; from modal.stream_type import StreamType; from importlib.metadata import version; assert sys.version_info[:2]==(3,12); assert version("modal")=="1.4.1"; assert ssl.create_default_context().cert_store_stats()["x509_ca"]>0; print("Python Modal SDK and TLS trust: PASS")' | tee -a "$out/image-smoke.log"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -I -B -u /srv/lego/modal_controller.py /tmp </dev/null | python3 -c 'import json,sys; assert [json.loads(line) for line in sys.stdin]==[{"cleanup":True}]; print("Offline controller EOF cleanup: PASS")' | tee -a "$out/image-smoke.log"
 docker run --rm -i --network none --entrypoint python3 lego-api:dev011 -I -B /app/renderer/inspect_upload.py /opt/ldraw < pdf-poc/fixtures/instructions.mpd | tee "$out/api-preflight.json"
 python3 - "$out/api-preflight.json" <<'PY'
 import json,sys
