@@ -6,6 +6,7 @@ import {PrivateStorage,lockStorage,MAX_OWNER_DISK_BYTES} from '../files/storage.
 import type {Transfers} from '../files/transfer.js';
 import type {ModalAccounts} from '../modal/accounts.js';
 import {releaseSchema,type Release} from './contract.js';
+import {DEFAULT_DAILY_JOBS,isDailyJobLimit} from './limits.js';
 
 const uuid=z.string().uuid();
 const cursorSchema=z.string().uuid().optional();
@@ -16,7 +17,8 @@ export const renderShape={...base,view:z.enum(['iso','front','side','top']),widt
 export const instructionsShape={...base,pageSize:z.literal('A4')};
 const active=['queued','running','needs_recovery'];
 const MODEL_DAYS=90,ARTIFACT_DAYS=30;
-export const MAX_DAILY_JOBS=10;
+// Backward-compatible export of the historical default, not effective policy.
+export const MAX_DAILY_JOBS=DEFAULT_DAILY_JOBS;
 export const MAX_MODEL_COUNT=100;
 export const MAX_MODEL_BYTES=128*1024*1024;
 export const MAX_ARTIFACT_BYTES=256*1024*1024;
@@ -27,7 +29,8 @@ async function ownerLock(c:PoolClient,owner:string){await c.query('SELECT pg_adv
 export class Lifecycle{
   private sweepCursor='';
   private sweeping=false;
-  constructor(private readonly pool:Pool,private readonly repo:Repositories,private readonly storage:PrivateStorage,private readonly files:Transfers,private readonly accounts:ModalAccounts,readonly release:Release|null){
+  constructor(private readonly pool:Pool,private readonly repo:Repositories,private readonly storage:PrivateStorage,private readonly files:Transfers,private readonly accounts:ModalAccounts,readonly release:Release|null,private readonly dailyLimit=DEFAULT_DAILY_JOBS){
+    if(!isDailyJobLimit(dailyLimit))throw Error('Invalid LEGO_MAX_DAILY_JOBS');
     if(release)releaseSchema.parse(release);
   }
   get admissionEnabled(){return this.release!==null;}
@@ -38,7 +41,7 @@ export class Lifecycle{
     // The repository resolves an existing idempotency receipt first and
     // rechecks it atomically at reservation. An explicitly confirmed new job
     // ensures the configured app exists, without compute, bound to the exact account revision.
-    return this.repo.reserveJob(owner,{modelId:req.modelId,kind,options,idempotencyKey:req.idempotencyKey},this.release,{accountRevision:null,dailyLimit:MAX_DAILY_JOBS,verifyAccount:()=>this.accounts.ensureAppRevision(owner)});
+    return this.repo.reserveJob(owner,{modelId:req.modelId,kind,options,idempotencyKey:req.idempotencyKey},this.release,{accountRevision:null,dailyLimit:this.dailyLimit,verifyAccount:()=>this.accounts.ensureAppRevision(owner)});
   }
   async cancel(owner:string,id:string){
     checked(uuid,id);
@@ -52,7 +55,7 @@ export class Lifecycle{
       const m=(await c.query("SELECT count(*)::int AS n,coalesce(sum(source_bytes),0)::text AS bytes FROM lego.models WHERE owner_id=$1 AND source_stored AND deleted_at IS NULL",[owner])).rows[0];
       const a=(await c.query("SELECT coalesce(sum(bytes),0)::text AS bytes FROM lego.artifacts WHERE owner_id=$1 AND stored",[owner])).rows[0];
       const j=(await c.query("SELECT count(*) FILTER(WHERE created_at>now()-interval '24 hours' AND dispatch_authorized)::int AS daily,count(*) FILTER(WHERE status IN ('queued','running','needs_recovery'))::int AS active FROM lego.jobs WHERE owner_id=$1",[owner])).rows[0];
-      return {models:m.n,sourceBytes:Number(m.bytes),artifactBytes:Number(a.bytes),jobsLast24h:j.daily,activeJobs:j.active,limits:{models:MAX_MODEL_COUNT,sourceBytes:MAX_MODEL_BYTES,artifactBytes:MAX_ARTIFACT_BYTES,physicalBytes:MAX_OWNER_DISK_BYTES,jobsPer24h:MAX_DAILY_JOBS,activeJobs:1},retentionDays:{models:MODEL_DAYS,artifacts:ARTIFACT_DAYS},admissionEnabled:this.admissionEnabled};
+      return {models:m.n,sourceBytes:Number(m.bytes),artifactBytes:Number(a.bytes),jobsLast24h:j.daily,activeJobs:j.active,limits:{models:MAX_MODEL_COUNT,sourceBytes:MAX_MODEL_BYTES,artifactBytes:MAX_ARTIFACT_BYTES,physicalBytes:MAX_OWNER_DISK_BYTES,jobsPer24h:this.dailyLimit,activeJobs:1},retentionDays:{models:MODEL_DAYS,artifacts:ARTIFACT_DAYS},admissionEnabled:this.admissionEnabled};
     });
   }
   async listJobs(owner:string,cursor?:string,limit=20){

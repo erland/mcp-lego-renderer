@@ -17,9 +17,11 @@ import {ModalAccounts,assertModalRole} from './modal/accounts.js';
 import {verifyModal,verifyModalApp} from './modal/verifier.js';
 import {modalAppName} from './modal/app.js';
 import {Lifecycle} from './jobs/lifecycle.js';
+import {dailyJobLimit} from './jobs/limits.js';
 import {resolveRelease} from './jobs/release.js';
 
 async function main(){
+  const dailyLimit=dailyJobLimit(process.env.LEGO_MAX_DAILY_JOBS);
   const cfg=configuration(process.env);
   if(process.env.LEGO_ENABLE_INTERNAL_TEST_AUTH==='1')throw Error('Internal mode not allowed');
   const db=databaseUrls(process.env).runtime;
@@ -45,7 +47,7 @@ async function main(){
     const name=modalAppName(process.env.LEGO_MODAL_APP);
     const modal=new ModalAccounts(modalPool,cipher,verifyModal,cfg.origin+'/settings/modal',(credentials,createIfMissing)=>verifyModalApp(credentials,name,createIfMissing));
     const release=process.env.LEGO_ENABLE_JOB_ADMISSION==='1'?await resolveRelease(process.env):null;
-    const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release);
+    const lifecycle=new Lifecycle(pool,repo,storage,files,modal,release,dailyLimit);
     const ready=async()=>{
       await Promise.all([pool.query('SELECT 1'),storage.check()]);
       if(!await store.policyCurrent())throw Error('Authorization policy changed');

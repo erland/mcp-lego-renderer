@@ -12,6 +12,7 @@ import {Transfers} from '../dist/files/transfer.js';
 import {ModalAccounts} from '../dist/modal/accounts.js';
 import {CredentialCipher} from '../dist/modal/credentials.js';
 import {Lifecycle} from '../dist/jobs/lifecycle.js';
+import {dailyJobLimit} from '../dist/jobs/limits.js';
 import {DispatchQueue} from '../dist/jobs/queue.js';
 const env=['TEST_MIGRATION_DATABASE_URL','TEST_DATABASE_URL','TEST_MODAL_DATABASE_URL','TEST_DISPATCH_DATABASE_URL'];
 for(const name of env)if(!process.env[name])throw Error('Required test environment '+name);
@@ -83,12 +84,50 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     }
     await assert.rejects(lifecycle.queue(a.owner,'render',input(a)),/RESOURCE_LIMIT/);
     assert.equal((await lifecycle.quota(a.owner)).jobsLast24h,10);
+    assert.equal((await lifecycle.quota(a.owner)).limits.jobsPer24h,10);
+    const raised=new Lifecycle(db,repo,storage,files,accounts,release,dailyJobLimit('50'));
+    const extra=await raised.queue(a.owner,'render',input(a,'raised-quota'));
+    assert.equal((await raised.quota(a.owner)).limits.jobsPer24h,50);
+    assert.equal((await raised.quota(a.owner)).jobsLast24h,11);
+    assert.equal((await raised.cancel(a.owner,extra.id)).status,'cancelled');
+    await assert.rejects(lifecycle.queue(a.owner,'render',input(a)),/RESOURCE_LIMIT/);
     await lifecycle.deleteModel(a.owner,a.id);
     const again=await files.upload(a.owner,{name:'Again',text:source.toString()});
     await assert.rejects(lifecycle.queue(a.owner,'render',input({id:again.modelId})),/RESOURCE_LIMIT/);
     await admin.query("UPDATE lego.jobs SET created_at=now()-interval '25 hours' WHERE owner_id=$1",[a.owner]);
     const j=await lifecycle.queue(a.owner,'render',input({id:again.modelId}));
     assert.equal((await lifecycle.cancel(a.owner,j.id)).status,'cancelled');
+  });
+  await t.test('configured low limit, shared render/instructions quota, active guard and owner isolation',async()=>{
+    const a=await setup(),b=await setup();
+    const seqFiles=new Transfers(db,repo,storage,async bytes=>({sha256:sha256(bytes),parts:2,steps:2,hasSequence:true}));
+    const seq=await seqFiles.upload(a.owner,{name:'Sequence',text:source.toString()+'0 STEP\n1 4 0 -8 0 1 0 0 0 1 0 0 0 1 3020.dat\n'});
+    const limited=new Lifecycle(db,repo,storage,seqFiles,accounts,release,dailyJobLimit('2'));
+    const req=input(a,'first-limited');
+    const j=await limited.queue(a.owner,'render',req);
+    await assert.rejects(limited.queue(a.owner,'render',input(a)),/JOB_CONFLICT/);
+    assert.equal((await limited.quota(a.owner)).limits.activeJobs,1);
+    assert.equal((await limited.cancel(a.owner,j.id)).status,'cancelled');
+    const pdfReq={modelId:seq.modelId,pageSize:'A4',confirmCost:true,idempotencyKey:'pdf-limited'};
+    const k=await limited.queue(a.owner,'instructions',pdfReq);
+    assert.equal((await limited.cancel(a.owner,k.id)).status,'cancelled');
+    const q=await limited.quota(a.owner);
+    assert.equal(q.limits.jobsPer24h,2);assert.equal(q.jobsLast24h,2);assert.equal(q.activeJobs,0);
+    await assert.rejects(limited.queue(a.owner,'render',input(a)),/RESOURCE_LIMIT/);
+    await assert.rejects(limited.queue(a.owner,'instructions',{...pdfReq,idempotencyKey:'another-pdf'}),/RESOURCE_LIMIT/);
+    assert.equal((await limited.queue(a.owner,'render',req)).id,j.id);
+    assert.equal((await limited.queue(a.owner,'instructions',pdfReq)).id,k.id);
+    assert.equal((await limited.quota(a.owner)).jobsLast24h,2);
+    assert.equal((await limited.quota(b.owner)).jobsLast24h,0);
+    const other=await limited.queue(b.owner,'render',input(b));
+    await limited.cancel(b.owner,other.id);
+    for(const invalid of [0,1.5,1001,NaN,'2']){
+      await assert.rejects(repo.reserveJob(a.owner,{modelId:a.id,kind:'render',options:{views:['iso'],width:512,height:512},idempotencyKey:'invalid-policy'},release,{accountRevision:null,dailyLimit:invalid}),/INVALID_INPUT/);
+    }
+    await admin.query("UPDATE lego.jobs SET created_at=now()-interval '25 hours' WHERE id=$1",[j.id]);
+    const fresh=await limited.queue(a.owner,'render',input(a));
+    assert.equal((await limited.quota(a.owner)).jobsLast24h,2);
+    await limited.cancel(a.owner,fresh.id);
   });
   await t.test('retention protects active jobs and shared digest; committed GC removes only unreferenced bytes',async()=>{
     const a=await setup(),b=await setup();

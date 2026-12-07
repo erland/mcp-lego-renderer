@@ -78,6 +78,7 @@ Ett steg per prompt. Aktuell exekveringsstatus och nästa steg finns i `.system-
 - DEV-012C-REPAIR-05: sanerad livscykel-, fil- och exceptiondiagnostik. PR #18; teknisk CI PASS, live sandbox exit 2 konstaterad.
 - DEV-012C-REPAIR-06: nollställ ärvd Docker ENTRYPOINT endast i Modal-image, gemensam smoke/production factory. PR #19; teknisk CI och faktisk PNG PASS.
 - DEV-012C-REPAIR-07: hantera pg-pool error, återanslutning/backoff och restart-policy; no-replay kvar. PR #20; teknisk CI PASS, live återhämtning ej verifierad.
+- DEV-012C-QUOTA-01: operatörskonfigurerad jobbkvot (1–1000, default 10), gemensam admission och quota, oförändrade övriga skydd. Avgränsad CHANGE för att underlätta liveacceptans; CI först, se docs/dev-012c-quota-01.md. Ingen migration eller Modal.
 - DEV-012C: separat uttryckligt godkänd live Modal-acceptans och debiteringsisolering efter verifierad digestbunden publik image-import och tillämpliga licensvillkor för provideråtkomst.
 - Beroenden: DEV-011
 - Leverans: Godkänd Coolify-installation, Google/ChatGPT login, native MPD, en explicit ägarbetald Modal jobbkörning, PNG visual analysis och PDF hämtning.

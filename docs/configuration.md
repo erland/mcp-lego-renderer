@@ -35,6 +35,7 @@ Källa: compose.yaml, deploy/env.example och service/src/main.ts. Följ installa
 | LEGO_NATIVE_ALLOWED_HOSTS | initialt tom, exakta verifierade filhostar senare | Nej |
 | LEGO_TLS_PROXY_READY | 0 tills HTTPS-proxy verifierad, därefter 1 | Nej |
 | LEGO_ENABLE_JOB_ADMISSION | 0 initialt | Nej |
+| LEGO_MAX_DAILY_JOBS | Valfri jobbkvot per ägare under rullande 24 timmar; standard 10, heltal 1–1000 | Nej |
 | LEGO_ENABLE_MODAL_DISPATCH | 0 initialt | Nej |
 | LEGO_MODAL_APP | lego-renderer, befintlig app hos användaren | Nej |
 | COMPOSE_PROFILES | utelämnad initialt; dispatch först vid DEV-012C | Nej |
@@ -54,3 +55,7 @@ Storage v2: `LEGO_STORAGE_PATH` och `LEGO_STORAGE_CAP_BYTES` används inte läng
 DEV-012C-REPAIR-01: befintlig LEGO_MODAL_APP förs vidare till både MCP/API och job-worker. Samma default (lego-renderer) och SDK-defaultmiljö används för read-only lookup och dispatch. Appkontroll görs även när admission är avstängd, ingen compute eller app creation. Inga nya miljövariabler; startup validerar appnamnets format.
 
 DEV-012C-REPAIR-02: LEGO_MODAL_APP är fortfarande samma konfigurerade namn i API/worker. Skapning vid explicit lego_ensure_modal_app eller godkänt nytt jobb via SDK createIfMissing:true. Vid ren statuskontroll, credential-verifiering eller startup skapas inget. Ingen ny variabel.
+
+
+### Konfigurerbar jobbkvot (DEV-012C-QUOTA-01)
+Med en publicerad version som innehåller ändringen: ladda om Compose från main i Coolify, sätt t.ex. `LEGO_MAX_DAILY_JOBS=50` som runtime-miljövariabel och återskapa API-containern så den läser värdet. En vanlig containerrestart läser inte nya miljövariabler. Utelämnad/tom variabel ger 10. Endast kanoniska decimala heltal 1–1000 tillåts; ogiltigt icke-tomt värde stoppar API-start även om admission är avstängd. Ingen ny secret, migration eller dispatcherinställning; bara API reserverar jobb. Kontrollera `lego_get_quota.limits.jobsPer24h`. Samma värde används för render och instructions. Ändring påverkar nya reservationer mot befintlig rullande 24h-historik (även failed/cancelled), inte redan beställda jobb; befintlig idempotensreceipt förbrukar ingen ny kvot. En aktiv/oklar körning per ägare, lagringskvoter, explicit kostnadsgodkännande, releasebindning och no-replay kvar. Höjning kan öka möjlig Modal-kostnad men startar inget jobb. Dränera/avbryt äldre köade jobb före versionsbyte enligt installation.md. Ingen omstart av redan påbörjad/osäker körning.
