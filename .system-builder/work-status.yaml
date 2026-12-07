@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
 selected_step: IMP-001D
-in_progress: null
+in_progress: IMP-001D
 completed_steps:
 - DEV-001
 - DEV-002
@@ -711,9 +711,16 @@ verification:
     evidence: docs/imp-001c-api.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp001d:
+    status: PENDING_CI_AND_SOURCE_REVIEW
+    source_review_required: true
+    baseline_api_bytes: 839686718
+    evidence: docs/imp-001d-index.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
   recommended: IMP-001D
-  reason: IMP-001C technically verified; after merge proceed with deterministic equivalent LDraw validation index. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
+  reason: Verify complete index equivalence, corruption rejection, measured reduction and source/security gates before IMP-001E.
 execution:
   next_action: IMP-001D
 steps:
@@ -880,7 +887,7 @@ steps:
     dependencies:
     - IMP-001B
   IMP-001D:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-001C
   IMP-001E:

@@ -6,7 +6,7 @@ mkdir -p "$out"
 revision="$(git rev-parse HEAD)"
 docker image inspect lego-worker:dev004 >/dev/null
 docker image inspect lego-worker-deps:dev004 >/dev/null
-# API and dispatcher share the minimal runtime; API copies the locked full LDraw tree. No secret build args.
+# API and dispatcher share the minimal runtime; API copies a verified compact LDraw index. No secret build args.
 docker build --platform linux/amd64 --target api -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-api:dev011 . 2>&1 | tee "$out/api-build.log"
 docker build --platform linux/amd64 --target dispatcher -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-dispatch:dev011 . 2>&1 | tee "$out/dispatcher-build.log"
 for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
@@ -36,7 +36,8 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -I -B -u /srv/lego/modal_controller.py /tmp </dev/null | python3 -c 'import json,sys; assert [json.loads(line) for line in sys.stdin]==[{"cleanup":True}]; print("Offline controller EOF cleanup: PASS")' | tee -a "$out/image-smoke.log"
 # Fail closed on accidental renderer/SDK dependencies in the actual API.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh lego-api:dev011 -ec '
-  test -s /opt/ldraw/LDConfig.ldr
+  test -s /opt/ldraw/validation-index.json; test -s /opt/ldraw/LDConfig.ldr
+  test ! -e /opt/ldraw/parts; test ! -e /opt/ldraw/p
   test ! -e /opt/modal; test ! -e /app/renderer/worker.py
   if command -v npm >/dev/null || command -v Xvfb >/dev/null; then exit 1; fi
   dpkg-query -W -f="\${binary:Package}\\n"

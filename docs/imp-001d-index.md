@@ -1,0 +1,12 @@
+# IMP-001D – Kompakt LDraw-index
+
+Bas 1a33c4f898cf268b50be731490bfd60e5dbea6b7, mergad PR #26. IMPROVE, ingen ändring av funktionellt kontrakt. API har kvar samma fasta preflight-path och Node timeout/JSON-kontrakt; egen Python-adapter med exakt samma gränser och oförändrad renderer.core. Ingen ändring av renderer/dispatcher, Compose, DB, lockar, auth, kvoter eller jobben. 
+
+## Indexformat och skydd
+Kanonisk UTF-8/ASCII JSON (schema 1, sorterade unika delnamn, färgkoder, alla .dat-primitivvägar inklusive underkataloger och uteslutna kolliderande delnamn). Genereras två gånger offline från hashverifierat låst rendererbygge; jämför exakta bytes. Arkiv-SHA, core-SHA och tidigare verifierade del-/färgmängdshashar kontrolleras. Separat root-ägd read-only SHA-256-pin bakas in i API, inte i uppladdad modell. Strikt max 2 MiB, kanonisk representation, exakta fält/schema/version/uppsättning och kontrollsumma vid varje preflight. Fel ger befintlig säker RENDER_FAILED, ingen fallback, ingen ändring av originalbytes. Detta är integritetsskydd för betrodd image, inte en signatur mot root-angripare. Inga nätverksanrop eller extra tjänster. Behåll fullständig LDraw i renderern och samma rot-notices plus LDConfig i API; inga geometrier/arkiv i API. Rollback via tidigare samordnad LEGO_VERSION; ingen migration.
+
+## Verifiering
+Exhaustiv direkt likhetskontroll av faktiska hela del-, primitiv-, uteslutnings- och färgmängder mellan renderer och API, byteidentiska core/__init__, Python-version och alla bevarade LDraw-notices. Samma 21 positiva/negativa preflight-fixtures som C, plus 17 korruptions-/versions-/pin-/formatfall inklusive verklig CLI med saknat, korrupt och felversionerat index. Kontrollera nonroot, read-only pin, inga geometry dirs. Befintliga CI-gates, scanner, source inventory, release och Compose kvar. Mät API mot C (839686718 B), indexbytes och faktiska katalogstorlekar, kvarvarande 1 MiB driftgrind för oförändrade images. 
+
+## Källåtkomst
+Första CI kör med tidigare baslinje: ny build-input fingerprint avsiktligt blockerar source-gate tills faktiska inventeringar och notices granskats. Ingen ny dependency; bevara exakt tidigare licensbytes och arkivproveniens, full källåtkomst via samma låsta LDraw-distribution. Efter granskning lägg till exakta generator/loader/adapter-fingerprints i baseline, uppdatera ändrade build-input Git objects; full CI igen. Ingen automatisk godkänning av nya värden. Ägarbeslut: återstående liveacceptans i IMP-001F. Ingen merge, release, driftsättning eller Modal.

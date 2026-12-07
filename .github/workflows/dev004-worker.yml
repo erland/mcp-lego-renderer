@@ -190,6 +190,24 @@ jobs:
               assert abs(delta)<=tolerance, f"Unexpected {name} size drift beyond 1 MiB"
           assert report["images"]["dispatcher"]["osPackages"]==report["images"]["api"]["osPackages"],"Shared runtime package mismatch"
           PY
+      - name: Compare compact index API size with IMP-001C
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("worker/output/deployment")
+          report=json.loads((p/"image-size-report.json").read_text())
+          before=839686718
+          after=report["images"]["api"]["imageInspectBytes"]
+          eq=json.loads((p/"api-preflight-equivalence.json").read_text())
+          assert eq["status"]=="PASS" and eq["index"]["bytes"]<2*1024*1024
+          assert eq["images"]["lego-api:dev011"]==report["images"]["api"]["imageId"]
+          comparison={"baselineRevision":"99474d47c010cd349d3c4dc8829054fd4d2f5f70","revision":report["revision"],"beforeBytes":before,"afterBytes":after,"savedBytes":before-after,"reductionPercent":round((before-after)*100/before,2),"indexBytes":eq["index"]["bytes"]}
+          (p/"api-index-size-comparison.json").write_text(json.dumps(comparison,indent=2)+"\n")
+          print("API_INDEX_SIZE_COMPARISON "+json.dumps(comparison))
+          assert after<before,"Index API must be smaller than IMP-001C"
+          assert report["images"]["api"]["directoryApparentBytes"]["/opt/ldraw"]<16*1024*1024,"Unexpected full-library data"
+          PY
       - name: Verify source references and notices (no source archives or publication)
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')
         run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
