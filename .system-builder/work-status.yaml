@@ -659,8 +659,17 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp001c:
-    status: PENDING_CI_AND_SOURCE_REVIEW
-    source_review_required: true
+    status: PENDING_CI
+    source_review_required: false
+    candidate_ci_revision: 0f6c3576e7d226f538f9130490c64f36de289a7d
+    candidate_ci_run: 47765725749
+    candidate_artifact: 16036336152
+    candidate_api_bytes: 839690258
+    candidate_os_packages: 113
+    candidate_preflight_fixtures: 21
+    candidate_library_tree_sha256: aa8a80e3acf5bf18cd02a8266cfb94877f35495c9b55bbb50e72cf2f7177e555
+    candidate_source_review: PASS_SHARED_REVIEWED_RUNTIME
+    source_gate_rerun: REQUIRED
     baseline_api_bytes: 1329565409
     evidence: docs/imp-001c-api.md
     live_release_authorized: false
