@@ -94,7 +94,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker build --network none --platform linux/amd64 -f worker/Dockerfile -t lego-worker:dev004 . 2>&1 | tee worker/output/build.log
+          DOCKER_BUILDKIT=1 docker build --network none --platform linux/amd64 -f worker/Dockerfile -t lego-worker:dev004 . 2>&1 | tee worker/output/build.log
           docker image inspect lego-worker:dev004 --format '{{.Id}}' > worker/output/image-id.txt
           docker run --rm --network none --entrypoint cat lego-worker:dev004 /opt/renderer-provenance.json > worker/output/provenance.json
       - name: Unit tests in worker image
@@ -108,6 +108,11 @@ jobs:
           set -euo pipefail
           python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
           test -s worker/output/cli/report.json
+      - name: IMP-001E compare actual archive-free renderer against locked reference
+        run: |
+          set -euo pipefail
+          python3 deploy/test-renderer-archive-layers.py 2>&1 | tee worker/output/renderer-archive-equivalence.log
+          test -s worker/output/renderer-archive-equivalence.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.16.0'
@@ -183,7 +188,7 @@ jobs:
           # Actual package/source/notice and full-library checks remain strict.
           # This is a bounded size guard, not a byte-reproducible image claim.
           tolerance=1024*1024
-          for name,expected in (("dispatcher",357846579),("renderer",1159877841)):
+          for name,expected in (("dispatcher",357846579),):
               actual=report["images"][name]["imageInspectBytes"]
               delta=actual-expected
               print("IMAGE_SIZE_DRIFT "+json.dumps({"image":name,"baselineBytes":expected,"actualBytes":actual,"deltaBytes":delta,"toleranceBytes":tolerance}))
@@ -207,6 +212,26 @@ jobs:
           print("API_INDEX_SIZE_COMPARISON "+json.dumps(comparison))
           assert after<before,"Index API must be smaller than IMP-001C"
           assert report["images"]["api"]["directoryApparentBytes"]["/opt/ldraw"]<16*1024*1024,"Unexpected full-library data"
+          PY
+      - name: Compare archive-free renderer size with IMP-001D
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("worker/output/deployment")
+          report=json.loads((p/"image-size-report.json").read_text())
+          eq=json.loads((p.parent/"renderer-archive-equivalence.json").read_text())
+          before=1159847830
+          after=report["images"]["renderer"]["imageInspectBytes"]
+          assert eq["status"]=="PASS" and eq["candidateId"]==report["images"]["renderer"]["imageId"]
+          assert eq["candidateBytes"]==after
+          assert eq["referenceLayers"]-eq["candidateLayers"]==2
+          assert not any(e["kind"] in ("ldraw_archive_copy","ldview_archive_copy") for e in report["images"]["renderer"]["historyEntries"])
+          comparison={"baselineRevision":"a65b3e98c1935b3f2fe9c818c2b6ff095067354c","revision":report["revision"],"beforeBytes":before,"afterBytes":after,"savedBytes":before-after,"reductionPercent":round((before-after)*100/before,2),"sameBuildReferenceBytes":eq["referenceBytes"],"sameBuildSavedBytes":eq["savedBytes"]}
+          (p/"renderer-size-comparison.json").write_text(json.dumps(comparison,indent=2)+"\n")
+          print("RENDERER_SIZE_COMPARISON "+json.dumps(comparison))
+          assert after<before
+          assert abs(report["images"]["api"]["imageInspectBytes"]-291804534)<=1024*1024,"Unexpected API size drift"
           PY
       - name: Verify source references and notices (no source archives or publication)
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')

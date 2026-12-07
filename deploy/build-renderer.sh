@@ -23,5 +23,5 @@ pre="$(dpkg-deb -f "poc/inputs/$asset" Pre-Depends)"
 if [[ -n "$pre" ]]; then deps="$deps, $pre"; fi
 test -n "$deps"
 docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$base" --build-arg APT_SNAPSHOT="$snapshot" --build-arg LDVIEW_DEPENDS="$deps" -t lego-worker-deps:dev004 poc/inputs
-docker build --network none --platform linux/amd64 -f worker/Dockerfile --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-worker:dev004 .
+DOCKER_BUILDKIT=1 docker build --network none --platform linux/amd64 -f worker/Dockerfile --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-worker:dev004 .
 python3 tests/worker/linux_regression.py worker/output/cli

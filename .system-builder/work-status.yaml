@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
 selected_step: IMP-001E
-in_progress: null
+in_progress: IMP-001E
 completed_steps:
 - DEV-001
 - DEV-002
@@ -762,9 +762,16 @@ verification:
     evidence: docs/imp-001d-index.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp001e:
+    status: PENDING_CI_AND_SOURCE_REVIEW
+    source_review_required: true
+    baseline_renderer_bytes: 1159847830
+    evidence: docs/imp-001e-renderer.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
   recommended: IMP-001E
-  reason: IMP-001D technically verified; after merge remove unnecessary renderer archive layers without changing installed content. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
+  reason: Verify installed content, output parity, archive layer removal and source/security gates before IMP-001F.
 execution:
   next_action: IMP-001E
 steps:
@@ -935,7 +942,7 @@ steps:
     dependencies:
     - IMP-001C
   IMP-001E:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-001D
   IMP-001F:
