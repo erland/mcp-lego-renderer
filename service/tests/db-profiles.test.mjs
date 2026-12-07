@@ -8,6 +8,7 @@ import {execFileSync} from 'node:child_process';
 import pg from 'pg';
 import {databaseUrls,dispatchDatabaseUrl,resolveBinding,quoteRole,assertSameEndpoint,assertRls} from '../dist/db-roles.js';
 import {migrate} from '../dist/migrations.js';
+import {resetLegacyDomain,CONFIRM} from '../dist/ops/reset-legacy-domain.js';
 import {assertRuntimeRole,Repositories,owned} from '../dist/repositories.js';
 import {assertAuthRole} from '../dist/auth/store.js';
 import {assertModalRole} from '../dist/modal/accounts.js';
@@ -92,7 +93,7 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     assert.deepEqual(await resolveBinding(databaseUrls(env)),b);
     assert.throws(()=>runCli({...split,DATABASE_URL:env.DATABASE_URL}),e=>e.status===1&&!String(e.stderr).includes(passwordFor(rt)));
     const open=url=>{const p=new pg.Pool({connectionString:url,max:2});pools.push(p);return p;};
-    const m=open(urls.migration),api=open(urls.runtime),dispatch=open(urls.dispatch);
+    const m=open(urls.migration);let api=open(urls.runtime),dispatch=open(urls.dispatch);
     // Initial version with actual historical migration prefix; retain a real row.
     const all=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>/^\d{3}_.*\.sql$/.test(x)).sort();
     for(const name of all.slice(0,4))await cp(new URL('../migrations/'+name,import.meta.url),join(temp,name));
@@ -107,11 +108,41 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     assert.deepEqual((await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows,before);
     assert.equal((await owned(api,owner,c=>c.query('SELECT name FROM lego.models WHERE id=$1',[model]))).rows[0].name,'prior version');
     assert.equal((await m.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='lego.models'::regclass")).rows[0].relforcerowsecurity,true);
-    // Disposable fixture only, simulates separately confirmed empty-domain upgrade.
-    await owned(m,owner,c=>c.query('DELETE FROM lego.models WHERE owner_id=$1 AND id=$2',[owner,model]));
+    // Upgrade the disposable legacy DB to the exact final v1 prefix.
+    for(const name of all.slice(4,8))await cp(new URL('../migrations/'+name,import.meta.url),join(temp,name));
+    assert.deepEqual(await migrate(m,temp,b),all.slice(0,8));
+    const jobId=randomUUID(),artifactId=randomUUID();
+    await owned(api,owner,async c=>{
+      await c.query("INSERT INTO lego.jobs(id,owner_id,model_id,source_sha256,kind,options,idempotency_key,request_sha256) VALUES($1,$2,$3,$4,'render','{}','reset-fixture',$5)",[jobId,owner,model,'a'.repeat(64),'b'.repeat(64)]);
+      await c.query("INSERT INTO lego.artifacts(id,owner_id,job_id,file_name,media_type,bytes,sha256,provenance) VALUES($1,$2,$3,'model.json','application/json',1,$4,'{}')",[artifactId,owner,jobId,'c'.repeat(64)]);
+    });
+    const savedHistory=(await m.query('SELECT * FROM lego.schema_history ORDER BY name')).rows;
+    const savedBinding=(await m.query('SELECT * FROM lego_config.role_binding')).rows;
+    await owned(m,owner,c=>c.query("INSERT INTO lego_modal.accounts(owner_id,revision,status) VALUES($1,$2,'disconnected')",[owner,randomUUID()]));
+    await m.query("INSERT INTO lego_auth.identities(owner_id,issuer,subject) VALUES($1,'fixture','reset-fixture')",[owner]);
+    const savedModal=(await owned(m,owner,c=>c.query('SELECT * FROM lego_modal.accounts WHERE owner_id=$1',[owner]))).rows;
+    const savedAuth=(await m.query('SELECT * FROM lego_auth.identities WHERE owner_id=$1',[owner])).rows;
+    assert.throws(()=>runCli(split),e=>e.status===1&&String(e.stderr).includes('legacy model domain is not empty'));
+    await assert.rejects(resetLegacyDomain(m,b,db,'wrong-confirmation'),/RESET_CONFIRMATION_REQUIRED/);
+    await assert.rejects(resetLegacyDomain(m,b,db+'-wrong',CONFIRM),/RESET_DATABASE_MISMATCH/);
+    await assert.rejects(resetLegacyDomain(m,b,db,CONFIRM),/RESET_OTHER_CONNECTIONS/);
+    // Close other pools without destroying test DB. Reconnect below via fresh pools.
+    await Promise.all([api.end(),dispatch.end()]);pools.splice(pools.indexOf(api),1);pools.splice(pools.indexOf(dispatch),1);
+    await assert.rejects(resetLegacyDomain(m,b,db,CONFIRM),/RESET_ACTIVE_JOBS/);
+    assert.deepEqual((await m.query('SELECT * FROM lego.schema_history ORDER BY name')).rows,savedHistory);
+    assert.equal((await m.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='lego.jobs'::regclass")).rows[0].relforcerowsecurity,true);
+    await owned(m,owner,c=>c.query("UPDATE lego.jobs SET status='cancelled',phase='terminal',cancel_requested=true WHERE id=$1",[jobId]));
+    assert.deepEqual(await resetLegacyDomain(m,b,db,CONFIRM),{status:'ok',models:1,jobs:1,artifacts:1,filesystemChanged:false});
+    assert.deepEqual((await m.query('SELECT * FROM lego.schema_history ORDER BY name')).rows,savedHistory);
+    assert.deepEqual((await m.query('SELECT * FROM lego_config.role_binding')).rows,savedBinding);
+    assert.deepEqual((await m.query('SELECT * FROM lego_auth.identities WHERE owner_id=$1',[owner])).rows,savedAuth);
+    assert.deepEqual((await owned(m,owner,c=>c.query('SELECT * FROM lego_modal.accounts WHERE owner_id=$1',[owner]))).rows,savedModal);
+    assert.equal((await owned(m,owner,c=>c.query('SELECT id FROM lego.models WHERE id=$1',[model]))).rowCount,0);
+    api=open(urls.runtime);dispatch=open(urls.dispatch);
     assert.deepEqual(JSON.parse(runCli(split)).files,all);
     assert.deepEqual((await owned(api,owner,c=>c.query('SELECT width,height,view FROM lego.settings WHERE owner_id=$1',[owner]))).rows[0],{width:640,height:480,view:'front'});
     const history=(await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows;
+    await assert.rejects(resetLegacyDomain(m,b,db,CONFIRM),/RESET_HISTORY_MISMATCH/);
     assert.deepEqual(JSON.parse(runCli(env)).files,all);
     assert.deepEqual((await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows,history);
     await assertRuntimeRole(api);await assertAuthRole(api);await assertModalRole(api);await assertDispatchRole(dispatch);await assertModalRole(dispatch);

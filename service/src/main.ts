@@ -62,7 +62,7 @@ async function main(){
     await ready();
     await app.listen({host,port});console.log('LEGO OAuth service listening');
     let maintenance:Promise<unknown>|undefined;
-    const sweep=()=>{if(!maintenance)maintenance=lifecycle.sweepBatch().then(r=>{if(r.failed)console.error('Retention cleanup needs retry');},()=>{console.error('Retention cleanup needs retry');}).finally(()=>{maintenance=undefined;});};
+    const sweep=()=>{if(!maintenance)maintenance=lifecycle.sweepBatch().then(r=>{if(r.failed)console.error('Orphan cleanup needs retry');},()=>{console.error('Orphan cleanup needs retry');}).finally(()=>{maintenance=undefined;});};
     const retention=setInterval(sweep,15*60*1000);sweep();
     let closing=false;const close=async()=>{if(closing)return;closing=true;clearInterval(retention);await maintenance;await app.close();await pool.end();};
     process.once('SIGINT',()=>void close());process.once('SIGTERM',()=>void close());

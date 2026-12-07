@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001B
-in_progress: null
+in_progress: CHANGE-001B
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1142,9 +1142,14 @@ verification:
     baseline_pr: 41
     baseline_pr_run_ids: [47912852779, 47912852797, 47912852842, 47912852885, 47912853530]
     migration: 009_model_versions.sql
-    b2: PENDING
+    b2: PENDING_CI
+    b2_base_main: f9b8f48d2d3799deffd1342e2ea38d9b48fe2b39
+    b2_base_tree: 77c74bd3b76af20a8ba8e8d7a474af0773aa2abf
+    b2_base_main_run_ids: [47937504102, 47937504151, 47937504152, 47937504205, 47937504228]
+    b2_scope: manual retention, explicit version and group deletion, quota projection, guarded offline legacy reset
+    b2_reset_verification: PENDING_CI
     v1_bridge: TEMPORARY_NO_RELEASE
-    retention_target_implementation: PENDING_B2
+    retention_target_implementation: IMPLEMENTED_PENDING_CI
     actual_reset_authorized: false
     live_release_authorized: false
     paid_retry_authorized: false
@@ -1152,7 +1157,7 @@ verification:
     evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001B
-  reason: B1 verified COMPLETE in PR 42. After green latest checks and merge, implement B2 lifecycle, manual retention, quota and offline reset/restore. Parent B remains IN_PROGRESS; no production release. F2 remains blocked.
+  reason: B2 implementation pending full CI and actual reset/restore evidence. Parent B remains IN_PROGRESS; no production release. F2 remains blocked.
 execution:
   next_action: CHANGE-001B
 steps:

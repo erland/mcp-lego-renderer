@@ -8,6 +8,8 @@ mkdir -p "$out"
 work="$(mktemp -d)"
 project="lego-ci-$RANDOM-$$"
 restore_volume="$project-restored"
+legacy_reset_volume="$project-reset"
+legacy_rollback_volume="$project-reset-rollback"
 mkdir "$work/legacy"
 dc(){ docker compose --project-name "$project" --env-file "$work/config.env" -f "$root/compose.yaml" -f "$root/deploy/compose.ci.yaml" "$@"; }
 cleanup(){
@@ -18,7 +20,7 @@ cleanup(){
     dc logs --no-color migrate mcp > "$out/compose-service.log" 2>&1 || true
     dc --profile dispatch down --volumes --remove-orphans --timeout 15 >/dev/null 2>&1 || true
   fi
-  docker volume rm "$restore_volume" >/dev/null 2>&1 || true
+  docker volume rm "$restore_volume" "$legacy_reset_volume" "$legacy_rollback_volume" >/dev/null 2>&1 || true
   # The legacy fixture is owned by container UID 10001, not the runner.
   sudo rm -rf -- "$work/legacy"
   rm -rf -- "$work"
@@ -175,6 +177,37 @@ jid="$(sql "SELECT id FROM lego.jobs WHERE status='needs_recovery'")"
 if dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js acknowledge 33333333-3333-4333-8333-333333333333 "$jid" 55555555-5555-4555-8555-555555555555 confirmed_stopped; then exit 1; fi
 dc run --rm --no-deps -e DISPATCH_DATABASE_URL="$restored_dispatch" job-worker dist/ops/recovery.js acknowledge 33333333-3333-4333-8333-333333333333 "$jid" 44444444-4444-4444-8444-444444444444 confirmed_stopped | tee "$out/restore-ack.log"
 test "$(sql "SELECT count(*) FROM lego.jobs WHERE status='cancelled'")" = 3
+# CHANGE-001B2: actual old-prefix database and private volume, explicit reset
+# and migration, plus rollback of a consistent offline snapshot. All names,
+# passwords and data are disposable fixture-only. No provider credentials.
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+CREATE DATABASE lego_legacy_reset;
+CREATE DATABASE lego_legacy_rollback;
+REVOKE ALL ON DATABASE lego_legacy_reset,lego_legacy_rollback FROM PUBLIC;
+GRANT CONNECT ON DATABASE lego_legacy_reset,lego_legacy_rollback TO lego_migrate,lego_runtime,lego_dispatch_runtime;
+GRANT CREATE ON DATABASE lego_legacy_reset,lego_legacy_rollback TO lego_migrate;
+SQL
+docker volume create "$legacy_reset_volume" >/dev/null
+docker volume create "$legacy_rollback_volume" >/dev/null
+legacy_run(){
+  local db="$1"; shift
+  dc run --rm --no-deps -T -e DATABASE_URL="postgres://lego_runtime:ci-runtime-only@postgres:5432/$db" -e DISPATCH_DATABASE_URL="postgres://lego_dispatch_runtime:ci-dispatch-only@postgres:5432/$db" -e MIGRATION_DATABASE_URL="postgres://lego_migrate:ci-migrate-only@postgres:5432/$db" -e LEGO_ENABLE_JOB_ADMISSION=0 -e LEGO_ENABLE_MODAL_DISPATCH=0 "$@"
+}
+legacy_run lego_legacy_reset -v "$legacy_reset_volume:/private" -e LEGO_RESET_FIXTURE_MODE=seed migrate --input-type=module < deploy/legacy-reset-fixture.mjs | tee "$out/legacy-reset-seed.log"
+dc exec -T postgres pg_dump -U postgres -Fc lego_legacy_reset > "$work/legacy-reset.dump"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint tar --mount "type=volume,source=$legacy_reset_volume,target=/private,readonly" lego-api:dev011 --numeric-owner -C /private -cf - . > "$work/legacy-reset.tar"
+# Verify the backup before acknowledging it in the explicit reset command.
+dc exec -T postgres pg_restore -U postgres -d lego_legacy_rollback --exit-on-error < "$work/legacy-reset.dump"
+docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint tar --mount "type=volume,source=$legacy_rollback_volume,target=/private" lego-api:dev011 -C /private -xpf - < "$work/legacy-reset.tar"
+legacy_run lego_legacy_rollback -v "$legacy_rollback_volume:/private" -e LEGO_RESET_FIXTURE_MODE=restored migrate --input-type=module < deploy/legacy-reset-fixture.mjs | tee "$out/legacy-rollback-proof.log"
+if legacy_run lego_legacy_reset migrate > "$out/legacy-migration-refused.log" 2>&1; then echo 'Nonempty legacy migration unexpectedly succeeded' >&2; exit 1; fi
+grep -q 'legacy model domain is not empty' "$out/legacy-migration-refused.log"
+if legacy_run lego_legacy_reset migrate dist/ops/reset-legacy-domain.js lego_legacy_reset wrong-confirmation; then exit 1; fi
+legacy_run lego_legacy_reset migrate dist/ops/reset-legacy-domain.js lego_legacy_reset confirmed_offline_backup_verified_all_compute_stopped | tee "$out/legacy-reset.log"
+legacy_run lego_legacy_reset migrate
+legacy_run lego_legacy_reset -v "$legacy_reset_volume:/private" -e LEGO_RESET_FIXTURE_MODE=after-reset migrate --input-type=module < deploy/legacy-reset-fixture.mjs | tee "$out/legacy-after-reset.log"
+# The independently restored v1 backup must still be readable after the v2 reset.
+legacy_run lego_legacy_rollback -v "$legacy_rollback_volume:/private" -e LEGO_RESET_FIXTURE_MODE=restored migrate --input-type=module < deploy/legacy-reset-fixture.mjs | tee "$out/legacy-rollback-after-reset.log"
 # Fresh single-login split configuration, literal Compose dotenv password; no provisioning by the app.
 dc rm -sf mcp migrate
 dc exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
@@ -206,4 +239,4 @@ dc rm -sf mcp migrate
 dc up -d --wait --wait-timeout 90 mcp
 dc exec -T mcp node dist/ops/health.js
 dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs
-printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"apiDbTerminationRecovery":true,"disabledDispatcher":true,"privateSharedStorage":true,"namedVolume":true,"storageMigration":true,"restartPersistence":true,"databaseAndFileRestore":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"
+printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"apiDbTerminationRecovery":true,"disabledDispatcher":true,"privateSharedStorage":true,"namedVolume":true,"storageMigration":true,"restartPersistence":true,"databaseAndFileRestore":true,"legacyResetAndRollback":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"
