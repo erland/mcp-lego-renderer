@@ -114,7 +114,7 @@ requirements:
     steps: [IMP-001A, IMP-001B, IMP-001C, IMP-001D, IMP-001E, IMP-001F]
     acceptance: [AC-009]
   NFR-004:
-    steps: [IMP-001A, IMP-001F]
+    steps: [IMP-001A, IMP-001F, IMP-002A, IMP-002B, IMP-002C, IMP-002D, IMP-002E]
     acceptance: [AC-001, AC-002, AC-008, AC-009]
   NFR-006:
     steps: [DEV-012C-REPAIR-05, DEV-012C-REPAIR-07, IMP-001A]

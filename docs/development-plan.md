@@ -98,5 +98,13 @@ Oförändrat MCP-kontrakt och funktion. Se [avgränsning, verifiering och done-k
 - IMP-001E: eliminera arkivlager i renderer; beroende D.
 - IMP-001F: slutmätning, full regression och releaseberedskap; beroende E. Slutför kvarstående DEV-012B/C liveacceptans och regression på optimerad version före produktionsgodkännande. Release/deploy/Modal kräver separat beslut.
 
+## IMP-002 – Effektivare CI
+Ägarbeslut 2026-12-07: påbörja efter F1 PASS och merge av PR #29, utan att avskriva F2/DEV-012 liveacceptans. Se [mätbaslinje, avgränsning och done-kriterier](imp-002-ci-optimization.md).
+- IMP-002A: faktisk baslinje, konservativ observationsklassificering och tester, alla befintliga grindar kvar. Beroende IMP-001E + verifierad F1-handoff.
+- IMP-002B: säker fast CI och completion-evidens; beroende A.
+- IMP-002C: verifierad villkorsstyrning och mindre dubbelarbete; beroende B.
+- IMP-002D: verifierad beroende-/Docker-cache; beroende C.
+- IMP-002E: mätning, full releasegrind och rollback; beroende D.
+
 ## Efter MVP (separata beslut)
 Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.
