@@ -40,3 +40,6 @@ Technical COMPLETE: [dispatcher verification](imp-001b-dispatcher.md), 357846579
 
 ## IMP-001C verified
 Technical COMPLETE: [API verification](imp-001c-api.md), 839686718 bytes vs 1329565409 bytes (36.85% reduction). Full library and 21/21 fixture equivalence, strict source/security gates PASS. Repeat measurement confirms reduction; minor build-size variance within bounded 1 MiB guard for unchanged images, no image byte-reproducibility claim. After merge, IMP-001D is next. Remaining live acceptance required at IMP-001F.
+
+## IMP-001D verified
+Technical COMPLETE: [index verification](imp-001d-index.md), API 291804534 bytes vs 839686718 bytes (65.25% reduction). Deterministic 396960-byte index, exact full part/primitive/color equivalence, 21/21 fixture and 17/17 corruption tests, strict source/security gates PASS. Repeat measurement identical. Dispatcher and renderer unchanged. After merge, IMP-001E is next. Remaining live acceptance required at IMP-001F.
