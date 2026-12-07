@@ -774,6 +774,10 @@ verification:
     candidate_equivalence: PASS
     candidate_source_review: PASS_UNCHANGED_INVENTORIES_AND_NOTICES
     source_gate_rerun: REQUIRED
+    reviewed_head_sha: 8de7091525c38b962b7d328234e23c8c373a00c3
+    browser_retry_run: 47780940393
+    browser_retry_failure: SAME_URL_FORM_NAVIGATION_RACE
+    browser_repair: await_new_document_before_dom_assertions
     first_ci_run: 47777007790
     first_ci_failure: LDVIEW_REGISTERED_PATH_INVENTORY
     repair: compare_explicit_registered_missing_and_present_paths
