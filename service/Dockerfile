@@ -8,29 +8,9 @@ COPY service/src ./src
 RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund && sha256sum -c /tmp/lego-lock.sha
 COPY service/migrations ./migrations
 
-# Reuse the already validated Python and official library from the locked worker.
-# The API is not the rendering execution environment.
-FROM lego-worker:dev004 AS api
-ARG RELEASE_REVISION
-USER root
-COPY --from=build /usr/local/bin/node /usr/local/bin/node
-COPY --from=build /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
-COPY --from=build /build/dist /srv/lego/dist
-COPY --from=build /build/node_modules /srv/lego/node_modules
-COPY --from=build /build/package.json /srv/lego/package.json
-RUN node --version && python3 --version && test -s /opt/ldraw/LDConfig.ldr && mkdir -p /private && chown 10001:10001 /private && chmod 700 /private
-RUN printf '%s\n' "$RELEASE_REVISION" | grep -Eq '^[a-f0-9]{40}$' && printf '%s\n' "$RELEASE_REVISION" > /srv/lego/revision
-WORKDIR /srv/lego
-ENV NODE_ENV=production HOME=/tmp LEGO_PYTHON=/usr/bin/python3 LEGO_INSPECT_SCRIPT=/app/renderer/inspect_upload.py LEGO_LDRAW_DIR=/opt/ldraw LEGO_PRIVATE_STORAGE=/private
-USER 10001:10001
-ENTRYPOINT ["node"]
-CMD ["dist/main.js"]
-EXPOSE 3000
-
-# Independent minimal Ubuntu runtime. Same signed snapshot and base digest as
-# renderer, but no dependency on its Qt/GL/PDF layer.
-FROM ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS dispatcher
-ARG RELEASE_REVISION
+# Shared minimal Ubuntu runtime; no renderer dependencies.
+# Identical to the verified IMP-001B dispatcher base.
+FROM ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS runtime
 USER root
 COPY poc/inputs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
@@ -41,6 +21,32 @@ RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
     DEBIAN_FRONTEND=noninteractive retry-apt apt-get install -y --no-install-recommends ca-certificates libatomic1 libstdc++6 python3 python3-venv && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb && \
     useradd --uid 10001 --create-home renderer
+
+# API copies only the full verified LDraw tree and exact preflight module.
+FROM lego-worker:dev004 AS validated-library
+FROM runtime AS api
+ARG RELEASE_REVISION
+USER root
+COPY --from=validated-library /opt/ldraw /opt/ldraw
+COPY --from=validated-library /app/renderer/__init__.py /app/renderer/core.py /app/renderer/inspect_upload.py /app/renderer/
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY --from=build /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
+COPY --from=build /build/dist /srv/lego/dist
+COPY --from=build /build/node_modules /srv/lego/node_modules
+COPY --from=build /build/package.json /srv/lego/package.json
+RUN node --version && python3 --version && test -s /opt/ldraw/LDConfig.ldr && test ! -e /opt/modal && test ! -e /app/renderer/worker.py && mkdir -p /private && chown 10001:10001 /private && chmod 700 /private
+RUN printf '%s\n' "$RELEASE_REVISION" | grep -Eq '^[a-f0-9]{40}$' && printf '%s\n' "$RELEASE_REVISION" > /srv/lego/revision
+WORKDIR /srv/lego
+ENV NODE_ENV=production HOME=/tmp LEGO_PYTHON=/usr/bin/python3 LEGO_INSPECT_SCRIPT=/app/renderer/inspect_upload.py LEGO_LDRAW_DIR=/opt/ldraw LEGO_PRIVATE_STORAGE=/private
+USER 10001:10001
+ENTRYPOINT ["node"]
+CMD ["dist/main.js"]
+EXPOSE 3000
+
+# Same runtime and dispatcher instructions as IMP-001B.
+FROM runtime AS dispatcher
+ARG RELEASE_REVISION
+USER root
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 RUN node --version && test ! -e /opt/ldraw && ! command -v npm && ! dpkg-query -W ldview-qt5 2>/dev/null && mkdir -p /private /srv/lego && chown 10001:10001 /private && chmod 700 /private

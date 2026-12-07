@@ -166,6 +166,30 @@ jobs:
           print(json.dumps(comparison))
           assert after<before,"Dispatcher must be smaller than IMP-001A"
           PY
+      - name: Compare API size with IMP-001B
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("worker/output/deployment")
+          report=json.loads((p/"image-size-report.json").read_text())
+          before=1329565409
+          after=report["images"]["api"]["imageInspectBytes"]
+          comparison={"baselineRevision":"f927a45af19dd7b51e861f1a33a41866c382b239","revision":report["revision"],"beforeBytes":before,"afterBytes":after,"savedBytes":before-after,"reductionPercent":round((before-after)*100/before,2)}
+          (p/"api-size-comparison.json").write_text(json.dumps(comparison,indent=2)+"\n")
+          print("API_SIZE_COMPARISON "+json.dumps(comparison))
+          assert after<before,"API must be smaller than IMP-001B"
+          # Independent builds can differ in filesystem/build metadata bytes.
+          # Actual package/source/notice and full-library checks remain strict.
+          # This is a bounded size guard, not a byte-reproducible image claim.
+          tolerance=1024*1024
+          for name,expected in (("dispatcher",357846579),("renderer",1159877841)):
+              actual=report["images"][name]["imageInspectBytes"]
+              delta=actual-expected
+              print("IMAGE_SIZE_DRIFT "+json.dumps({"image":name,"baselineBytes":expected,"actualBytes":actual,"deltaBytes":delta,"toleranceBytes":tolerance}))
+              assert abs(delta)<=tolerance, f"Unexpected {name} size drift beyond 1 MiB"
+          assert report["images"]["dispatcher"]["osPackages"]==report["images"]["api"]["osPackages"],"Shared runtime package mismatch"
+          PY
       - name: Verify source references and notices (no source archives or publication)
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == '')
         run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"

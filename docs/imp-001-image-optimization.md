@@ -37,3 +37,6 @@ IMP-001A tekniskt COMPLETE efter PR #21 och main CI PASS. Faktiska bytevärden, 
 
 ## IMP-001B verified
 Technical COMPLETE: [dispatcher verification](imp-001b-dispatcher.md), 357846579 bytes vs 706176114 bytes (49.33% reduction), repeat CI and strict source/security gates PASS. After merge, IMP-001C is next. Remaining live acceptance still required at IMP-001F.
+
+## IMP-001C verified
+Technical COMPLETE: [API verification](imp-001c-api.md), 839686718 bytes vs 1329565409 bytes (36.85% reduction). Full library and 21/21 fixture equivalence, strict source/security gates PASS. Repeat measurement confirms reduction; minor build-size variance within bounded 1 MiB guard for unchanged images, no image byte-reproducibility claim. After merge, IMP-001D is next. Remaining live acceptance required at IMP-001F.
