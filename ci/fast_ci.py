@@ -45,6 +45,7 @@ WORKFLOWS = {
   ".github/workflows/dev004-worker.yml": {
     "job": "worker",
     "steps": [
+      "IMP-002C classify historical renderer comparison",
       "Acquire locked inputs",
       "Cache Ubuntu dependency image only",
       "Restore or build dependency layers",
@@ -85,7 +86,8 @@ WORKFLOWS = {
       "Verify Coolify-compatible Compose contract without deployment",
       "IMP-002A verify advisory change classifier",
       "IMP-002A observe change classification (never skips checks)",
-      "IMP-002B verify revision-bound fast CI"
+      "IMP-002B verify revision-bound fast CI",
+      "IMP-002C verify targeted renderer regression"
     ]
   }
 }
