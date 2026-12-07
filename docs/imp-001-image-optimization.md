@@ -46,3 +46,6 @@ Technical COMPLETE: [index verification](imp-001d-index.md), API 291804534 bytes
 
 ## IMP-001E verified
 Technical COMPLETE: [renderer verification](imp-001e-renderer.md), final renderer 1021810527 bytes vs IMP-001D 1159847830 bytes (11.90% reduction), repeat same-build archive saving exactly 138067314 bytes and 9 to 7 layers. Installed content, PNG/PDF raster and text, CSV/JSON, manifests and negative regressions, WebKit and strict source/security gates PASS. API/dispatcher functions unchanged. All measured optimizations B–E technically verified; after merge IMP-001F remains, including final comparative analysis and deferred live acceptance. No production readiness until remaining gates and separate owner decisions.
+
+## IMP-001F – avgränsad teknisk slutverifiering
+F1: [tekniskt releaseunderlag](imp-001f-technical-review.md); F2: [driftsättnings- och acceptansplan](imp-001f-live-plan.md). F1 teknisk CI och dokumentation, F2 ägarauktoriserad release/deployment/liveacceptans. Detta är två moment inom samma steg, inte nya systemfunktioner. IMP-001F/DEV-012B/C/012 får inte markeras COMPLETE innan obligatorisk liveacceptans PASS. Ingen release eller compute i F1.
