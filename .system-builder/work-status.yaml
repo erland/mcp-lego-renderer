@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-001B
-in_progress: IMP-001B
+selected_step: IMP-001C
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -37,6 +37,7 @@ completed_steps:
 - DEV-012C-REPAIR-07
 - IMP-001A
 - DEV-012C-QUOTA-01
+- IMP-001B
 verification:
   planning_handoff:
     status: PASS
@@ -623,7 +624,28 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp001b:
-    status: PENDING_CI
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 25
+    verified_head_sha: 22c2fd0e6894cdb0fafc36bfbab1ccda894e5de5
+    verified_ci_revision: f927a45af19dd7b51e861f1a33a41866c382b239
+    verified_tree_sha: d938b05f24af8f7d7c44da92fa13bf061db048bd
+    pr_run_ids: [47758938859, 47758938853, 47758938903, 47758938883, 47758938886]
+    verified_artifact_id: 16033271998
+    verified_artifact_zip_sha256: 2068a72d05cb2a3df3ffc63287f852ec1ec1c121375936efd7b82ce15f21663b
+    image_inspect_bytes:
+      api: 1329565409
+      dispatcher: 357846579
+      renderer: 1159877841
+    dispatcher_saved_bytes: 348329535
+    dispatcher_reduction_percent: 49.33
+    dispatcher_os_packages: 113
+    dispatcher_os_installed_kib: 126892
+    measurement_repeat: PASS
+    source_and_security_gates: PASS
+    service_tests_passed: 65
+    service_tests_failed: 0
+    production_live_acceptance: DEFERRED_TO_IMP_001F
     source_review_required: false
     candidate_ci_revision: 33f19c5b469d03b69f9814d4cff87e20fec220b3
     candidate_ci_run: 47758245187
@@ -631,16 +653,16 @@ verification:
     candidate_dispatcher_bytes: 357846579
     candidate_os_packages: 113
     candidate_source_review: PASS_REMOVAL_ONLY
-    source_gate_rerun: REQUIRED
+    source_gate_rerun: PASS
     baseline_dispatcher_bytes: 706176114
     evidence: docs/imp-001b-dispatcher.md
     live_release_authorized: false
     paid_retry_authorized: false
 next:
-  recommended: IMP-001B
-  reason: Owner deferred remaining live acceptance to IMP-001F; retain production readiness gate.
+  recommended: IMP-001C
+  reason: IMP-001B technically verified; after merge proceed with lightweight API and full pinned LDraw. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
 execution:
-  next_action: IMP-001B
+  next_action: IMP-001C
 steps:
   DEV-001:
     status: COMPLETE
@@ -797,7 +819,7 @@ steps:
     dependencies:
     - DEV-012C-REPAIR-07
   IMP-001B:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-001A
   IMP-001C:

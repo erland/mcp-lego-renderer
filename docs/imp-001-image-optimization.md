@@ -34,3 +34,6 @@ A ändrar inga Dockerfiler, build-scripts, paketlåsfiler, source-access-baselin
 
 ## Verifierad baseline
 IMP-001A tekniskt COMPLETE efter PR #21 och main CI PASS. Faktiska bytevärden, revisionsbindning, analys och begränsningar finns i [imp-001a-baseline.md](imp-001a-baseline.md). Inga runtimeändringar. IMP-001B är godkänt att påbörjas enligt ägarens uppskovsbeslut ovan.
+
+## IMP-001B verified
+Technical COMPLETE: [dispatcher verification](imp-001b-dispatcher.md), 357846579 bytes vs 706176114 bytes (49.33% reduction), repeat CI and strict source/security gates PASS. After merge, IMP-001C is next. Remaining live acceptance still required at IMP-001F.
