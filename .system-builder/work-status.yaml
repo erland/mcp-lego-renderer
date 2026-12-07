@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-002D
-in_progress: IMP-002D
+selected_step: IMP-002E
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -44,6 +44,7 @@ completed_steps:
 - IMP-002A
 - IMP-002B
 - IMP-002C
+- IMP-002D
 verification:
   planning_handoff:
     status: PASS
@@ -1045,7 +1046,12 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp002d:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_pr: 39
+    verified_head_sha: 6eac8f05611f7b2bb61920a79d89c37205251350
+    verified_ci_revision: ba0f1ec303eb674d0758a4880c72c0d7a16e759a
+    verified_tree_sha: f166eaddc697e8e2f08c3b385ed0a5b98392605d
+    pr_run_ids: [47888202052, 47888202112, 47888202177, 47888202329, 47888202435]
     scope: isolated BuildKit dependency-stage experiment before adoption
     base_revision: 629d13a95c11e5c71df82c68c957fa4a16db4fa8
     cold_warm_invalidation_rollback: PASS
@@ -1073,10 +1079,10 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
 next:
-  recommended: IMP-002D
-  reason: Isolated cache experiment PASS; retain existing cache and decline shared cache adoption. Verify evidence-only revision before completion. Live acceptance remains blocked.
+  recommended: IMP-002E
+  reason: Verified full CI on PR 39; proceed to IMP-002E after merge. Live acceptance remains blocked.
 execution:
-  next_action: IMP-002D
+  next_action: IMP-002E
 steps:
   DEV-001:
     status: COMPLETE
@@ -1269,7 +1275,7 @@ steps:
     dependencies:
     - IMP-002B
   IMP-002D:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-002C
   IMP-002E:
