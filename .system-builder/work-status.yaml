@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
 selected_step: IMP-002D
-in_progress: null
+in_progress: IMP-002D
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1044,9 +1044,17 @@ verification:
     test_prs_closed_unmerged: true
     live_release_authorized: false
     paid_retry_authorized: false
+  imp002d:
+    status: PENDING_CI
+    scope: isolated BuildKit dependency-stage experiment before adoption
+    base_revision: 629d13a95c11e5c71df82c68c957fa4a16db4fa8
+    cold_warm_invalidation_rollback: PENDING_ACTUAL_CI
+    shared_cache_adoption: NOT_APPROVED
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
   recommended: IMP-002D
-  reason: Verified full CI on PR 38; proceed to IMP-002D after merge. Live acceptance remains blocked.
+  reason: Measure isolated BuildKit cache including export/restore and compare net benefit before adoption. Live acceptance remains blocked.
 execution:
   next_action: IMP-002D
 steps:
@@ -1241,7 +1249,7 @@ steps:
     dependencies:
     - IMP-002B
   IMP-002D:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-002C
   IMP-002E:
