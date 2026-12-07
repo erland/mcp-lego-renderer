@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-002C
-in_progress: IMP-002C
+selected_step: IMP-002D
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -43,6 +43,7 @@ completed_steps:
 - IMP-001E
 - IMP-002A
 - IMP-002B
+- IMP-002C
 verification:
   planning_handoff:
     status: PASS
@@ -996,7 +997,12 @@ verification:
     fast_acceptance_release_workflow_unchanged: true
     fast_acceptance_test_prs_closed_unmerged: true
   imp002c:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_pr: 38
+    verified_head_sha: 51aa592787439880633eaaac2381d2f7caf3eb42
+    verified_ci_revision: 3b28f571fd30cb03108786b0bd36d3bbf2f722e9
+    verified_tree_sha: 9cc4af5b4b37f01cd525cd2b6d7b1c2691711dfe
+    pr_run_ids: [47877848774, 47877848787, 47877848825, 47877848971, 47877849166]
     scope: historical renderer comparison only
     base_revision: 7790fd1b0f33ed3b3ab48cb9d931ed076a2291c2
     actual_targeted_measurement: PASS
@@ -1039,10 +1045,10 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
 next:
-  recommended: IMP-002C
-  reason: Actual TARGETED and negative FULL acceptance PASS; verify evidence-only PR before canonical completion. Live acceptance remains blocked.
+  recommended: IMP-002D
+  reason: Verified full CI on PR 38; proceed to IMP-002D after merge. Live acceptance remains blocked.
 execution:
-  next_action: IMP-002C
+  next_action: IMP-002D
 steps:
   DEV-001:
     status: COMPLETE
@@ -1231,7 +1237,7 @@ steps:
     dependencies:
     - IMP-002A
   IMP-002C:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-002B
   IMP-002D:
