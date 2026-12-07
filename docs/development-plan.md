@@ -117,6 +117,10 @@ Oförändrat MCP-kontrakt och funktion. Se [avgränsning, verifiering och done-k
 - Beroende: CHANGE-001A.
 - Leverans och done: Append-only migration 009+, ren model/version-domän, FK/RLS/rollbindning, transaktionell versionsallokering, repo/storage, queue/dispatch/cancel/recovery/GC/kvoter uppdateras samordnat. Fresh DB, prefix-upgrade, explicit offline-reset på disponibel CI, samtidighet, hashes, isolering, idempotens och retention AC-012/016/017. Vid behov endast temporär intern testadapter för grönt bygge, ingen långsiktig v1-kompatibilitet.
 
+B delas i två verifierbara implementationer utan separat release mellan dem:
+- CHANGE-001B1 (första PR): migration 009 med fail-closed legacy-domän, logical model/version FK, atomisk v1 + intern versionsupload, version_id för jobs och oförändrad artifact-proveniens. Bevara tillfälligt v1 yttre kontrakt för befintliga regressionsprov. Verklig PostgreSQL/CI och fem rollprofiler, cross-owner, samtidiga versionsnummer, exakt hash/bytes, idempotens. Ingen drift eller reset.
+- CHANGE-001B2: slutför B med explicit version-/modellradering (inkl last-version), manual retention, full quota-projektion, borttagning av tillfälligt displaynamn/övergångsmetadata där möjligt, avgränsad offline-reset/backup/restore-repetition på disponibla DB/volymer. AC-012/016/017 fullt. B markeras COMPLETE först efter båda delarnas verifiering.
+
 ### CHANGE-001C – MCP v2
 - Beroende: CHANGE-001B.
 - Leverans och done: Renodlade create/upload/list/get/delete-verktyg, versionId i queue/source/download, model/version/job-filter, kvot och scopes. Verklig MCP/DB/HTTP, cross-owner, retry/hash, AC-013 samt gamla AC-004/005/008/011. Ingen ändring i Modellbyggarens repo.
