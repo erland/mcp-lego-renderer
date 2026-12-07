@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-001F
-in_progress: IMP-001F
+selected_step: IMP-002A
+in_progress: IMP-002A
 completed_steps:
 - DEV-001
 - DEV-002
@@ -867,11 +867,24 @@ verification:
     production_readiness: BLOCKED
     live_release_authorized: false
     paid_retry_authorized: false
+  imp002a:
+    status: PENDING_CI
+    scope: advisory classification and measured baseline only
+    base_revision: c61e35538d7ff32d6447f50ef52f80d6b4a49778
+    baseline: ci/baseline.json
+    baseline_successful_jobs: 15
+    baseline_median_max_job_seconds: 346
+    baseline_median_sum_job_seconds: 537
+    observation_only: true
+    effective_profile: FULL
+    plan: docs/imp-002-ci-optimization.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
-  recommended: IMP-001F
-  reason: F1 technical verification PASS on PR 29; after merge await separate owner release, deployment and compute authorization for F2. Remaining mandatory live acceptance and production readiness remain blocked.
+  recommended: IMP-002A
+  reason: Owner authorized CI improvement while IMP-001F2 and DEV-012 live acceptance remain blocked; verify advisory classifier and all existing CI before completing A.
 execution:
-  next_action: IMP-001F
+  next_action: IMP-002A
 steps:
   DEV-001:
     status: COMPLETE
@@ -1051,3 +1064,23 @@ steps:
     status: COMPLETE
     dependencies:
     - DEV-012C-REPAIR-07
+  IMP-002A:
+    status: IN_PROGRESS
+    dependencies:
+    - IMP-001E
+  IMP-002B:
+    status: PENDING
+    dependencies:
+    - IMP-002A
+  IMP-002C:
+    status: PENDING
+    dependencies:
+    - IMP-002B
+  IMP-002D:
+    status: PENDING
+    dependencies:
+    - IMP-002C
+  IMP-002E:
+    status: PENDING
+    dependencies:
+    - IMP-002D

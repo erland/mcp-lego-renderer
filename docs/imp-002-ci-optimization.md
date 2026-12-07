@@ -1,0 +1,29 @@
+# IMP-002 – Effektivare CI
+
+IMPROVE, separat från IMP-001F2 och DEV-012. Ägarbeslut 2026-12-07: genomför A medan liveacceptans är uppskjuten. Inga ändrade produktkrav, MCP, images, migrationer, source/release-gates eller produktionsgodkännande. Bas c61e35538d7ff32d6447f50ef52f80d6b4a49778 (mergad PR #29, F1 PASS). IMP-001F/DEV-012 fortsatt IN_PROGRESS. En förbättring i taget.
+
+## A – Faktisk mätbaslinje och observationsklassificering
+Tre avslutade gröna uppsättningar, fem jobb vardera, faktiska GitHub-jobbloggars första/sista UTC-tidsstämpel, avrundat till sekunder. Se [maskinläsbar baslinje](../ci/baseline.json) för alla 15 run/job-ID:n och exakta tidsstämplar. Inte trigger-to-green, kötid eller debiterade minuter. Längsta jobb är approximation av kritisk väg (parallella jobb), summerad tid är arbetsvolym, inte väntetid.
+
+| Uppsättning | LDView | PDF | Worker | Service | Release control | Max | Summa |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [PR #29 underlag](https://github.com/erland/mcp-lego-renderer/actions/runs/47811891132) | 42 | 49 | 344 | 86 | 16 | 344 | 537 |
+| [PR #29 completion](https://github.com/erland/mcp-lego-renderer/actions/runs/47814158536) | 41 | 54 | 346 | 95 | 7 | 346 | 543 |
+| [main före PR #29](https://github.com/erland/mcp-lego-renderer/actions/runs/47804550084) | 36 | 42 | 347 | 96 | 13 | 347 | 534 |
+
+Median max 346 s, median summa 537 s. Main har avsiktligt SKIPPED strikt source-prepare (PR kör den); jämför likvärdiga event. PR #29 completion gjorde om hela verifieringen trots tre status/docs-filer. DEV-004 på PR #29: 130 s production images/Compose, 59 s historisk rendererjämförelse, 37 s ordinarie render regression, 32 s transport/MCP, 26 s scan, 18 s worker-build, 42 s övrigt (gruppstart-differenser, avrundade). Tidigare Ubuntu-cache restore 4 s + docker load ca 6 s; prioritera inte ytterligare komplexitet där. Målen nedan är hypoteser, inte utfall.
+
+### Klassificering (A)
+`ci/classify_changes.py` körs som nytt observerande steg i befintliga Release control regression, efter oförändrade release/Compose-tester; inget beslut konsumeras av övriga workflows. Exakt base/head från PR-event, faktisk checkout, refs/pull/N/merge, base main och exakt två mergeparents; jämför kumulativt base→testat merge-tree med raw NUL-delimited Git diff, no-renames. Aldrig senaste commit enbart, labels, titel eller commitmeddelande. Git-fel, saknade föräldrar, fel SHA/ref/event, tom/otolkbar/stor diff, okänt path, add/delete/rename/mode/symlink/submodule, och alla event utom pull_request → FULL. Strikt initial allowlist endast modifierad vanlig root README.md (100644); den är utanför produktionsbuild-contextens allowlist. FAST_CANDIDATE är endast en rekommendation; även den ger effectiveProfile FULL. Alla .system-builder, docs om acceptans/krav/arkitektur/källa/licens/evidens, test, kod, Docker/CI/release, lock, migrationsfiler och okända markdownfiler ger FULL. Ingen TARGETED-allowlist ännu, inte riskklassificera kod från filnamn ensamt. Ingen ny beroendepaket, ny token eller nätåtkomst för klassificering; säkra reason codes/sha/count, inga godtyckliga sökvägar i loggar. Tester använder faktiska temporära Git-historier och felinjektion. Full CI och alla tidigare grindar oförändrade; release-control behåller namn, permissions, trigger och concurrency, checkout depth 2 och två nya steg. Done A: baslinje, plan, test och verklig observation i PR, alla fem befintliga CI PASS inklusive strikt source. Ingen tidsvinst i A.
+
+## B – Säker snabb CI
+Först efter A PASS/merge. Utöka explicit granskad dokumentallowlist vid behov. Completion är inte vanlig docs: verifiera tidigare full PASS för exakt testat källträd, faktiskt base/head och aktuell kumulativ diff, exakt verifieringsrelevanta blobs/modes, betrodd GitHub-evidens och skydda mot stale/replayed/forged attestation. Tillåt enbart snävt schema-/status- och dokument-delta; okänd/ambivalent eller saknad evidens FULL. Alltid riktig obligatorisk check med fail-closed aggregator; inga skipped-required eller empty green. Inga branch protection-ändringar utan uttryckligt beslut. Visa faktiska positiva och negativa PR-scenarier och bevara source/releasekrav. Mål 20–60 s för säkert dokument-/completionfall, mät först.
+
+## C – Villkorsstyrda regressioner
+Efter B. Bevara ordinary renderer/PNG/PDF/CSV/JSON, service/DB, MCP, auth, kvoter, transfer, recovery, säkerhet och licensgrind. Begränsa historisk legacy-rendererjämförelse till verifierade relevanta ändringar och alltid full release/explicit full; se till att dess storleks-/rapportberoende steg också har korrekt kontrakt. Targeted endast efter granskad transitiv beroendekarta och faktiska negativa tester; okända och bygg/säkerhet/CI/test/lock/release full. Mät före/efter, inga dolda undantag.
+
+## D – Cache
+Efter C. Mät BuildKit cache inklusive restore/save, nycklar för exakt base, snapshot, arkiv, Dockerfile, lock och toolchain, ingen okontrollerad cross-PR trust. Cache får aldrig ersätta kontroller av verkliga images, proveniens, source eller scan; cold/warm verifiering, invalidation, förgiftning/rollback-test. Behåll nuvarande fungerande deps-cache tills mätning motiverar ändring. Överväg WebKit/Trivy-cache endast med freshness/integritetskontroll.
+
+## E – Slutmätning och releasegranskning
+Efter D. Jämför samma event, likvärdig testprofil, runner och cachetillstånd; minst tre gröna körningar per profil om möjligt, median och max, jobbsekunder, faktisk trigger-to-green och eventuell kötid separat. Full release använder samtliga nuvarande säkerhets-, source-, build-, runtime- och regression-grindar. Testa felklassificering och saknad/stale evidens, dokumentera mätutfall och rollback (återgå till alltid full CI). Ingen merge, release, driftsättning eller Modal i IMP-002 utan ägarbeslut. IMP-001F2 och DEV-012 förblir blockerade tills liveacceptans; CI-optimering ersätter inte detta.
