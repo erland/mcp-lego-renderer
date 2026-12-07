@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-002B
-in_progress: IMP-002B
+selected_step: IMP-002C
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -42,6 +42,7 @@ completed_steps:
 - IMP-001D
 - IMP-001E
 - IMP-002A
+- IMP-002B
 verification:
   planning_handoff:
     status: PASS
@@ -909,7 +910,12 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp002b:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_pr: 33
+    verified_head_sha: b57ed9807035a417b0d7c62ce1423ad6e8bffd12
+    verified_ci_revision: f404e5270f767b55ec5807ce8ccea5138982430c
+    verified_tree_sha: 613a4d63c8fd9f640e97cda75a22275731e0ac68
+    pr_run_ids: [47855354233, 47855354234, 47855354294, 47855354386, 47855354431]
     technical_phase: PASS
     technical_pr: 31
     technical_head_sha: a881b8ff3d255f50a9abcc3c10a7e7280b4f8928
@@ -945,10 +951,10 @@ verification:
     paid_retry_authorized: false
     actual_fast_measurement: PENDING_TRUSTED_BASE
 next:
-  recommended: IMP-002B
-  reason: Technical implementation and actual full-evidence structure PASS on PR 31; after reviewed merge verify real FAST_DOC and FAST_COMPLETION paths and measured timing. Keep IMP-002B IN_PROGRESS and production readiness blocked.
+  recommended: IMP-002C
+  reason: Verified full CI on PR 33; proceed to IMP-002C after merge. Live acceptance remains blocked.
 execution:
-  next_action: IMP-002B
+  next_action: IMP-002C
 steps:
   DEV-001:
     status: COMPLETE
@@ -1133,7 +1139,7 @@ steps:
     dependencies:
     - IMP-001E
   IMP-002B:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-002A
   IMP-002C:
