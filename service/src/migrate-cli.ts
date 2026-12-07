@@ -11,5 +11,5 @@ try{
   const binding=urls?await resolveBinding(urls):undefined;
   const files=await migrate(pool,undefined,binding);
   console.log(JSON.stringify({status:'ok',files}));
-}catch{console.error('Migration failed (check database configuration, credentials and migration history)');process.exitCode=1;}
+}catch(e){console.error(e instanceof Error&&e.message==='LEGACY_MODEL_DOMAIN_NOT_EMPTY'?'Migration refused: legacy model domain is not empty. Follow the separately approved offline reset procedure.':'Migration failed (check database configuration, credentials and migration history)');process.exitCode=1;}
 finally{if(pool)await pool.end();}

@@ -150,7 +150,7 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
 sudo chown 10001:10001 "$work/legacy"
 sudo chmod 700 "$work/legacy"
 sudo tar --numeric-owner --same-owner -xpf "$work/files.tar" -C "$work/legacy"
-dc exec -T postgres psql -U postgres -d lego_test -v ON_ERROR_STOP=1 -Atc "SELECT coalesce(json_agg(r),'[]'::json) FROM (SELECT owner_id AS owner, source_sha256 AS digest, source_bytes AS bytes FROM lego.models WHERE source_stored AND deleted_at IS NULL UNION SELECT owner_id,sha256,bytes FROM lego.artifacts WHERE stored) r" > "$work/references.json"
+dc exec -T postgres psql -U postgres -d lego_test -v ON_ERROR_STOP=1 -Atc "SELECT coalesce(json_agg(r),'[]'::json) FROM (SELECT owner_id AS owner, source_sha256 AS digest, source_bytes AS bytes FROM lego.model_versions WHERE source_stored AND deleted_at IS NULL UNION SELECT owner_id,sha256,bytes FROM lego.artifacts WHERE stored) r" > "$work/references.json"
 docker volume create "$restore_volume" >/dev/null
 # Test actual offline read-only legacy bind -> fresh named volume, with DB reference export.
 docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$work/legacy,target=/legacy,readonly" --mount "type=volume,source=$restore_volume,target=/private" lego-api:dev011 dist/ops/migrate-storage.js confirmed_offline < "$work/references.json" | tee "$out/storage-migration.log"

@@ -41,7 +41,7 @@ export class Dispatcher{
     try{
       const p=plan(j.kind,j.options);
       next('model_read','MODEL_READ_FAILED');
-      const model=await this.files.modelBytes(j.owner_id,j.model_id);
+      const model=await this.files.modelBytes(j.owner_id,j.version_id);
       if(sha256(model.data)!==j.source_sha256)throw new DispatchFailure('INTEGRITY_FAILED');
       next('modal_account','MODAL_NOT_CONNECTED');
       const account=await this.accounts.verifiedSnapshot(j.owner_id);
