@@ -68,6 +68,23 @@ jobs:
           fi
           echo "CI_REUSE FULL: policy changed, unavailable or gate failed"
           echo "reuse=false" >> "$GITHUB_OUTPUT"
+      - name: IMP-002C classify historical renderer comparison
+        id: legacy
+        if: steps.fast.outputs.reuse != 'true' && github.event_name == 'pull_request' && inputs.source_revision == ''
+        working-directory: ${{ github.workspace }}
+        env:
+          LEGACY_SOURCE_REVISION: ${{ inputs.source_revision }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$GITHUB_SHA^1" "$GITHUB_SHA" -- .github ci &&
+             git show "$GITHUB_SHA^1:ci/legacy_renderer.py" > "$RUNNER_TEMP/lego-legacy-renderer.py"; then
+            if python3 -I -B "$RUNNER_TEMP/lego-legacy-renderer.py"; then
+              exit 0
+            fi
+          fi
+          echo "CI_LEGACY_RENDERER FULL: policy changed, unavailable or gate failed"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
       - name: Acquire locked inputs
         if: steps.fast.outputs.reuse != 'true'
         shell: bash
@@ -132,7 +149,7 @@ jobs:
           python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
           test -s worker/output/cli/report.json
       - name: IMP-001E compare actual archive-free renderer against locked reference
-        if: steps.fast.outputs.reuse != 'true'
+        if: steps.fast.outputs.reuse != 'true' && steps.legacy.outputs.skip != 'true'
         run: |
           set -euo pipefail
           python3 deploy/test-renderer-archive-layers.py 2>&1 | tee worker/output/renderer-archive-equivalence.log
@@ -248,20 +265,32 @@ jobs:
           PY
       - name: Compare archive-free renderer size with IMP-001D
         if: steps.fast.outputs.reuse != 'true'
+        env:
+          LEGACY_SKIP: ${{ steps.legacy.outputs.skip }}
         run: |
           python3 - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
           p=Path("worker/output/deployment")
           report=json.loads((p/"image-size-report.json").read_text())
-          eq=json.loads((p.parent/"renderer-archive-equivalence.json").read_text())
           before=1159847830
-          after=report["images"]["renderer"]["imageInspectBytes"]
-          assert eq["status"]=="PASS" and eq["candidateId"]==report["images"]["renderer"]["imageId"]
-          assert eq["candidateBytes"]==after
-          assert eq["referenceLayers"]-eq["candidateLayers"]==2
-          assert not any(e["kind"] in ("ldraw_archive_copy","ldview_archive_copy") for e in report["images"]["renderer"]["historyEntries"])
-          comparison={"baselineRevision":"a65b3e98c1935b3f2fe9c818c2b6ff095067354c","revision":report["revision"],"beforeBytes":before,"afterBytes":after,"savedBytes":before-after,"reductionPercent":round((before-after)*100/before,2),"sameBuildReferenceBytes":eq["referenceBytes"],"sameBuildSavedBytes":eq["savedBytes"]}
+          renderer=report["images"]["renderer"]
+          after=renderer["imageInspectBytes"]
+          assert not any(e["kind"] in ("ldraw_archive_copy","ldview_archive_copy") for e in renderer["historyEntries"])
+          comparison={"baselineRevision":"a65b3e98c1935b3f2fe9c818c2b6ff095067354c","revision":report["revision"],"beforeBytes":before,"afterBytes":after,"savedBytes":before-after,"reductionPercent":round((before-after)*100/before,2)}
+          evidence=p.parent/"renderer-archive-equivalence.json"
+          if os.environ.get("LEGACY_SKIP")=="true":
+              # Never synthesize a PASS or reuse a stale reference report.
+              assert not evidence.exists(), "Unexpected historical equivalence report"
+              assert len(renderer["rootfsDiffIds"])==7, "Unexpected renderer layer count"
+              assert abs(after-1021780516)<=1024*1024, "Unexpected renderer size drift"
+              comparison["historicalEquivalence"]="NOT_RUN_TARGETED"
+          else:
+              eq=json.loads(evidence.read_text())
+              assert eq["status"]=="PASS" and eq["candidateId"]==renderer["imageId"]
+              assert eq["candidateBytes"]==after
+              assert eq["referenceLayers"]-eq["candidateLayers"]==2
+              comparison.update(historicalEquivalence="PASS",sameBuildReferenceBytes=eq["referenceBytes"],sameBuildSavedBytes=eq["savedBytes"])
           (p/"renderer-size-comparison.json").write_text(json.dumps(comparison,indent=2)+"\n")
           print("RENDERER_SIZE_COMPARISON "+json.dumps(comparison))
           assert after<before
@@ -279,7 +308,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: FULL_EVIDENCE_V1 pr=${{ github.event.number }} base=${{ github.event.pull_request.base.sha }} head=${{ github.event.pull_request.head.sha }} merge=${{ github.sha }}
-        if: github.event_name == 'pull_request' && steps.fast.outputs.reuse != 'true'
+        if: github.event_name == 'pull_request' && steps.fast.outputs.reuse != 'true' && steps.legacy.outputs.skip != 'true'
         working-directory: ${{ github.workspace }}
         env:
           EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}

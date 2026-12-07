@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
 selected_step: IMP-002C
-in_progress: null
+in_progress: IMP-002C
 completed_steps:
 - DEV-001
 - DEV-002
@@ -995,9 +995,16 @@ verification:
     fast_acceptance_check_names: PASS
     fast_acceptance_release_workflow_unchanged: true
     fast_acceptance_test_prs_closed_unmerged: true
+  imp002c:
+    status: PENDING_CI
+    scope: historical renderer comparison only
+    base_revision: 7790fd1b0f33ed3b3ab48cb9d931ed076a2291c2
+    actual_targeted_measurement: PENDING_TRUSTED_BASE
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
   recommended: IMP-002C
-  reason: Verified full CI on PR 34; proceed to IMP-002C after merge. Live acceptance remains blocked.
+  reason: Verify full CI for reviewed policy and actual targeted and negative paths before completion. Live acceptance remains blocked.
 execution:
   next_action: IMP-002C
 steps:
@@ -1188,7 +1195,7 @@ steps:
     dependencies:
     - IMP-002A
   IMP-002C:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-002B
   IMP-002D:
