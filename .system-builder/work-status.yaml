@@ -712,8 +712,21 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp001d:
-    status: PENDING_CI_AND_SOURCE_REVIEW
-    source_review_required: true
+    status: PENDING_CI
+    source_review_required: false
+    candidate_ci_revision: 32b7b0fd7607fde971fb00a1d6d1296cf070d2d9
+    candidate_ci_run: 47770338005
+    candidate_artifact: 16038690263
+    candidate_api_bytes: 291804534
+    candidate_index_bytes: 396960
+    candidate_index_sha256: 6f22c2fcb35d292600ef9772922e49b78b86492a0292b49a73ac2d967aa14ae3
+    candidate_parts: 25235
+    candidate_colors: 322
+    candidate_primitives: 2866
+    candidate_preflight_fixtures: 21
+    candidate_corruption_cases: 17
+    candidate_source_review: PASS_UNCHANGED_INVENTORIES_AND_NOTICES
+    source_gate_rerun: REQUIRED
     baseline_api_bytes: 839686718
     evidence: docs/imp-001d-index.md
     live_release_authorized: false
