@@ -104,7 +104,7 @@ Oförändrat MCP-kontrakt och funktion. Se [avgränsning, verifiering och done-k
 - IMP-002B: säker fast CI och completion-evidens; beroende A.
 - IMP-002C: verifierad villkorsstyrning och mindre dubbelarbete; beroende B.
 - IMP-002D: verifierad beroende-/Docker-cache; beroende C.
-- IMP-002E: mätning, full releasegrind och rollback; beroende D.
+- IMP-002E: mätning, full releasegrind och rollback; beroende D. Ägarbeslut 2026-12-07: förenklad slutgranskning med befintliga mät- och testresultat, statisk kontroll av oförändrade releasegrindar och dokumenterade risker/rollback. Inga nya mätserier eller experiment; inga sänkta live- eller releasekrav. Efter godkänd dokumentations-PR återgång till IMP-001F2/G0, med separat ägarauktorisering.
 
 ## Efter MVP (separata beslut)
 Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.
