@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-001A
-in_progress: IMP-001A
+selected_step: DEV-012B
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -35,6 +35,7 @@ completed_steps:
 - DEV-012C-REPAIR-05
 - DEV-012C-REPAIR-06
 - DEV-012C-REPAIR-07
+- IMP-001A
 verification:
   planning_handoff:
     status: PASS
@@ -570,16 +571,33 @@ verification:
     repair07_live_deployment: UNVERIFIED
     evidence: docs/live-acceptance-status.md
   imp001a:
-    status: PENDING_CI
+    status: COMPLETE
     scope: state reconciliation, plan and image size measurement only
     baseline_source_sha: 52f800cb13643772492f31e49e542f29b2dfb607
-    evidence: docs/imp-001-image-optimization.md
+    verified_head_sha: 7f7d834f2a603c9fb6408934f4380ecb0bafcfc7
+    verified_merge_sha: f26f7f272de041c28fde3ee35a6d062c360f5109
+    verified_tree_sha: 57be9981da34c184683aef407482a0ab4b7ad286
+    measured_ci_revision: 6393c32f5e308449fbaf2b4f7e8e9c8916203b1b
+    pr_run_ids: [47709313988, 47709313987, 47709314012, 47709313974, 47709314024]
+    push_run_ids: [47709825798, 47709825896, 47709825959, 47709825788, 47709825847]
+    artifact_id: 16012489331
+    report_sha256: b94dee8db8461079dc694e0fcca3ba560d4b06c99b57b4ae40f8fa0732ad242f
+    image_inspect_bytes:
+      api: 1329564197
+      dispatcher: 706176114
+      renderer: 1159877841
+    baseline_repeat_on_main: PASS
+    source_and_security_gates: PASS
+    production_images_changed: false
+    completion_scope: technical baseline only
+    evidence: docs/imp-001a-baseline.md
     live_release_authorized: false
     paid_retry_authorized: false
 next:
-  recommended: IMP-001A
+  recommended: DEV-012B
+  reason: Complete outstanding live acceptance DEV-012B then DEV-012C before IMP-001B; follow existing AT-01 on its original release, never automatically replay.
 execution:
-  next_action: IMP-001A
+  next_action: DEV-012B
 steps:
   DEV-001:
     status: COMPLETE
@@ -732,7 +750,7 @@ steps:
     - DEV-012
 
   IMP-001A:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - DEV-012C-REPAIR-07
   IMP-001B:

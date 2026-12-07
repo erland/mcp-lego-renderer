@@ -30,3 +30,7 @@ JSON och sammanfattning arkiveras i worker/output/deployment/image-size-report.j
 
 ## Källåtkomst och säkerhet
 A ändrar inga Dockerfiler, build-scripts, paketlåsfiler, source-access-baseline eller releasekontroller. B–E måste granska ändrade paket, exakta versioner, notices och källåtkomst innan baseline ändras; aldrig bara godkänna nya hashvärden för att få CI grönt.
+
+
+## Verifierad baseline
+IMP-001A tekniskt COMPLETE efter PR #21 och main CI PASS. Faktiska bytevärden, revisionsbindning, analys och begränsningar finns i [imp-001a-baseline.md](imp-001a-baseline.md). Inga runtimeändringar. IMP-001B inväntar DEV-012C.
