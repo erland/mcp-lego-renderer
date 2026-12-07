@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-002A
-in_progress: IMP-002A
+selected_step: IMP-002B
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -41,6 +41,7 @@ completed_steps:
 - IMP-001C
 - IMP-001D
 - IMP-001E
+- IMP-002A
 verification:
   planning_handoff:
     status: PASS
@@ -868,7 +869,34 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp002a:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_pr: 30
+    verified_head_sha: 0150dba49e39c5192bf3cc6b17f12f0f96bd8463
+    verified_ci_revision: 646b79cbeee731f02bf7764d5e0837a954bbf3d4
+    verified_tree_sha: c8fee65a68b30482f883ab46c621d707ee12621e
+    pr_run_ids: [47830944973, 47830944977, 47830944991, 47830945069, 47830945239]
+    pr_classifier_job_id: 146669362071
+    pr_worker_job_id: 146669361696
+    pr_service_job_id: 146669361378
+    classifier_tests_passed: 22
+    classifier_tests_failed: 0
+    classifier_test_seconds: 0.534
+    observed_candidate: FULL
+    observed_changed_files: 8
+    observed_reason: path_not_allowlisted
+    existing_ci_gates: PASS
+    source_gate: PASS
+    source_fingerprints: 19
+    service_tests_passed: 65
+    webkit_test: PASS
+    preflight_fixtures_passed: 21
+    index_corruption_cases_passed: 17
+    renderer_regression_jobs: 16
+    high_critical_reported: 0
+    implementation_job_seconds: [36, 54, 246, 105, 14]
+    implementation_max_job_seconds: 246
+    implementation_sum_job_seconds: 455
+    time_saving_claimed: false
     scope: advisory classification and measured baseline only
     base_revision: c61e35538d7ff32d6447f50ef52f80d6b4a49778
     baseline: ci/baseline.json
@@ -881,10 +909,10 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
 next:
-  recommended: IMP-002A
-  reason: Owner authorized CI improvement while IMP-001F2 and DEV-012 live acceptance remain blocked; verify advisory classifier and all existing CI before completing A.
+  recommended: IMP-002B
+  reason: IMP-002A verified on PR 30; after merge implement safe fast CI and revision-bound completion evidence. IMP-001F2 and DEV-012 remain blocked pending live acceptance and owner authorization.
 execution:
-  next_action: IMP-002A
+  next_action: IMP-002B
 steps:
   DEV-001:
     status: COMPLETE
@@ -1065,7 +1093,7 @@ steps:
     dependencies:
     - DEV-012C-REPAIR-07
   IMP-002A:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-001E
   IMP-002B:
