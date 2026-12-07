@@ -936,17 +936,62 @@ verification:
     technical_job_seconds: [36, 47, 353, 347, 11]
     technical_max_job_seconds: 353
     technical_sum_job_seconds: 794
-    fast_time_saving_claimed: false
+    fast_time_saving_claimed: true
     base_revision: 39e0c7c3e43c8ea9bd0f22cf52ddacfab6837e35
     scope: revision-bound same-repository full CI reuse
     max_evidence_age_hours: 24
     bootstrap_policy_change: FULL
     live_release_authorized: false
     paid_retry_authorized: false
-    actual_fast_measurement: PENDING_TRUSTED_BASE
+    actual_fast_measurement: PASS
+    fast_acceptance_base: 2af271867d57fb62007136b30377267d928ce711
+    fast_doc_pr: 32
+    fast_doc_head: dcf704ba246c7d47f43582d28fd610eaa9db90c5
+    fast_doc_ci_revision: c094a29a914689bd65080c2b94278a4f5d40c0b1
+    fast_doc_proof_pr: 31
+    fast_doc_proof_head: dab3b40c9accb02fd8b98136262fd8569fc8bbd1
+    fast_doc_proof_merge: 49a8de5c6dc90e77ec7cf1def0edb7a0068c4594
+    fast_doc_run_ids: [47855314082, 47855314229, 47855313923, 47855313920, 47855314106]
+    fast_doc_job_ids: [146754558949, 146754559842, 146754558644, 146756070798, 146754557437]
+    fast_doc_attempts: [1, 1, 1, 2, 1]
+    fast_doc_job_seconds: [7, 11, 22, 20, 8]
+    fast_doc_max_job_seconds: 22
+    fast_doc_sum_job_seconds: 68
+    fast_doc_first_service_job_id: 146754556986
+    fast_doc_first_service_seconds: 98
+    fast_doc_first_service_profile: FULL
+    fast_doc_first_service_reason: evidence_unavailable_or_invalid
+    fast_doc_initial_max_job_seconds: 98
+    fast_doc_initial_sum_job_seconds: 146
+    negative_pr: 33
+    negative_head: b57ed9807035a417b0d7c62ce1423ad6e8bffd12
+    negative_ci_revision: f404e5270f767b55ec5807ce8ccea5138982430c
+    negative_tree_sha: 613a4d63c8fd9f640e97cda75a22275731e0ac68
+    negative_run_ids: [47855354233, 47855354234, 47855354294, 47855354386, 47855354431]
+    negative_job_ids: [146754699416, 146754704518, 146754699494, 146754700895, 146754699797]
+    negative_profile: FULL
+    negative_source_gate: PASS
+    negative_job_seconds: [36, 56, 256, 101, 18]
+    negative_max_job_seconds: 256
+    negative_sum_job_seconds: 467
+    fast_completion_pr: 33
+    fast_completion_head: ec0523ebbf15f24f5e0b1533287c87f3e599de26
+    fast_completion_ci_revision: 35f537e6a7b58a5de3fe378500528dafc8c6539c
+    fast_completion_tree_sha: 89446fc11c36d98db04e6c9c15add12b5d734a30
+    fast_completion_run_ids: [47856631372, 47856631463, 47856631396, 47856631398, 47856631378]
+    fast_completion_job_ids: [146759240950, 146759250084, 146759242719, 146759241812, 146759245158]
+    fast_completion_job_seconds: [5, 13, 20, 23, 9]
+    fast_completion_max_job_seconds: 23
+    fast_completion_sum_job_seconds: 70
+    fast_completion_all_first_attempt: true
+    fast_completion_reused_full_evidence: PASS
+    fast_acceptance_source_fingerprints: 19
+    fast_acceptance_check_names: PASS
+    fast_acceptance_release_workflow_unchanged: true
+    fast_acceptance_test_prs_closed_unmerged: true
 next:
   recommended: IMP-002B
-  reason: Technical implementation and actual full-evidence structure PASS on PR 31; after reviewed merge verify real FAST_DOC and FAST_COMPLETION paths and measured timing. Keep IMP-002B IN_PROGRESS and production readiness blocked.
+  reason: Actual FAST_DOC, negative FULL fallback and FAST_COMPLETION passed on disposable PRs 32 and 33; verify evidence-only PR before canonical completion. Production readiness remains blocked.
 execution:
   next_action: IMP-002B
 steps:
