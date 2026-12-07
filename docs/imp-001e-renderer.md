@@ -7,3 +7,6 @@ Behåll samtliga befintliga tester. CI bygger även en lokal, aldrig publicerad 
 
 ## Mätning och källgrind
 Mät faktisk kandidat mot IMP-001D 1159847830 byte och samma-build referens. Flytta tidigare driftkontroll för renderer till E:s avsiktliga minskningsgrind; oförändrad 1 MiB storleksdrift för API/dispatcher, strikt source/security och samtliga tidigare index-/preflight-gates kvar. Första CI med tidigare source-baseline blockerar godkännande av ändrad Dockerfile/release-build input tills faktisk distributionsevidens granskats. Jämför fulla paket-/source-/notice-inventeringar före uppdaterade Git fingerprints och kör full CI igen. Ingen automatisk hash-acceptans. Ingen merge, release, driftsättning eller Modal. Kvarstående liveacceptans i F.
+
+## First CI repair
+Run 47777007790 built archive-free worker and passed existing isolated CLI regression. New equivalence inventory stopped because at least one dpkg-registered LDView path was not visible as an installed path (nonroot listing). Repair records the entire registered list and explicit missing paths in both images, compares the present file contents, and requires executable LDView. No package or image change; differing registration/missing paths still block completion. Actual missing paths will be recorded from rerun evidence. Full CI required.

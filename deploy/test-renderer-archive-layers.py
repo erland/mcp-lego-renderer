@@ -40,11 +40,17 @@ lib=Path('/opt/ldraw')
 code=Path('/app/renderer')
 package_paths=[Path(s) for s in subprocess.check_output(['dpkg-query','-L','ldview-qt5'],text=True).splitlines()]
 assert package_paths and all(p.is_absolute() for p in package_paths)
-assert all(p.exists() or p.is_symlink() for p in package_paths)
-assert not Path('/tmp/complete.zip').exists() and not Path('/tmp/ldview.deb').exists()
+# dpkg's registered list may contain absent paths (e.g. filtered docs).
+# Compare the complete registration and missing-path set, never silently skip.
+missing=sorted(str(p) for p in package_paths if not (p.exists() or p.is_symlink()))
+present=[p for p in package_paths if p.exists() or p.is_symlink()]
+assert present and any(p.name.lower()=='ldview' and p.is_file() and os.access(p,os.X_OK) for p in present)
+assert not Path('/tmp/complete.zip').exists() and not Path('/tmp/ldview.deb').exists(), 'Archive path remains in runtime'
 print(json.dumps({
  'library':inventory([lib,*lib.rglob('*')]),
- 'ldview':inventory(package_paths),
+ 'ldview':inventory(present),
+ 'ldviewRegisteredPaths':sorted(str(p) for p in package_paths),
+ 'ldviewMissingPaths':missing,
  'rendererCode':inventory([code,*code.rglob('*')]),
  'provenance':digest(Path('/opt/renderer-provenance.json')),
  'packages':subprocess.check_output(['dpkg-query','-W','-f=${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n'],text=True).splitlines()
@@ -141,7 +147,11 @@ def main():
         saved=legacy["Size"]-candidate["Size"]
         assert abs(saved-archive_bytes)<=1024*1024,(saved,archive_bytes)
         a,b=inventory(NEW),inventory(OLD)
-        assert a==b,"Installed library, LDView, source, provenance or package inventory differs"
+        differences=[k for k in a if a[k]!=b.get(k)]
+        assert not differences,("Installed content mismatch",differences,
+                                a["ldviewMissingPaths"],b["ldviewMissingPaths"])
+        print("LDVIEW_REGISTERED_PATHS "+json.dumps({"registered":len(a["ldviewRegisteredPaths"]),
+             "missing":a["ldviewMissingPaths"],"installed":a["ldview"]["entries"]},sort_keys=True))
         assert a["library"]["files"]==37815 and a["library"]["fileBytes"]==548392648
         sp.run([sys.executable,str(ROOT/"tests/worker/linux_regression.py"),
                 str(OUT/"archive-reference-cli"),OLD],check=True,timeout=900)

@@ -764,6 +764,9 @@ verification:
     paid_retry_authorized: false
   imp001e:
     status: PENDING_CI_AND_SOURCE_REVIEW
+    first_ci_run: 47777007790
+    first_ci_failure: LDVIEW_REGISTERED_PATH_INVENTORY
+    repair: compare_explicit_registered_missing_and_present_paths
     source_review_required: true
     baseline_renderer_bytes: 1159847830
     evidence: docs/imp-001e-renderer.md
