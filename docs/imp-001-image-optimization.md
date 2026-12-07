@@ -43,3 +43,6 @@ Technical COMPLETE: [API verification](imp-001c-api.md), 839686718 bytes vs 1329
 
 ## IMP-001D verified
 Technical COMPLETE: [index verification](imp-001d-index.md), API 291804534 bytes vs 839686718 bytes (65.25% reduction). Deterministic 396960-byte index, exact full part/primitive/color equivalence, 21/21 fixture and 17/17 corruption tests, strict source/security gates PASS. Repeat measurement identical. Dispatcher and renderer unchanged. After merge, IMP-001E is next. Remaining live acceptance required at IMP-001F.
+
+## IMP-001E verified
+Technical COMPLETE: [renderer verification](imp-001e-renderer.md), final renderer 1021810527 bytes vs IMP-001D 1159847830 bytes (11.90% reduction), repeat same-build archive saving exactly 138067314 bytes and 9 to 7 layers. Installed content, PNG/PDF raster and text, CSV/JSON, manifests and negative regressions, WebKit and strict source/security gates PASS. API/dispatcher functions unchanged. All measured optimizations B–E technically verified; after merge IMP-001F remains, including final comparative analysis and deferred live acceptance. No production readiness until remaining gates and separate owner decisions.
