@@ -16,7 +16,6 @@ const base={modelId:uuid,idempotencyKey:idempotency,confirmCost:z.literal(true)}
 export const renderShape={...base,view:z.enum(['iso','front','side','top']),width:z.number().int().min(128).max(2048),height:z.number().int().min(128).max(2048),step:z.number().int().min(1).max(200).optional()};
 export const instructionsShape={...base,pageSize:z.literal('A4')};
 const active=['queued','running','needs_recovery'];
-const MODEL_DAYS=90,ARTIFACT_DAYS=30;
 // Backward-compatible export of the historical default, not effective policy.
 export const MAX_DAILY_JOBS=DEFAULT_DAILY_JOBS;
 export const MAX_MODEL_COUNT=100;
@@ -52,10 +51,13 @@ export class Lifecycle{
   }
   async quota(owner:string){
     return owned(this.pool,owner,async c=>{
-      const m=(await c.query("SELECT count(*)::int AS n,coalesce(sum(source_bytes),0)::text AS bytes FROM lego.model_versions WHERE owner_id=$1 AND source_stored AND deleted_at IS NULL",[owner])).rows[0];
+      // Consistent owner snapshot: every upload, deletion and GC uses this lock.
+      await ownerLock(c,owner);
+      const m=(await c.query("SELECT count(*)::int AS n,coalesce(sum(source_bytes) FILTER (WHERE source_stored),0)::text AS bytes FROM lego.model_versions WHERE owner_id=$1 AND deleted_at IS NULL",[owner])).rows[0];
+      const groups=(await c.query('SELECT count(*)::int AS n FROM lego.models WHERE owner_id=$1 AND deleted_at IS NULL',[owner])).rows[0].n;
       const a=(await c.query("SELECT coalesce(sum(bytes),0)::text AS bytes FROM lego.artifacts WHERE owner_id=$1 AND stored",[owner])).rows[0];
       const j=(await c.query("SELECT count(*) FILTER(WHERE created_at>now()-interval '24 hours' AND dispatch_authorized)::int AS daily,count(*) FILTER(WHERE status IN ('queued','running','needs_recovery'))::int AS active FROM lego.jobs WHERE owner_id=$1",[owner])).rows[0];
-      return {models:m.n,sourceBytes:Number(m.bytes),artifactBytes:Number(a.bytes),jobsLast24h:j.daily,activeJobs:j.active,limits:{models:MAX_MODEL_COUNT,sourceBytes:MAX_MODEL_BYTES,artifactBytes:MAX_ARTIFACT_BYTES,physicalBytes:MAX_OWNER_DISK_BYTES,jobsPer24h:this.dailyLimit,activeJobs:1},retentionDays:{models:MODEL_DAYS,artifacts:ARTIFACT_DAYS},admissionEnabled:this.admissionEnabled};
+      return {models:groups,versions:m.n,sourceBytes:Number(m.bytes),artifactBytes:Number(a.bytes),physicalBytes:await this.storage.ownerUsage(owner),jobsLast24h:j.daily,activeJobs:j.active,limits:{models:MAX_MODEL_COUNT,versions:MAX_MODEL_COUNT,sourceBytes:MAX_MODEL_BYTES,artifactBytes:MAX_ARTIFACT_BYTES,physicalBytes:MAX_OWNER_DISK_BYTES,jobsPer24h:this.dailyLimit,activeJobs:1},retentionPolicy:'manual' as const,admissionEnabled:this.admissionEnabled};
     });
   }
   async listJobs(owner:string,cursor?:string,limit=20){
@@ -80,18 +82,26 @@ export class Lifecycle{
     // Verify actual bytes before offering the authenticated download path.
     await this.files.artifactBytes(owner,id);return a;
   }
-  private async deleteModelRows(c:PoolClient,owner:string,id:string,skipActive:boolean){
-    const m=(await c.query('SELECT id,model_id,deleted_at FROM lego.model_versions WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0];
-    if(!m)return null;
-    if(m.deleted_at)return {deleted:true,alreadyDeleted:true};
-    // Reservation/publication/deletion use one owner lock. A terminal job cannot become active; an active job observed here blocks deletion.
+  // Caller holds the owner lock. Only terminal receipts may lose their files.
+  // Never delete a version row referenced by a job: preserve no-replay receipts.
+  private async scrubVersion(c:PoolClient,owner:string,id:string){
     const jobs=(await c.query('SELECT status FROM lego.jobs WHERE owner_id=$1 AND version_id=$2',[owner,id])).rows;
-    if(jobs.some(j=>active.includes(j.status))){if(skipActive)return null;throw new RepoError('JOB_CONFLICT');}
+    if(jobs.some(j=>active.includes(j.status)))throw new RepoError('JOB_CONFLICT');
     await c.query('DELETE FROM lego.artifacts a USING lego.jobs j WHERE a.owner_id=$1 AND j.owner_id=$1 AND j.version_id=$2 AND a.job_id=j.id',[owner,id]);
-    await c.query("UPDATE lego.model_versions SET name='[deleted]',source_stored=false,validation_summary=NULL,comment=NULL,deleted_at=now() WHERE owner_id=$1 AND id=$2",[owner,id]);
-    // Transitional v1 deletion addresses a version. If the last live version
-    // disappears, scrub the logical model too; B2 adds explicit group deletion.
-    await c.query("UPDATE lego.models SET name='[deleted]',description=NULL,deleted_at=now(),updated_at=now() WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND deleted_at IS NULL)",[owner,m.model_id]);
+    await c.query("UPDATE lego.model_versions SET name='[deleted]',source_stored=false,validation_summary=NULL,comment=NULL,deleted_at=now() WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL",[owner,id]);
+  }
+  private async scrubModel(c:PoolClient,owner:string,id:string){
+    await c.query("UPDATE lego.models SET name='[deleted]',description=NULL,deleted_at=now(),updated_at=now() WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL",[owner,id]);
+  }
+  private async deleteVersionRows(c:PoolClient,owner:string,id:string,allowLast:boolean){
+    const v=(await c.query('SELECT model_id,deleted_at FROM lego.model_versions WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0];
+    if(!v)return null;
+    if(v.deleted_at)return {deleted:true,alreadyDeleted:true};
+    const n=(await c.query('SELECT count(*)::int AS n FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND deleted_at IS NULL',[owner,v.model_id])).rows[0].n;
+    if(n===1&&!allowLast)throw new RepoError('JOB_CONFLICT');
+    await this.scrubVersion(c,owner,id);
+    if(n===1)await this.scrubModel(c,owner,v.model_id);
+    else await c.query('UPDATE lego.models SET updated_at=now() WHERE owner_id=$1 AND id=$2',[owner,v.model_id]);
     return {deleted:true,alreadyDeleted:false};
   }
   private async gc(owner:string){
@@ -102,13 +112,42 @@ export class Lifecycle{
       return this.storage.sweep(owner,new Set(refs.map(r=>r.digest)));
     });
   }
-  async deleteModel(owner:string,id:string){
-    checked(uuid,id);
-    const result=await owned(this.pool,owner,async c=>{await ownerLock(c,owner);return this.deleteModelRows(c,owner,id,false);});
+  private async afterDelete<T extends {deleted:boolean}>(owner:string,result:T|null){
     if(!result)return null;
-    // GC runs only after committed metadata removal. If it fails, retention retries.
+    // GC only after committed metadata change. Periodic orphan GC retries.
     const cleanup=await this.gc(owner).then(()=>true,()=>false);
     return {...result,physicalCleanup:cleanup?'complete':'pending'};
+  }
+  // Internal v2 operation: last version may only be removed by whole-model delete.
+  async deleteVersion(owner:string,versionId:string){
+    checked(uuid,versionId);
+    return this.afterDelete(owner,await owned(this.pool,owner,async c=>{
+      await ownerLock(c,owner);
+      return this.deleteVersionRows(c,owner,versionId,false);
+    }));
+  }
+  async deleteLogicalModel(owner:string,modelId:string){
+    checked(uuid,modelId);
+    return this.afterDelete(owner,await owned(this.pool,owner,async c=>{
+      await ownerLock(c,owner);
+      const model=(await c.query('SELECT deleted_at FROM lego.models WHERE owner_id=$1 AND id=$2',[owner,modelId])).rows[0];
+      if(!model)return null;
+      if(model.deleted_at)return {deleted:true,alreadyDeleted:true};
+      const versions=(await c.query('SELECT id FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND deleted_at IS NULL ORDER BY version_number',[owner,modelId])).rows;
+      // A conflict on any version rolls back the complete transaction, before GC.
+      for(const version of versions)await this.scrubVersion(c,owner,version.id);
+      await this.scrubModel(c,owner,modelId);
+      return {deleted:true,alreadyDeleted:false};
+    }));
+  }
+  // Temporary v1 adapter: existing API/portal addresses one upload by version
+  // ID, and must never implicitly delete other versions. Remove in C.
+  async deleteModel(owner:string,id:string){
+    checked(uuid,id);
+    return this.afterDelete(owner,await owned(this.pool,owner,async c=>{
+      await ownerLock(c,owner);
+      return this.deleteVersionRows(c,owner,id,true);
+    }));
   }
   async deleteArtifact(owner:string,id:string){
     checked(uuid,id);
@@ -124,19 +163,9 @@ export class Lifecycle{
     const cleanup=await this.gc(owner).then(()=>true,()=>false);
     return {...result,physicalCleanup:cleanup?'complete':'pending'};
   }
-  async expireOwner(owner:string){
+  async collectOrphans(owner:string){
     checked(uuid,owner);
-    const counts=await owned(this.pool,owner,async c=>{
-      await ownerLock(c,owner);
-      const old=(await c.query("SELECT id FROM lego.model_versions WHERE owner_id=$1 AND deleted_at IS NULL AND created_at<now()-interval '90 days' ORDER BY created_at,id LIMIT 100",[owner])).rows;
-      let models=0;
-      for(const m of old)if(await this.deleteModelRows(c,owner,m.id,true))models++;
-      // Only terminal jobs can lose result bytes. A terminal job never re-enters queue.
-      const a=await c.query("DELETE FROM lego.artifacts a USING lego.jobs j WHERE a.owner_id=$1 AND j.owner_id=$1 AND a.job_id=j.id AND a.created_at<now()-interval '30 days' AND j.status IN ('completed','failed','cancelled')",[owner]);
-      return {models,artifacts:a.rowCount??0};
-    });
-    const removed=await this.gc(owner);
-    return {...counts,removed};
+    return {removed:await this.gc(owner)};
   }
   async sweepBatch(){
     if(this.sweeping)return {owners:0,failed:0};
@@ -146,7 +175,7 @@ export class Lifecycle{
       const page=names.filter(x=>x>this.sweepCursor).slice(0,25);
       if(!page.length){this.sweepCursor='';return {owners:0,failed:0};}
       let failed=0;
-      for(const owner of page){try{await this.expireOwner(owner);}catch{failed++;}this.sweepCursor=owner;}
+      for(const owner of page){try{await this.collectOrphans(owner);}catch{failed++;}this.sweepCursor=owner;}
       return {owners:page.length,failed};
     }finally{this.sweeping=false;}
   }

@@ -49,6 +49,25 @@ export class PrivateStorage{
     }
     return used;
   }
+  // Physical bytes for the authenticated owner only, including staging/orphans.
+  // No directory is created by a read. Caller holds the same owner lock as GC.
+  async ownerUsage(owner:string){
+    valid(owner,'0'.repeat(64));
+    await privateDir(this.root,false);
+    const dir=join(this.root,owner);
+    const exists=await lstat(dir).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+    if(!exists)return 0;
+    await privateDir(dir,false);
+    let used=0;
+    for(const entry of await readdir(dir,{withFileTypes:true})){
+      if(!entry.isFile())throw new FileError('INTEGRITY_FAILED');
+      const info=await lstat(join(dir,entry.name));
+      if(!info.isFile()||info.uid!==process.getuid?.())throw new FileError('INTEGRITY_FAILED');
+      used+=info.size;
+      if(!Number.isSafeInteger(used))throw new FileError('RESOURCE_LIMIT');
+    }
+    return used;
+  }
   // Called only inside the same database owner lock as every production write.
   async owners(){
     await privateDir(this.root);
