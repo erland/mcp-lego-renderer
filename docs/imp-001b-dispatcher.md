@@ -10,3 +10,14 @@ Bygg actual production images, kontrollera paketfrånvaro, SDK/TLS och controlle
 
 ## Käll- och licensgrind
 Den nya exakta inventory-hashen är inte känd före första riktiga build. Behåll tidigare source-access-baseline.json och public-source.py oförändrade initialt, vilket avsiktligt blockerar publiceringsgodkännande tills faktisk kandidat-inventering granskats. Jämför varje ny OS-paket/source/version mot tidigare verifierad distribution, kontrollera nya/ändrade källversioner och notices och behåll Python-/Node-inventory/notice-verifiering. Uppdatera fingerprints först efter konkret granskning av faktiskt CI-evidence; kör därefter full CI igen. Ingen automatisk acceptans av hashvärden eller undantag från HIGH/CRITICAL-grinden. PENDING_CI_AND_SOURCE_REVIEW tills detta är gjort.
+
+## Candidate results – first CI revision
+[DEV-004 run 47758245187](https://github.com/erland/mcp-lego-renderer/actions/runs/47758245187), artifact 16032484086, checkout 33f19c5b469d03b69f9814d4cff87e20fec220b3. Actual build, isolated renderer/transfer, MCP/Compose migration/recovery, nonroot SDK/TLS and offline controller smoke, scan, notices collection and size comparison passed. Source-access gate alone failed as intended on changed exact fingerprint. Previous and candidate evidence archives compared in full; source review in deploy/source-access-review.md. 
+
+| Image | IMP-001A bytes | Candidate bytes | OS package count |
+|---|---:|---:|---:|
+| API | 1329564197 | 1329565409 | 266 |
+| Dispatcher | 706176114 | 357846579 | 113 |
+| Renderer | 1159877841 | 1159877841 | 266 |
+
+Dispatcher saves 348329535 bytes (49.33%); installed OS KiB 462206 -> 126892; RootFS 15 -> 15 layers, distinct across all three 27 -> 29, shared 9 -> 9. API difference 1212 bytes versus historic baseline after intermediate code changes; build/API stages byte-identical to current main, unchanged OS inventory. Renderer exact size unchanged. Layer sharing changes mean sum-of-image savings are not unique physical Coolify-disk savings. Candidate Trivy MEDIUM/LOW dispatcher 157/8, HIGH/CRITICAL 0; npm audit 0. No new packages, versions or license notices; all retained dispatcher notice bytes identical. Full source union 180 unchanged. Source baseline now updated only for reviewed actual inventory and build-file fingerprints; second CI must PASS before COMPLETE. 

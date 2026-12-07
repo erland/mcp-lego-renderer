@@ -623,8 +623,15 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp001b:
-    status: PENDING_CI_AND_SOURCE_REVIEW
-    source_review_required: true
+    status: PENDING_CI
+    source_review_required: false
+    candidate_ci_revision: 33f19c5b469d03b69f9814d4cff87e20fec220b3
+    candidate_ci_run: 47758245187
+    candidate_artifact: 16032484086
+    candidate_dispatcher_bytes: 357846579
+    candidate_os_packages: 113
+    candidate_source_review: PASS_REMOVAL_ONLY
+    source_gate_rerun: REQUIRED
     baseline_dispatcher_bytes: 706176114
     evidence: docs/imp-001b-dispatcher.md
     live_release_authorized: false

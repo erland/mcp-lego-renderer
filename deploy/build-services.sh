@@ -26,9 +26,8 @@ docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:
 # Inspect the actual runtime image, not just its Dockerfile. No credentials or compute.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh lego-dispatch:dev011 -ec '
   test ! -e /opt/ldraw; test ! -e /app/renderer; test ! -e /usr/bin/LDView
-  ! command -v npm
-  ! command -v Xvfb
-  dpkg-query -W -f="\${binary:Package}\\n" > /dev/stdout
+  if command -v npm >/dev/null || command -v Xvfb >/dev/null; then exit 1; fi
+  dpkg-query -W -f="\${binary:Package}\\n"
 ' > "$out/dispatcher-runtime-packages.txt"
 if grep -Ei '^(ldview|libqt[56]|qt[56]|libllvm|mesa|libgl[0-9x]|libegl|libopengl|libglapi|xvfb|xauth|python3-reportlab|python3-pil|poppler|libpoppler)' "$out/dispatcher-runtime-packages.txt"; then
   echo 'Unexpected renderer package in dispatcher' >&2; exit 1
