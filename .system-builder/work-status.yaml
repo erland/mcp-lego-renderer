@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
 selected_step: IMP-002B
-in_progress: null
+in_progress: IMP-002B
 completed_steps:
 - DEV-001
 - DEV-002
@@ -908,9 +908,18 @@ verification:
     plan: docs/imp-002-ci-optimization.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp002b:
+    status: PENDING_CI
+    base_revision: 39e0c7c3e43c8ea9bd0f22cf52ddacfab6837e35
+    scope: revision-bound same-repository full CI reuse
+    max_evidence_age_hours: 24
+    bootstrap_policy_change: FULL
+    live_release_authorized: false
+    paid_retry_authorized: false
+    actual_fast_measurement: PENDING_TRUSTED_BASE
 next:
   recommended: IMP-002B
-  reason: IMP-002A verified on PR 30; after merge implement safe fast CI and revision-bound completion evidence. IMP-001F2 and DEV-012 remain blocked pending live acceptance and owner authorization.
+  reason: Verify full CI and conservative reuse tests; actual fast-profile measurement requires trusted merged policy.
 execution:
   next_action: IMP-002B
 steps:
@@ -1097,7 +1106,7 @@ steps:
     dependencies:
     - IMP-001E
   IMP-002B:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-002A
   IMP-002C:
