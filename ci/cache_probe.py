@@ -223,7 +223,7 @@ def main():
             assert not results["rollback"]["runtimeRunCached"]
             for field in ("architecture","packageSha256","config","tls"):
                 assert rollback[field]==cold[field], ("rollback mismatch",field)
-            results["rollback"]="PASS"
+            results["rollbackCheck"]="PASS"
             results["warmIncludingLocalSaveRestoreSeconds"]=round(
                 results["warm"]["buildSeconds"]+results["archiveSaveSeconds"]+
                 results["archiveRestoreSeconds"],3)
