@@ -42,3 +42,5 @@ DEV-011 har verifierat tre verkliga produktionsimages, lokal Compose/migrationsg
 [Installationsguide för Coolify](docs/installation.md) · [Konfiguration](docs/configuration.md) · [Drift och underhåll](docs/operations.md) · [Releaseberedskap](docs/dev-012a-verification.md)
 
 REPAIR-02: Fastify 5.12.8 och Ubuntu-baserad dispatcher. Verkliga image scans och npm audit utan HIGH/CRITICAL; samtliga fyra workflows PASS. Se [verifieringsresultat](docs/dev-012a-verification.md). Aktuell målbild är publika GHCR-images med [releaseguide och källgrind](docs/private-pilot-release.md), fortsatt ägarbegränsad privat tjänstepilot. Egen kodlicens avvaktar. Coolify hämtar compose.yaml från main, LEGO_VERSION styr val av release. Källåtkomst och säkerhetsskanning måste verifieras före image-push. Inga nya tredjepartskällarkiv skapas; aktuella källreferenser och notices publiceras med varje release. Se [releaser och källmaterial](https://github.com/erland/mcp-lego-renderer/releases). Synlighet ändras av ägaren först efter komplett release.
+
+<!-- Disposable IMP-002B FAST_DOC acceptance fixture; do not merge. -->
