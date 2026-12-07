@@ -49,3 +49,5 @@ Technical COMPLETE: [renderer verification](imp-001e-renderer.md), final rendere
 
 ## IMP-001F – avgränsad teknisk slutverifiering
 F1: [tekniskt releaseunderlag](imp-001f-technical-review.md); F2: [driftsättnings- och acceptansplan](imp-001f-live-plan.md). F1 teknisk CI och dokumentation, F2 ägarauktoriserad release/deployment/liveacceptans. Detta är två moment inom samma steg, inte nya systemfunktioner. IMP-001F/DEV-012B/C/012 får inte markeras COMPLETE innan obligatorisk liveacceptans PASS. Ingen release eller compute i F1.
+
+F1 tekniskt PASS: [verifierat releaseunderlag](imp-001f-technical-review.md), samtliga fem PR #29 CI-flöden inklusive strikt källkodsgrind godkända. F2 återstår; IMP-001F och DEV-012 kvar IN_PROGRESS, produktionsgodkännande blockerat. Inga ändrade releasekrav.

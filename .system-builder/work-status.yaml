@@ -824,7 +824,24 @@ verification:
     paid_retry_authorized: false
   imp001f:
     status: IN_PROGRESS
-    technical_phase: MAIN_VERIFIED_PR_CI_REQUIRED
+    technical_phase: PASS
+    technical_scope: F1_ONLY
+    verified_pr: 29
+    verified_head_sha: fe1c01d05b88f9988355783f2c47275d1a6af0d2
+    verified_ci_revision: a7ce0bd18373d673817b783b2cf1bb3019e387d0
+    verified_tree_sha: 8afd6d90dc1b599628b42fd2cda3cc7f77d994a5
+    pr_run_ids: [47811891132, 47811891189, 47811891227, 47811891265, 47811891122]
+    pr_worker_job_id: 146604138533
+    pr_service_job_id: 146604139091
+    pr_artifact_id: 16056896039
+    pr_artifact_reported_zip_sha256: eac1362d1e836fd626e5def14d168f77c655f4a54586db4bf11f4bffe56b7524
+    pr_source_gate: PASS
+    pr_source_fingerprints: 19
+    pr_image_size_repeat: PASS_EXACT_SIZE
+    pr_preflight_fixtures_passed: 21
+    pr_index_corruption_cases_passed: 17
+    pr_renderer_regression_jobs: 16
+    pr_same_build_archive_saved_bytes: 138067314
     main_revision: d495bf533e765341c42dfc8b7962a47926ee8cd4
     main_tree: 592c7adab5be7d28edb23d77d7a10ddfe341ab18
     main_run_ids: [47804550235, 47804550126, 47804550084, 47804550278, 47804550228]
@@ -852,7 +869,7 @@ verification:
     paid_retry_authorized: false
 next:
   recommended: IMP-001F
-  reason: Technical report and live plan prepared from actual main; verify PR CI including source gate, then await separate owner release/deployment/compute decisions for F2.
+  reason: F1 technical verification PASS on PR 29; after merge await separate owner release, deployment and compute authorization for F2. Remaining mandatory live acceptance and production readiness remain blocked.
 execution:
   next_action: IMP-001F
 steps:
