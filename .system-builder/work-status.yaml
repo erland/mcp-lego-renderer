@@ -1048,13 +1048,33 @@ verification:
     status: PENDING_CI
     scope: isolated BuildKit dependency-stage experiment before adoption
     base_revision: 629d13a95c11e5c71df82c68c957fa4a16db4fa8
-    cold_warm_invalidation_rollback: PENDING_ACTUAL_CI
-    shared_cache_adoption: NOT_APPROVED
+    cold_warm_invalidation_rollback: PASS
+    shared_cache_adoption: NOT_ADOPTED_MEASURED_TRADEOFF
+    experiment_pr: 39
+    experiment_head_sha: 7d2cee7ae5c324963f74a3d2af84c7c08b704a5b
+    experiment_ci_revision: 49dff003aa361032258b21dcc29ea7ae5a70f94e
+    experiment_tree_sha: 42a2cd4c7693ebf93e1ec2045a500d7f59bec13b
+    experiment_run_id: 47886283113
+    experiment_job_id: 146864327320
+    experiment_artifact_id: 16088973119
+    experiment_archive_bytes: 46305280
+    experiment_cold_seconds: 21.382
+    experiment_warm_seconds: 2.060
+    experiment_local_save_restore_seconds: 0.100
+    experiment_warm_total_seconds: 2.160
+    experiment_invalidation_seconds: 18.072
+    experiment_rollback_seconds: 20.836
+    experiment_tamper_scope_rejection: PASS
+    experiment_cold_warm_equivalence: PASS
+    cross_runner_transfer: NOT_MEASURED_NOT_ADOPTED
+    existing_dependency_cache: RETAINED
+    production_ci_cache_changes: NONE
+    service_apt_bottleneck: CONFIRMED
     live_release_authorized: false
     paid_retry_authorized: false
 next:
   recommended: IMP-002D
-  reason: Measure isolated BuildKit cache including export/restore and compare net benefit before adoption. Live acceptance remains blocked.
+  reason: Isolated cache experiment PASS; retain existing cache and decline shared cache adoption. Verify evidence-only revision before completion. Live acceptance remains blocked.
 execution:
   next_action: IMP-002D
 steps:
