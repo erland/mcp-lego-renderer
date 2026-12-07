@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001C
-in_progress: null
+in_progress: CHANGE-001C
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1167,9 +1167,25 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  change001c:
+    status: IN_PROGRESS
+    substep: C1
+    substep_status: PENDING_CI
+    scope: logical model and version MCP operations, explicit versionId job input
+    baseline_main: 85399cf56efea7ffff68ed40e0d6d163cb613fcd
+    baseline_tree: 68ceeaa56a111f1792e7c0ba39bd025d333fa7f7
+    c2: PENDING
+    signed_download_contract: PENDING_C2
+    job_artifact_provenance_filters: PENDING_C2
+    internal_portal_bridge: TEMPORARY_NO_RELEASE
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001C
-  reason: B1 and B2 verified complete; proceed with MCP v2. No production reset, release or compute. F2 remains blocked.
+  reason: C1 pending full CI; C2 completes job/artifact provenance and filtering, version download route and signed capability v2. No interim release. F2 remains blocked.
 execution:
   next_action: CHANGE-001C
 steps:
@@ -1382,7 +1398,7 @@ steps:
     dependencies:
     - CHANGE-001A
   CHANGE-001C:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-001B
   CHANGE-001D:

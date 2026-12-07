@@ -206,6 +206,13 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal((await tool(who,'lego_queue_instructions',request)).data.id,j.id);
   assert.equal((await dispatcher.once()).state,'idle');
   assert.equal((await tool(who,'lego_get_quota',{})).data.sourceBytes,0);
+  // Preserve positive browser-form deletion coverage while the old portal
+  // is still in use. The form addresses an exact version, not a group.
+  const portalFixture=await tool(who,'lego_create_model',{name:'Portal delete fixture',text:source.toString('utf8')});
+  assert.equal(portalFixture.error,false);
+  assert.equal((await post('/portal/delete-model',{csrf,id:portalFixture.data.versionId,confirmDelete:'yes'},{cookie:who.cookie,origin})).status,303);
+  assert.equal((await tool(who,'lego_get_model',{modelId:portalFixture.data.modelId})).data.code,'NOT_FOUND');
+  assert.equal((await tool(who,'lego_get_quota',{})).data.sourceBytes,0);
   assert.equal(creates,2);
   await writeFile(process.env.TEST_DISPATCH_REPORT,JSON.stringify({status:'PASS',mcpPortal:true,ownerDeletion:true,noReplayAfterDeletion:true,accountRevisionBinding:true,sourceSha256:sha256(source),release,creates,terminations,artifacts:output,step:{sha256:img.meta.sha256,width:img.meta.width,height:img.meta.height}},null,2)+'\n');
 });

@@ -90,7 +90,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
   await t.test('three input transports preserve exact bytes and preflight; invalid input never creates jobs',async()=>{
     models=[];
     for(const input of [{text:source.toString('utf8')},{base64:source.toString('base64')},{file:{file_id:'fixture-file',download_url:'https://files.example.com/model?signed=secret-test-value',file_name:'../../untrusted.mpd',mime_type:'application/octet-stream'}}]){
-      const r=await upload(a,{name:'Fixture',...input});
+      const r=await upload(a,{name:'Fixture',description:'Original fixture',comment:'Initial version',...input});
       assert.equal(r.error,false,r.raw);assert.equal(r.data.sourceSha256,sha256(source));assert.equal(r.data.sourceBytes,source.length);
       assert.equal(r.data.parts,4);assert.equal(r.data.steps,5);assert.equal(r.data.hasSequence,true);
       assert.ok(!r.raw.includes('secret-test-value'));models.push(r.data);
@@ -147,6 +147,8 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.equal((await tool(a,'lego_list_versions',{modelId:first.modelId,cursor:listed.nextCursor})).data.versions[0].versionId,first.versionId);
     const m=(await tool(a,'lego_get_model',{modelId:first.modelId})).data;
     assert.equal(m.latestVersionId,up.data.versionId);assert.equal(m.versionCount,2);
+    assert.equal(m.description,'Original fixture');
+    assert.equal((await tool(a,'lego_get_version',{versionId:first.versionId})).data.comment,'Initial version');
     assert.equal((await tool(a,'lego_get_version',{versionId:up.data.versionId})).data.comment,'second');
     assert.equal((await tool(a,'lego_rename_model',{modelId:first.modelId,name:'Renamed fixture',description:'private model'})).data.name,'Renamed fixture');
     assert.equal((await tool(a,'lego_get_model',{modelId:first.modelId})).data.description,'private model');
