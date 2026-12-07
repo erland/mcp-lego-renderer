@@ -1,9 +1,9 @@
 schema_version: 1
 project: mcp-lego-renderer
-mode: IMPROVE
+mode: CHANGE
 status: in_progress
-selected_step: IMP-001F
-in_progress: IMP-001F
+selected_step: CHANGE-001B
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -46,6 +46,7 @@ completed_steps:
 - IMP-002C
 - IMP-002D
 - IMP-002E
+- CHANGE-001A
 verification:
   planning_handoff:
     status: PASS
@@ -1100,11 +1101,30 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
     evidence: docs/imp-002-ci-optimization.md
+  change001a:
+    status: COMPLETE
+    scope: planning and document consistency only
+    base_main_revision: f25c3a5a32701c43192fd58a614d6b9ae1114341
+    base_tree_sha: 861d49077466d7be718154480982291c83db32de
+    owner_scope_decision_date: '2026-12-07'
+    requirements: [FR-019, FR-020, FR-021, FR-022, FR-023, FR-024, FR-025, NFR-008]
+    acceptance: [AC-012, AC-013, AC-014, AC-015, AC-016, AC-017]
+    planning_review: PASS
+    implementation: NOT_STARTED
+    ci_baseline_at_planning: SERVICE_RETRY_STARTUP_FAILURE_MAIN_PENDING
+    existing_data_compatibility: NOT_REQUIRED
+    model_mcp_contract: V2_BREAKING_CHANGE
+    retention_target: MANUAL_WITH_EXISTING_QUOTAS
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
-  recommended: IMP-001F
-  reason: IMP-002 A-E complete in owner-approved reduced scope; return to F2 G0 after merge, awaiting separate release, deployment and compute authorization. Remaining mandatory live acceptance and production readiness remain blocked.
+  recommended: CHANGE-001B
+  reason: After green CI baseline and merged planning PR, implement version-domain data model; F2 paused until CHANGE-001G. Repair CI blocker first if still present. No actual reset, release, deployment or compute authorization.
 execution:
-  next_action: IMP-001F
+  next_action: CHANGE-001B
 steps:
   DEV-001:
     status: COMPLETE
@@ -1280,6 +1300,7 @@ steps:
     status: IN_PROGRESS
     dependencies:
     - IMP-001E
+    - CHANGE-001G
   DEV-012C-QUOTA-01:
     status: COMPLETE
     dependencies:
@@ -1304,3 +1325,32 @@ steps:
     status: COMPLETE
     dependencies:
     - IMP-002D
+
+  CHANGE-001A:
+    status: COMPLETE
+    dependencies:
+    - IMP-002E
+  CHANGE-001B:
+    status: PENDING
+    dependencies:
+    - CHANGE-001A
+  CHANGE-001C:
+    status: PENDING
+    dependencies:
+    - CHANGE-001B
+  CHANGE-001D:
+    status: PENDING
+    dependencies:
+    - CHANGE-001C
+  CHANGE-001E:
+    status: PENDING
+    dependencies:
+    - CHANGE-001D
+  CHANGE-001F:
+    status: PENDING
+    dependencies:
+    - CHANGE-001E
+  CHANGE-001G:
+    status: PENDING
+    dependencies:
+    - CHANGE-001F

@@ -1,5 +1,7 @@
 # IMP-001F2 – kontrollerad pilotuppgradering och återstående liveacceptans
 
+> CHANGE-001A (2026-12-07): F2 pausas tills CHANGE-001G verifierats/mergats. Planen nedan är historisk v1-baslinje, inte godkännande av körning. Före G0 uppdatera ID/verktyg, fixtures och retention till v2. Godkänd möjlighet till avgränsad reset ersätter kravet på att gamla testmodeller/artefakter överlever cutover, inte backup/restore, provider-cleanup, owner, hash, kvoter, no-replay, release-/livegates eller separat operatörsbeslut. Verifiera nya disponibla versionsbundna fixtures och otillgängliga gamla ID:n efter reset. G3/AT-07 ersätter 90/30 dagar med manual retention + samma kvoter. Lägg AC-012–017 till testmatris i G. Ingen faktisk rensning/release auktoriserad i A.
+
 Status PENDING_OWNER_AUTHORIZATION. Plan, inte utförda åtgärder. Ingen automatisk release, deployment, dataradering eller Modal. Bevara samtliga AC-001–011. DEV-012B/C och DEV-012 får inte slutföras innan deras done-kriterier är uppfyllda. DEV-013 (riktig Modellbyggare-export/Studio-jämförelse, AC-010) kvar som separat steg; den syntetiska 100-delsmodellen bevisar inte den integrationen.
 
 ## G0 – ägarbeslut före publicering

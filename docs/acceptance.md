@@ -13,6 +13,13 @@
 | AC-010 | Riktig builder-MPD (~100 delar), bild överensstämmer visuellt med Studio. Bygginstruktion endast med faktisk validerad byggsekvens. | FR-003–005 |
 | AC-011 | Kvot, radering, staging cleanup och recovery fungerar. | FR-010–011 |
 
+| AC-012 | Två modeller med samma namn; v1/v2/v3 och samtidiga uploads, unika monotona nummer, exakt bytes/hash, gamla versioner oförändrade, raderade nummer återanvänds inte, misslyckad upload ingen tom modell. Två ägare, RLS/FK och DB-rollprofiler. | FR-019–020, NFR-001 |
+| AC-013 | Verklig MCP/HTTP/DB: create/upload/list/get/version/source, text/base64/native med oförändrade gränser och SSRF; scopes, okänt/främmande ID 404/NOT_FOUND; generera endast explicit version, job/hash/idempotens och artefakter i rätt version; ingen compute vid läsning. | FR-001–002, FR-020–021 |
+| AC-014 | Modellbibliotek, hela bibliotekets sökning/sortering, paginering, explicit version, senaste fil per typ, äldre jobb, tomma/fel/active/needs_recovery tillstånd; två versioner med likadana filnamn, gammal PDF inte aktuell för ny version; mobil/iPad/desktop, tangentbord och mörkt läge. | FR-014, FR-022, NFR-008 |
+| AC-015 | Verklig WebKit/HTTP: verifierad PNG/PDF preview, escaped bounded CSV/JSON/original, byte-exakt download, owner/session, signed expiry/revocation, fel hash/raderad/okänd, fasta MIME, no-store och CSP; ingen Modal, extern resurs eller oavsiktlig signering. | FR-006, FR-015–016, FR-023, NFR-001 |
+| AC-016 | Kvoter för grupper/versioner/source/artifact/fysisk disk, explicit delete med aktiva/osäkra jobb blockerade, last-version-regel, nummer ej återanvända, kvot återfås, dedup/GC och receipts utan replay; avsedda filer kvar efter tidigare 30/90 dagar. | FR-010–011, FR-019, FR-024 |
+| AC-017 | Fresh DB och tom legacy-domän prefixupgrade med checksum/rollbindning och auth/settings/Modal bevarade; populär legacy-domän nekas utan explicit offline-reset, isolerad verifierad reset/restore/rollback med syntetiska data, inga blandade versioner eller providerreplay. Release/live separat. | FR-025, NFR-001, NFR-004 |
+
 CI utan live credentials måste köra verklig lokal Linux rendering. Auth/Modal simulering rapporteras som test, inte live. DEV-012 är obligatorisk live-gate för produktionsrelease; utgifter kräver separat uttryckligt godkännande.
 
 Privat pilot: DEV-012B-REPAIR kräver verifierad ägarrelease och manuell retry för befintlig tag, exakt källrevision, inert bootstrap och privat/negativ registry-grind i CI. DEV-012B kräver faktisk ägarbekräftad privat GHCR-ACL, autentiserad pull och anonym nekad åtkomst, endast eget Google-konto, inga Modal-jobb. Fullständig extern distribution och DEV-012C Modal-import kvarstår separat.
@@ -26,3 +33,6 @@ DEV-012B-REPAIR public images: faktisk källinventering (Ubuntu signed source/ve
 
 ## Aktuell liveacceptans
 Historiska privata GHCR-krav ovan är ersatta av beslutet om publika versionerade images i ADR-009; tjänsten förblir privat. Faktisk status och kvarstående manuella/live-gates finns i [live-acceptance-status.md](live-acceptance-status.md). Teknisk CI PASS ersätter inte dessa. Ägarbeslut 2026-12-07: IMP-001B–E får implementeras med full teknisk CI före kvarstående liveacceptans. Slutför DEV-012B/C och optimerad live-regression i IMP-001F före produktionsgodkännande. Inga säkerhets-, licens- eller publiceringsgrindar upphävs; release, driftsättning och compute kräver separat ägarbeslut.
+
+## CHANGE-001 – acceptans
+AC-012–017 tillkommer, relevanta AC-001–011 behålls. Äldre livebevis gäller exakt historisk version, inte automatiskt PASS för v2. Testa verklig DB/HTTP/MCP/WebKit/Docker. Ingen release eller betald Modal i A–G. Resetbeslut upphäver inte backup/restore, isolering, provider-cleanup, no-replay, kvoter eller live-gates. F2 efter G: nya disponibla v2-fixtures efter separat reset/release/deploybeslut, verifiera att gamla v1-ID:n avsiktligt är otillgängliga. DEV-013 separat. Se change-001-model-library.md.

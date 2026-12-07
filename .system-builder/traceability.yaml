@@ -119,3 +119,28 @@ requirements:
   NFR-006:
     steps: [DEV-012C-REPAIR-05, DEV-012C-REPAIR-07, IMP-001A]
     acceptance: [AC-008, AC-009]
+
+  FR-019:
+    steps: [CHANGE-001B, CHANGE-001C, CHANGE-001E]
+    acceptance: [AC-012, AC-013, AC-016]
+  FR-020:
+    steps: [CHANGE-001B, CHANGE-001C, CHANGE-001E, CHANGE-001G]
+    acceptance: [AC-012, AC-013, AC-014]
+  FR-021:
+    steps: [CHANGE-001C, CHANGE-001D, CHANGE-001E, CHANGE-001F]
+    acceptance: [AC-013, AC-014, AC-016]
+  FR-022:
+    steps: [CHANGE-001D, CHANGE-001E, CHANGE-001G]
+    acceptance: [AC-014]
+  FR-023:
+    steps: [CHANGE-001F, CHANGE-001G]
+    acceptance: [AC-015]
+  FR-024:
+    steps: [CHANGE-001B, CHANGE-001F, CHANGE-001G]
+    acceptance: [AC-016]
+  FR-025:
+    steps: [CHANGE-001B, CHANGE-001G]
+    acceptance: [AC-017, AC-009]
+  NFR-008:
+    steps: [CHANGE-001D, CHANGE-001E, CHANGE-001F, CHANGE-001G]
+    acceptance: [AC-014, AC-015]

@@ -1,7 +1,7 @@
 # Funktionsspecifikation — målbild
 
 ## Syfte
-Ta emot redan konstruerade LEGO-modeller (LDraw) och leverera korrekta renderade illustrationer samt bygganvisningar. Användbart oberoende av LEGO Modellbyggaren, som fortsätter äga konstruktion och byggsekvens.
+Ta emot redan konstruerade LEGO-modeller (LDraw), förvalta ett privat versionshanterat modellbibliotek och leverera korrekta renderade illustrationer samt bygganvisningar för exakt vald modellversion. Användbart oberoende av LEGO Modellbyggaren, som fortsätter äga konstruktion och byggsekvens.
 
 ## Aktörer
 - MCP-klient/LEGO Modellbyggaren: överför modell, begär jobb, läser resultat.
@@ -21,14 +21,22 @@ Ta emot redan konstruerade LEGO-modeller (LDraw) och leverera korrekta renderade
 | FR-008 | Must | Använd personliga Modal-konton med kryptering och separat autentiserad inställningssida; inga nycklar i MCP. |
 | FR-009 | Must | Köa uttryckligen beställda jobb, visa status, resultat och säkra fel; hämtning/validering startar inga renderingsjobb. |
 | FR-010 | Must | Isolera användare, begränsa resursåtgång, hantera avbrott och undvik automatiska omkörningar med möjlig dubbeldebitering. |
-| FR-011 | Must | Ge användaren möjlighet att ladda ned och radera privata modeller/resultat enligt dokumenterad retention. |
+| FR-011 | Must | Ge användaren möjlighet att ladda ned och uttryckligen radera privata modeller, modellversioner och resultat enligt FR-024. |
 | FR-012 | Should | Rendera valt byggsteg, flera standardvyer, illustrerad dellista. |
 | FR-013 | Could | Fotorealistisk Blender-rendering, interaktiv HTML, GLB. |
 | FR-014 | Should | Responsiv privat webbportal med återgång till exakt begärd fil efter Google-inloggning. |
-| FR-015 | Must | Återläsa ägarens verifierade originalmodell direkt som exakt UTF-8 via MCP upp till 64 KiB; större via privat nedladdning. |
+| FR-015 | Must | Återläsa ägarens verifierade original för exakt version direkt som exakt UTF-8 via MCP upp till 64 KiB; större via privat nedladdning. |
 | FR-016 | Must | På uttrycklig begäran utfärda en högst 10 minuter giltig signerad nedladdningslänk för en egen modell eller artefakt, utan separat browser-login; kontrollera fortsatt aktiv OAuth-grant och filintegritet vid hämtning. |
 
 | FR-017 | Must | Säkerställ konfigurerad Modal-app (skapa vid behov) före ny uttryckligen godkänd jobbreservation och vid dispatch; separat read-only kontroll och explicit provisionering utan compute. Säker fasdiagnostik och oförändrat no-replay-skydd. |
+
+| FR-019 | Must | Logisk privat modell med första immutable version; explicit ny version, monotont nummer, originalhash och valfri kommentar. Ingen namnmatchning eller överskrivning. |
+| FR-020 | Must | Jobb binds till exakt versionId och originalhash, resultat till jobb och version. Aldrig äldre versions filer som aktuella, aldrig automatisk generering vid läsning eller upload. |
+| FR-021 | Must | MCP och privat portal stöder skapa/lista/läsa modell/version, versionsspecifik hämtning, explicit kostnadsgodkänd generering och bekräftad radering. |
+| FR-022 | Must | Modellbibliotek med sökning över hela biblioteket, sortering, kort/lista, versionsväljare, senaste tillgängliga filer inom vald version och jobbgrupperad historik. |
+| FR-023 | Should | Visa lagrad helmodell-PNG, öppna verifierad PNG/PDF, avgränsad läsbar CSV/JSON/originaltext och verifierad nedladdning. |
+| FR-024 | Must | Behåll modeller, versioner och resultat tills explicit radering; behåll kvoter och orphan/staging-GC. Visa modell-/versionsantal och logiska/fysiska bytes. |
+| FR-025 | Must | Kontrollerad inkompatibel upgrade med explicit offline-reset av modell-/jobb-/artefaktdomän, bevarad auth/settings/Modal/rollbindning, fail-closed migrering och backup/restore. Ingen automatisk produktionsrensning. |
 
 ## Regler
 - Utan användbar STEP/ROTSTEP-sekvens (flera verkliga steg) kan modellen renderas, men ingen flerstegsinstruktion får presenteras som komplett. Returnera `BUILD_SEQUENCE_REQUIRED`. En uttryckligt avsedd enstegsmodell kan senare stödjas efter särskild produktregel.
@@ -48,3 +56,8 @@ NFR-006: övervakning via jobb-ID, fas, varaktighet, sanitiserad felkod; inga UR
 NFR-007: initialt privat pilot, ingen permanent publik delning, inga generella 3D-arbetsytor. Explicit utfärdad kortlivad bearer-länk enligt FR-016 är enda avgränsade undantaget; behandla länken som en hemlighet.
 
 FR-018 (Must): Överför exakt original och verifierade resultat via avgränsad binär transport i betrodd sandbox-helper; inga modellbytes i kommandoradsargument, loggar eller miljö. Kontrollera storlek och SHA-256 innan render respektive lagring; fel får inte ge omkörning eller publicering av delresultat.
+
+NFR-008: responsiv, tangentbordsanvändbar serverrenderad portal med fokusmarkering, semantiska etiketter, status inte enbart färg, light/dark och bounded metadata/filvisning. Inga externa frontendresurser, automatiska jobb eller nya Modal-anrop vid navigation.
+
+## CHANGE-001 – målbild, ej implementerad i A
+Ägarbeslut 2026-12-07: linjär versionshistorik och modellcentrerad portal, inkompatibelt modell-/MCP-kontrakt tillåtet; gamla modeller/resultat får planeras för rensning vid separat godkänd cutover. [Förändringsspecifikation](change-001-model-library.md), [MCP-målkontrakt](interface-contract.md), AC-012–017. Nya krav är styrande målbild från A; v1-implementation fram till B–G. Ingen faktisk radering, kostnadsauktorisation eller liveacceptansdispens.
