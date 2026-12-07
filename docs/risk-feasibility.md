@@ -11,5 +11,16 @@
 | ChatGPT visar inte faktiska image blocks eller filvärden | Hög | real client acceptance med små PNG och native fil; text och autentiserad webblänk fallback |
 | Licens/attribution | Medel | granska LDraw library metadata/licens och renderers distribution; käll-ZIP saknar identifierad LICENSE |
 | Stor PDF/CPU-tid | Medel | mät baseline på ~100 delar, cap output/steps, återanvänd part thumbnails, cache per ägare/job |
-| Överdesign genom hela Blender Workspace | Medel | ingen projekt-/revision-/modellredigering, selektiv återanvändning |
+| Överdesign genom hela Blender Workspace | Medel | Linjär immutable historik enligt CHANGE-001, ingen CAD-redigering, branching/merge eller generell workspace |
 | Auth/deployment regressions | Hög | riktiga HTTP/OAuth tests, separat DB, live login före release |
+
+## CHANGE-001 – risker
+| Risk | Prioritet | Åtgärd |
+|---|---|---|
+| Fel version eller ägare | Hög | Komposit-FK, RLS, explicit versionId, transaktions-/cross-owner-test AC-012/013 |
+| Oavsiktlig destruktiv upgrade | Hög | Migration stoppar på legacy rows; separat explicit offline-reset, backup/restore, disponibel CI AC-017 |
+| Gamla jobb/länkar efter reset/restore | Hög | Admission/dispatch av, provider-cleanup, no-replay, nya UUID, v2 capabilityversion, restore-fence |
+| Diskfyllnad utan TTL | Hög | Befintliga kvoter/reserv, bounded versionsantal, explicit delete och orphan-GC AC-016 |
+| Preview XSS/läckage/dyr läsning | Hög | Owner, hash/type/size, CSP, escaped text, bounded query/read AC-015 |
+| Äldre resultat visas som aktuell version | Hög | Versionbegränsad latest query, provenance/placeholder AC-014 |
+| F2 skjuts upp | Medel | Avgränsade steg, återuppta obligatorisk live-gate efter G |

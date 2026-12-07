@@ -1,4 +1,8 @@
-# MCP-kontrakt (föreslaget, v1)
+# MCP-kontrakt
+
+V2-målbild för CHANGE-001 nedan, ej implementerad i A. Historiska v1-avsnitt gäller implementation tills B–G verifierats, därefter ersatta avseende modellidentitet, modellverktyg, retention och download kind. OAuth, renderings- och säkerhetskontrakt kvar. Ingen v1-kompatibilitet krävs.
+
+## V1 – historiskt kontrakt
 Scope-namn: `lego:read`, `lego:write`. Separat OAuth-resurs `/mcp`. Använd serverhärledd ägare, aldrig owner i arguments. Jobbverktyg märks muterande; fetch/status read-only.
 
 | Verktyg | In | Ut |
@@ -66,3 +70,34 @@ Ersätter kravet på befintlig app i REPAIR-01. `lego_ensure_modal_app({confirmC
 ## DEV-012C-REPAIR-03 – transport
 
 Extern MCP-kontrakt oförändrat. Intern fast `renderer.modal_io receive` tar binär stdin (1–8 MiB max, fil 0600, exklusiv), `input` verifierar och förseglar, `read <allowlisted artifact filename>` returnerar binär stdout med filgränser. Inga modellbytes i argv. Dispatcher använder SDK:s publika exec binary stdin/stdout i stället för filesystem.writeBytes/readBytes; filbytes, namn, manifest och hash kontrolleras som tidigare. Nya loggfaser `model_write`, `model_verify`, `artifact_read`; `MODEL_TRANSFER_FAILED`, `INTEGRITY_FAILED`, `ARTIFACT_COLLECTION_FAILED` kvar. Ingen automatisk retry; cleanup alltid.
+
+## CHANGE-001 – MCP v2 målkontrakt
+Alla ID UUID; modelId=logisk modell, versionId=immutable original, jobId/artifactId oförändrade begrepp. Serverhärledd owner, befintliga lego:read/write och read+write policy för mutationer. Strict schema, exakt en input text/base64/native, tidigare gränser/SSRF. Bounded limit 1–100, stabil cursor per sort/filter.
+
+| Verktyg | Input (princip) | Resultat |
+|---|---|---|
+| lego_create_model | name, description?, comment?, exakt en input | modelId, versionId, versionNumber=1, hash/bytes/validation/parts/steps/hasSequence/downloadPath |
+| lego_list_models | query?, sort?, cursor?, limit? | Logiska modeller, latestVersionId/number, versionCount, activityAt, nextCursor |
+| lego_get_model | modelId | Modellmetadata och aktuell versionsmetadata, inga bytes |
+| lego_rename_model | modelId, name, description? | Uppdaterad modellmetadata, oförändrade versioner |
+| lego_upload_version | modelId, comment?, exakt en input | Exakt skapad version, hash/validation/downloadPath |
+| lego_list_versions | modelId, cursor?, limit? | Versioner senaste först |
+| lego_get_version | versionId | modelId/versionId/number/comment, validation/hash/bytes/downloadPath |
+| lego_get_version_source | versionId | Exakt verifierad UTF-8 max 64 KiB, BOM/radslut bevarade |
+| lego_queue_render | versionId, view, width, height, step?, idempotencyKey, confirmCost=true | jobId, versionId, status |
+| lego_queue_instructions | versionId, pageSize=A4, idempotencyKey, confirmCost=true | jobId, versionId, status |
+| lego_list_jobs | modelId? eller versionId?, cursor?, limit? | Version, options, status, safeError, tider |
+| lego_get_job | jobId | modelId/versionId, originalhash, status/options, artifactIds |
+| lego_list_artifacts | versionId? eller jobId?, cursor?, limit? | jobId/versionId, type, bytes/hash, availability/downloadPath |
+| lego_get_artifact / lego_get_render_image / lego_get_instructions_pdf | artifactId | Befintlig funktion och exakt version/job-proveniens |
+| lego_get_download_link | kind=version/artifact, id | Explicit kortlivad länk, max 600 s, grant/owner/hash-kontroll |
+| lego_get_quota | — | models, versions, sourceBytes, artifactBytes, physicalBytes, jobb/limits, retentionPolicy=manual |
+| lego_delete_artifact | artifactId, confirmDelete=true | Radera exakt resultat; skydda active/uncertain |
+| lego_delete_version | versionId, confirmDelete=true | Radera version/resultat; sista version kräver delete_model |
+| lego_delete_model | modelId, confirmDelete=true | Hela modellen med versioner/resultat, atomiskt blockerad om någon active/uncertain |
+| lego_cancel_job | jobId | Oförändrad cancellation/no-replay |
+| lego_check_renderer / lego_modal_status / lego_check_modal_app / lego_ensure_modal_app | Befintliga inputs/scopes | Oförändrade roller/kostnadsregler |
+
+lego_upload_model och lego_get_model_source ersätts; gamla ID:n är inte alias. Queue accepterar explicit versionId, aldrig modelId/implicit latest. Slutliga schema-/fältval låses i C mot faktisk implementation. NOT_FOUND för okänd/främmande/raderad, INVALID_INPUT för fel schema, RESOURCE_LIMIT vid kvot, JOB_CONFLICT vid aktivt/osäkert jobb/sista version; övriga safe codes kvar. Idempotency binder owner/version/hash/kind/options och release/account enligt befintligt kontrakt.
+
+Browser: /portal (Models), /portal/models/:modelId?version=UUID, /portal/jobs, /download/version/:versionId och /download/artifact/:artifactId (attachment), /preview/artifact/:artifactId (tillåten PNG/PDF inline eller escaped view), avgränsad originaltextvy. Strikt login-resume allowlist med exakta lokala UUID-routes, återvalidering och loopskydd. /download/signed kvar med ändrat kind och ny payloadversion som avvisar gamla länkar. Cookie-baserad preview; aldrig signerad token i thumbnail/rutinlistning. Exakt MIME, no-store/nosniff, owner/hash/length, CSP hash/no script, img-src self endast vid behov. Download fallback. POST exact Origin/CSRF, explicita cost/delete-bekräftelser, inga GET-mutationer.

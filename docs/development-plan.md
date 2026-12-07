@@ -96,7 +96,7 @@ Oförändrat MCP-kontrakt och funktion. Se [avgränsning, verifiering och done-k
 - IMP-001C: lättviktigt API med hela låsta LDraw-biblioteket; beroende B.
 - IMP-001D: kompakt, versionsbundet valideringsindex med ekvivalenstest; beroende C.
 - IMP-001E: eliminera arkivlager i renderer; beroende D.
-- IMP-001F: slutmätning, full regression och releaseberedskap; beroende E. Slutför kvarstående DEV-012B/C liveacceptans och regression på optimerad version före produktionsgodkännande. Release/deploy/Modal kräver separat beslut.
+- IMP-001F: slutmätning, full regression och releaseberedskap; beroende E. Slutför kvarstående DEV-012B/C liveacceptans och regression på optimerad version före produktionsgodkännande. F2 avvaktar CHANGE-001G och ny releasekandidat; tidigare F1 PASS kvar som historisk evidens. Release/deploy/Modal kräver separat beslut.
 
 ## IMP-002 – Effektivare CI
 Ägarbeslut 2026-12-07: påbörja efter F1 PASS och merge av PR #29, utan att avskriva F2/DEV-012 liveacceptans. Se [mätbaslinje, avgränsning och done-kriterier](imp-002-ci-optimization.md).
@@ -105,6 +105,37 @@ Oförändrat MCP-kontrakt och funktion. Se [avgränsning, verifiering och done-k
 - IMP-002C: verifierad villkorsstyrning och mindre dubbelarbete; beroende B.
 - IMP-002D: verifierad beroende-/Docker-cache; beroende C.
 - IMP-002E: mätning, full releasegrind och rollback; beroende D. Ägarbeslut 2026-12-07: förenklad slutgranskning med befintliga mät- och testresultat, statisk kontroll av oförändrade releasegrindar och dokumenterade risker/rollback. Inga nya mätserier eller experiment; inga sänkta live- eller releasekrav. Efter godkänd dokumentations-PR återgång till IMP-001F2/G0, med separat ägarauktorisering.
+
+## CHANGE-001 – Versionshanterat modellbibliotek
+Ägarbeslut 2026-12-07: prioritera detta före IMP-001F2. IMP-002 A–E mergade; grön CI-bas krävs före implementation. Tidigare F1-evidens historisk teknisk referens, F2/DEV-012 fortsatt blockerade till ny samordnad kandidat. Se [förändringsplan](change-001-model-library.md). Ett steg per prompt. Ingen produktionsrensning, release, deployment eller compute utan separat beslut.
+
+### CHANGE-001A – Plan och kontrakt
+- Beroende: IMP-002E.
+- Leverans och done: Ägarbeslut, aktuell källbas, krav/UX, datamodell, MCP, risker, acceptans, beroenden, säker cutover. Dokumentreview och spårbarhetskontroll; ingen kod eller liveåtgärd.
+
+### CHANGE-001B – Datamodell, versioner och storage
+- Beroende: CHANGE-001A.
+- Leverans och done: Append-only migration 009+, ren model/version-domän, FK/RLS/rollbindning, transaktionell versionsallokering, repo/storage, queue/dispatch/cancel/recovery/GC/kvoter uppdateras samordnat. Fresh DB, prefix-upgrade, explicit offline-reset på disponibel CI, samtidighet, hashes, isolering, idempotens och retention AC-012/016/017. Vid behov endast temporär intern testadapter för grönt bygge, ingen långsiktig v1-kompatibilitet.
+
+### CHANGE-001C – MCP v2
+- Beroende: CHANGE-001B.
+- Leverans och done: Renodlade create/upload/list/get/delete-verktyg, versionId i queue/source/download, model/version/job-filter, kvot och scopes. Verklig MCP/DB/HTTP, cross-owner, retry/hash, AC-013 samt gamla AC-004/005/008/011. Ingen ändring i Modellbyggarens repo.
+
+### CHANGE-001D – Visuellt modellbibliotek
+- Beroende: CHANGE-001C.
+- Leverans och done: Serverrenderad Models-startsida, kort/lista, bounded server-side search/sort/pagination, metadata och aktivitet, separata Jobs/Settings/Modal, upload första version via verifierad inputväg. Placeholder tills preview klar. Browser/DB/UX-test, AC-014.
+
+### CHANGE-001E – Versionsdetalj och filhistorik
+- Beroende: CHANGE-001D.
+- Leverans och done: Versionsväljare, senaste användbara fil per kategori inom version, jobbgrupperad historik, upload ny version, versionsbundna renderingsformulär och säkra status/empty/error. Cost/delete-confirmation, CSP/CSRF. Testa två versioner med samma filnamn och misslyckat senaste jobb, AC-014.
+
+### CHANGE-001F – Filvisning och lagrings-UX
+- Beroende: CHANGE-001E.
+- Leverans och done: Verifierad cookie-baserad PNG/PDF inline, bounded escaped CSV/JSON/MPD-view och download, exakt login-resume, säker CSP/cache/rate limits. Synlig version-/modellkvot, bekräftad delete, orphan-GC kvar; retention implementerad i B, ingen TTL. AC-015/016 och verklig WebKit.
+
+### CHANGE-001G – Teknisk acceptans och releaseunderlag
+- Beroende: CHANGE-001F.
+- Leverans och done: Full CI på exakt kandidat: renderer/Compose/MCP/PostgreSQL/WebKit, source/scan, isolerad reset/restore, mobil/tangentbord/mörkt läge, kontrakt/docs/README/installation/operations och F2-testplan avstämda, AC-012–017 och gamla relevanta gates. Ingen live-release, deployment, dataradering eller Modal. Efter merge återuppta F2/G0.
 
 ## Efter MVP (separata beslut)
 Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.
