@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-001B
-in_progress: CHANGE-001B
+selected_step: CHANGE-001C
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -47,6 +47,7 @@ completed_steps:
 - IMP-002D
 - IMP-002E
 - CHANGE-001A
+- CHANGE-001B
 verification:
   planning_handoff:
     status: PASS
@@ -1121,7 +1122,7 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
   change001b:
-    status: IN_PROGRESS
+    status: COMPLETE
     substep: B1
     substep_status: COMPLETE
     b1_verified_pr: 42
@@ -1142,24 +1143,35 @@ verification:
     baseline_pr: 41
     baseline_pr_run_ids: [47912852779, 47912852797, 47912852842, 47912852885, 47912853530]
     migration: 009_model_versions.sql
-    b2: PENDING_CI
+    b2: COMPLETE
+    b2_verified_pr: 43
+    b2_verified_head_sha: d03b63405e452c81b0ee402b6777c11156376f0f
+    b2_verified_ci_revision: dd937b89b2dd116284f3c4c4b655fb6f60ea910c
+    b2_verified_tree_sha: 68ceeaa56a111f1792e7c0ba39bd025d333fa7f7
+    b2_merged_main: 85399cf56efea7ffff68ed40e0d6d163cb613fcd
+    b2_pr_run_ids: [47939254230, 47939254248, 47939254378, 47939254521, 47939254538]
+    b2_service_tests: PASS_67
+    b2_role_profiles: PASS_5
+    b2_webkit: PASS
+    b2_compose_legacy_reset_and_rollback: PASS
+    b2_security_and_source: PASS
     b2_base_main: f9b8f48d2d3799deffd1342e2ea38d9b48fe2b39
     b2_base_tree: 77c74bd3b76af20a8ba8e8d7a474af0773aa2abf
     b2_base_main_run_ids: [47937504102, 47937504151, 47937504152, 47937504205, 47937504228]
     b2_scope: manual retention, explicit version and group deletion, quota projection, guarded offline legacy reset
-    b2_reset_verification: PENDING_CI
+    b2_reset_verification: PASS_DISPOSABLE_ONLY
     v1_bridge: TEMPORARY_NO_RELEASE
-    retention_target_implementation: IMPLEMENTED_PENDING_CI
+    retention_target_implementation: PASS_MANUAL_WITH_QUOTAS
     actual_reset_authorized: false
     live_release_authorized: false
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
 next:
-  recommended: CHANGE-001B
-  reason: B2 implementation pending full CI and actual reset/restore evidence. Parent B remains IN_PROGRESS; no production release. F2 remains blocked.
+  recommended: CHANGE-001C
+  reason: B1 and B2 verified complete; proceed with MCP v2. No production reset, release or compute. F2 remains blocked.
 execution:
-  next_action: CHANGE-001B
+  next_action: CHANGE-001C
 steps:
   DEV-001:
     status: COMPLETE
@@ -1366,7 +1378,7 @@ steps:
     dependencies:
     - IMP-002E
   CHANGE-001B:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001A
   CHANGE-001C:
