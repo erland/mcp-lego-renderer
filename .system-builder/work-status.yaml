@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-001C
-in_progress: IMP-001C
+selected_step: IMP-001D
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -38,6 +38,7 @@ completed_steps:
 - IMP-001A
 - DEV-012C-QUOTA-01
 - IMP-001B
+- IMP-001C
 verification:
   planning_handoff:
     status: PASS
@@ -659,7 +660,36 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp001c:
-    status: PENDING_CI
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 26
+    verified_head_sha: eb07ccb16029156051fbf26f15620ce0911a097b
+    verified_ci_revision: 99474d47c010cd349d3c4dc8829054fd4d2f5f70
+    verified_tree_sha: f2e2948cf250b29fb243c528a2cd5e1d111b6ad4
+    pr_run_ids: [47768073942, 47768073972, 47768073932, 47768074066, 47768073928]
+    verified_artifact_id: 16037371362
+    verified_artifact_zip_sha256: a9ba077298adcedfa43fa35b64c72ae42993765d5af4672a4ebbceb0c241a487
+    image_size_report_sha256: 7a9656968d831634e4cc3a68155c307d62b7451070dc42a4006f758f852be305
+    image_inspect_bytes:
+      api: 839686718
+      dispatcher: 357843041
+      renderer: 1159847830
+    api_saved_bytes: 489878691
+    api_reduction_percent: 36.85
+    api_os_packages: 113
+    api_os_installed_kib: 126892
+    measurement_repeat: PASS_WITH_BOUNDED_SIZE_VARIANCE
+    size_guard_tolerance_bytes: 1048576
+    full_library_equivalence: PASS
+    library_file_count: 37815
+    library_file_bytes: 548392648
+    library_parts: 25235
+    library_colors: 322
+    preflight_fixtures_passed: 21
+    service_tests_passed: 65
+    service_tests_failed: 0
+    source_and_security_gates: PASS
+    production_live_acceptance: DEFERRED_TO_IMP_001F
     source_review_required: false
     candidate_ci_revision: 0f6c3576e7d226f538f9130490c64f36de289a7d
     candidate_ci_run: 47765725749
@@ -669,7 +699,7 @@ verification:
     candidate_preflight_fixtures: 21
     candidate_library_tree_sha256: aa8a80e3acf5bf18cd02a8266cfb94877f35495c9b55bbb50e72cf2f7177e555
     candidate_source_review: PASS_SHARED_REVIEWED_RUNTIME
-    source_gate_rerun: REQUIRED
+    source_gate_rerun: PASS
     repeat_ci_run: 47766563076
     repeat_ci_revision: d80e5026ef7f60bb04777fe92a0b1e23eedc0c0d
     repeat_artifact: 16037086062
@@ -682,10 +712,10 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
 next:
-  recommended: IMP-001C
-  reason: Complete actual full-library equivalence, measured API reduction and source/security gates before IMP-001D.
+  recommended: IMP-001D
+  reason: IMP-001C technically verified; after merge proceed with deterministic equivalent LDraw validation index. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
 execution:
-  next_action: IMP-001C
+  next_action: IMP-001D
 steps:
   DEV-001:
     status: COMPLETE
@@ -846,7 +876,7 @@ steps:
     dependencies:
     - IMP-001A
   IMP-001C:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-001B
   IMP-001D:
