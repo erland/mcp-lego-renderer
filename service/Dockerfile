@@ -22,19 +22,27 @@ RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb && \
     useradd --uid 10001 --create-home renderer
 
-# API copies only the full verified LDraw tree and exact preflight module.
+# Generate from the exact already verified renderer library, offline. The
+# build-stage retains full geometry; no geometry enters the final API.
 FROM lego-worker:dev004 AS validated-library
+USER root
+COPY service/preflight/ldraw_index.py service/preflight/generate_index.py /app/renderer/
+RUN --network=none python3 -I -B /app/renderer/generate_index.py /opt/ldraw /index-output && \
+    python3 -I -B /app/renderer/generate_index.py /opt/ldraw /index-repeat && \
+    diff -r /index-output /index-repeat && rm -rf /index-repeat
 FROM runtime AS api
 ARG RELEASE_REVISION
 USER root
-COPY --from=validated-library /opt/ldraw /opt/ldraw
-COPY --from=validated-library /app/renderer/__init__.py /app/renderer/core.py /app/renderer/inspect_upload.py /app/renderer/
+COPY --from=validated-library /index-output/ldraw /opt/ldraw
+COPY --from=validated-library /index-output/ldraw-index.sha256 /app/renderer/ldraw-index.sha256
+COPY --from=validated-library /app/renderer/__init__.py /app/renderer/core.py /app/renderer/ldraw_index.py /app/renderer/
+COPY service/preflight/inspect_index.py /app/renderer/inspect_upload.py
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 COPY --from=build /build/dist /srv/lego/dist
 COPY --from=build /build/node_modules /srv/lego/node_modules
 COPY --from=build /build/package.json /srv/lego/package.json
-RUN node --version && python3 --version && test -s /opt/ldraw/LDConfig.ldr && test ! -e /opt/modal && test ! -e /app/renderer/worker.py && mkdir -p /private && chown 10001:10001 /private && chmod 700 /private
+RUN node --version && python3 --version && test -s /opt/ldraw/validation-index.json && test ! -e /opt/ldraw/parts && test ! -e /opt/ldraw/p && test ! -e /opt/modal && test ! -e /app/renderer/worker.py && mkdir -p /private && chown 10001:10001 /private && chmod 700 /private
 RUN printf '%s\n' "$RELEASE_REVISION" | grep -Eq '^[a-f0-9]{40}$' && printf '%s\n' "$RELEASE_REVISION" > /srv/lego/revision
 WORKDIR /srv/lego
 ENV NODE_ENV=production HOME=/tmp LEGO_PYTHON=/usr/bin/python3 LEGO_INSPECT_SCRIPT=/app/renderer/inspect_upload.py LEGO_LDRAW_DIR=/opt/ldraw LEGO_PRIVATE_STORAGE=/private

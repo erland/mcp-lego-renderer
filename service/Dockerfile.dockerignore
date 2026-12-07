@@ -12,3 +12,7 @@
 !poc/
 !poc/inputs/
 !poc/inputs/ca-certificates.crt
+!service/preflight/
+!service/preflight/ldraw_index.py
+!service/preflight/generate_index.py
+!service/preflight/inspect_index.py

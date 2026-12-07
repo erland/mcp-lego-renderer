@@ -2,7 +2,7 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-001D
+selected_step: IMP-001E
 in_progress: null
 completed_steps:
 - DEV-001
@@ -39,6 +39,7 @@ completed_steps:
 - DEV-012C-QUOTA-01
 - IMP-001B
 - IMP-001C
+- IMP-001D
 verification:
   planning_handoff:
     status: PASS
@@ -711,11 +712,61 @@ verification:
     evidence: docs/imp-001c-api.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp001d:
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 27
+    verified_head_sha: fb28458ed2018ebeb2f9802cb8dafbd301b7b91c
+    verified_ci_revision: a65b3e98c1935b3f2fe9c818c2b6ff095067354c
+    verified_tree_sha: 551363455b0939eb62289ea85df2799c1aefac08
+    pr_run_ids: [47771239355, 47771239466, 47771239532, 47771239354, 47771239473]
+    verified_artifact_id: 16038471734
+    verified_artifact_zip_sha256: 74e8d98b8325bb4897fbd299cc1014d3c75e24da04718f97c40190a163fdef97
+    image_size_report_sha256: cdf3308916801c6b523d1e0d43e6c7dc39254d051515191e3e180dffeadfa600
+    image_inspect_bytes:
+      api: 291804534
+      dispatcher: 357843041
+      renderer: 1159847830
+    api_saved_bytes: 547882184
+    api_reduction_percent: 65.25
+    measurement_repeat: PASS_EXACT_SIZE
+    index_determinism: PASS
+    index_bytes: 396960
+    index_sha256: 6f22c2fcb35d292600ef9772922e49b78b86492a0292b49a73ac2d967aa14ae3
+    full_set_equivalence: PASS
+    parts: 25235
+    primitives: 2866
+    colors: 322
+    excluded_primitive_names: 0
+    preflight_fixtures_passed: 21
+    corruption_cases_passed: 17
+    service_tests_passed: 65
+    service_tests_failed: 0
+    source_and_security_gates: PASS
+    production_live_acceptance: DEFERRED_TO_IMP_001F
+    source_review_required: false
+    candidate_ci_revision: 32b7b0fd7607fde971fb00a1d6d1296cf070d2d9
+    candidate_ci_run: 47770338005
+    candidate_artifact: 16038690263
+    candidate_api_bytes: 291804534
+    candidate_index_bytes: 396960
+    candidate_index_sha256: 6f22c2fcb35d292600ef9772922e49b78b86492a0292b49a73ac2d967aa14ae3
+    candidate_parts: 25235
+    candidate_colors: 322
+    candidate_primitives: 2866
+    candidate_preflight_fixtures: 21
+    candidate_corruption_cases: 17
+    candidate_source_review: PASS_UNCHANGED_INVENTORIES_AND_NOTICES
+    source_gate_rerun: PASS
+    baseline_api_bytes: 839686718
+    evidence: docs/imp-001d-index.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
-  recommended: IMP-001D
-  reason: IMP-001C technically verified; after merge proceed with deterministic equivalent LDraw validation index. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
+  recommended: IMP-001E
+  reason: IMP-001D technically verified; after merge remove unnecessary renderer archive layers without changing installed content. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
 execution:
-  next_action: IMP-001D
+  next_action: IMP-001E
 steps:
   DEV-001:
     status: COMPLETE
@@ -880,7 +931,7 @@ steps:
     dependencies:
     - IMP-001B
   IMP-001D:
-    status: PENDING
+    status: COMPLETE
     dependencies:
     - IMP-001C
   IMP-001E:

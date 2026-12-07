@@ -88,3 +88,6 @@ ADR-020 tillägg (IMP-001B, 2026-12-07): dispatcher baseras direkt på samma dig
 
 
 ADR-020 tillägg (IMP-001C): gemensam minimal, digest- och snapshotlåst Ubuntu-runtime från IMP-001B. API kopierar hela verifierade /opt/ldraw-trädet och tre oförändrade preflightmoduler från renderern som build-stage, ärver inte rendererns lager eller grafik/PDF-paket. Fullständig library-tree och preflight-ekvivalens verifieras i faktiska isolerade images. Ingen indexoptimering före IMP-001D. Inga ändrade runtimepaths, kodkontrakt, migrationer eller dispatcher-/rendererfunktioner.
+
+
+ADR-020 tillägg (IMP-001D): API-preflight använder kanoniskt, arkiv- och core-versionsbundet LDraw-index från exakt verifierat rendererbygge. Full del-/primitiv-/färgmängd verifieras exhaustivt i CI, rot-notices/LDConfig behålls, separat root-ägd SHA-pin och strikt bounded schema-validering vid varje upload, fail closed. Samma parser, resursgränser och MCP-kontrakt; renderern och dispatchern oförändrade. Rollback via samordnad tidigare version, ingen migration.
