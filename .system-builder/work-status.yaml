@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001B
-in_progress: CHANGE-001B
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1123,7 +1123,19 @@ verification:
   change001b:
     status: IN_PROGRESS
     substep: B1
-    substep_status: PENDING_CI
+    substep_status: COMPLETE
+    b1_verified_pr: 42
+    b1_verified_head_sha: 239c54650afc6c16eab1b2f8cf7dc9349734a4b5
+    b1_verified_ci_revision: 7c990b09901855fead02ea607eddb28e3a5b02df
+    b1_verified_tree_sha: 6f223d194ba12e700ec05c4647777ffe425de366
+    b1_pr_run_ids: [47924907821, 47924907926, 47924908046, 47924908116, 47924908153]
+    b1_real_postgresql_tests: PASS_66
+    b1_role_profiles: PASS_5
+    b1_webkit: PASS
+    b1_version_identity_and_provenance: PASS
+    b1_legacy_domain_rejection: PASS
+    b1_compose_and_renderer_regression: PASS
+    b1_security_and_source_gates: PASS
     scope: version-domain schema and internal atomic version uploads
     baseline_main: 14466467590e9a254215e9a154f3b2b00fb30d70
     baseline_tree: 56b8efb9a103ddd116c2ef98ce6f6b1083aa3e9d
@@ -1140,7 +1152,7 @@ verification:
     evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001B
-  reason: Verify B1 full CI and actual migration/version-domain tests before B2 lifecycle and offline reset; no production release. F2 remains blocked.
+  reason: B1 verified COMPLETE in PR 42. After green latest checks and merge, implement B2 lifecycle, manual retention, quota and offline reset/restore. Parent B remains IN_PROGRESS; no production release. F2 remains blocked.
 execution:
   next_action: CHANGE-001B
 steps:
