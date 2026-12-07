@@ -32,7 +32,11 @@ test('DEV-009 real DB claim, no replay, controller failure and cleanup',async t=
   async function setup(connect=true){
     const owner=randomUUID(),id=randomUUID(),credentials=fixture();
     const digest=sha256(source);
-    await owned(db,owner,c=>c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,'test',$3,$4,'valid',true,$5)",[id,owner,digest,source.length,{sha256:digest,parts:1,steps:1,hasSequence:false}]));
+    await owned(db,owner,async c=>{
+      const group=randomUUID();
+      await c.query("INSERT INTO lego.models(id,owner_id,name) VALUES($1,$2,'test')",[group,owner]);
+      await c.query("INSERT INTO lego.model_versions(id,owner_id,model_id,version_number,name,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,$3,1,'test',$4,$5,'valid',true,$6)",[id,owner,group,digest,source.length,{sha256:digest,parts:1,steps:1,hasSequence:false}]);
+    });
     if(connect)await accounts.connect(owner,credentials);
     return {owner,id,credentials};
   }

@@ -34,7 +34,7 @@ async function main(){
     const store=new AuthStore(authPool,true);
     // Validate signing material before changing the persistent access policy.
     const tokens=await Tokens.create(store,cfg.origin,cfg.resource,cfg.key);
-    await pool.query('SELECT source_stored,validation_summary FROM lego.models LIMIT 0');
+    await pool.query('SELECT source_stored,validation_summary FROM lego.model_versions LIMIT 0');
     await pool.query('SELECT stored FROM lego.artifacts LIMIT 0');
     const repo=new Repositories(pool);
     const storage=await PrivateStorage.create(process.env.LEGO_PRIVATE_STORAGE??'',storageLimits(process.env));
@@ -52,7 +52,7 @@ async function main(){
       await Promise.all([pool.query('SELECT 1'),storage.check()]);
       if(!await store.policyCurrent())throw Error('Authorization policy changed');
     };
-    await pool.query('SELECT deleted_at FROM lego.models LIMIT 0');
+    await pool.query('SELECT deleted_at FROM lego.model_versions LIMIT 0');
     await pool.query('SELECT account_revision FROM lego.jobs LIMIT 0');
     const app=oauthApp(cfg,store,tokens,googleProvider(cfg.google),new Settings(pool),repo,files,modal,lifecycle,ready);
     const host=process.env.HOST??'127.0.0.1',port=Number(process.env.PORT??3000);

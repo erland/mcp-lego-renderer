@@ -1,7 +1,7 @@
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import {owned,Repositories} from '../repositories.js';
+import {owned,Repositories,insertModelVersion} from '../repositories.js';
 import {FileError} from './errors.js';
 import {NativeDownloader,MAX_SOURCE} from './native.js';
 import {PrivateStorage,lockStorage,sha256,MAX_ARTIFACT} from './storage.js';
@@ -10,8 +10,12 @@ import type {Inspect} from './preflight.js';
 const uuid=z.string().uuid();
 const hex=z.string().regex(/^[a-f0-9]{64}$/);
 export const nativeFile=z.strictObject({file_id:z.string().min(1).max(512),download_url:z.string().min(1).max(8192),file_name:z.string().max(255).optional(),mime_type:z.string().max(128).optional()});
-export const uploadShape={name:z.string().trim().min(1).max(120).regex(/^[^\x00-\x1f\x7f]+$/),text:z.string().max(200000).optional(),base64:z.string().max(240000).optional(),file:nativeFile.optional()};
-const uploadSchema=z.strictObject(uploadShape).refine(v=>[v.text,v.base64,v.file].filter(x=>x!==undefined).length===1);
+const payloadShape={text:z.string().max(200000).optional(),base64:z.string().max(240000).optional(),file:nativeFile.optional()};
+export const uploadShape={name:z.string().trim().min(1).max(120).regex(/^[^\x00-\x1f\x7f]+$/),...payloadShape};
+const singlePayload=(v:{text?:string;base64?:string;file?:unknown})=>[v.text,v.base64,v.file].filter(x=>x!==undefined).length===1;
+const uploadSchema=z.strictObject(uploadShape).refine(singlePayload);
+const versionUploadSchema=z.strictObject({modelId:uuid,comment:z.string().trim().max(1000).regex(/^[^\x00-\x1f\x7f]*$/).optional(),...payloadShape}).refine(singlePayload);
+
 const types={'model.png':'image/png','step.png':'image/png','instructions.pdf':'application/pdf','bom.csv':'text/csv','model.json':'application/json'} as const;
 const artifact=z.object({id:uuid,file:z.enum(['model.png','step.png','instructions.pdf','bom.csv','model.json']),media_type:z.string(),bytes:z.number().int().min(1).max(MAX_ARTIFACT),sha256:hex,width:z.number().int().min(1).max(2048).optional(),height:z.number().int().min(1).max(2048).optional(),pages:z.number().int().min(1).max(400).optional()});
 const manifest=z.object({schema_version:z.literal(1),source_sha256:hex,command:z.enum(['render','step','pdf','all','bom']),provenance:z.object({renderer_source_sha256:hex,ldraw_sha256:hex}),artifacts:z.array(artifact).min(1).max(5)});
@@ -77,30 +81,43 @@ export class Transfers {
   // Only service-derived owner UUID is accepted. No rendering, jobs or paid Modal on upload.
   async upload(owner:string,input:unknown){
     const r=uploadSchema.safeParse(input);if(!r.success)throw new FileError('INVALID_INPUT');
+    return this.saveUpload(owner,r.data);
+  }
+  // Internal until MCP v2. modelId here is the logical model, never a name.
+  async uploadVersion(owner:string,input:unknown){
+    const r=versionUploadSchema.safeParse(input);if(!r.success)throw new FileError('INVALID_INPUT');
+    return this.saveUpload(owner,r.data);
+  }
+  private async saveUpload(owner:string,input:z.infer<typeof uploadSchema>|z.infer<typeof versionUploadSchema>){
     if(this.uploads>=4)throw new FileError('RESOURCE_LIMIT');
     this.uploads++;
     try{
-      const data=r.data.file?await this.downloader.download(r.data.file.download_url):bytesOf(r.data.text,r.data.base64);
+      const data=input.file?await this.downloader.download(input.file.download_url):bytesOf(input.text,input.base64);
       if(!data.length||data.length>MAX_SOURCE)throw new FileError('RESOURCE_LIMIT');
       const s=await this.inspect(data),digest=sha256(data);
       if(s.sha256!==digest)throw new FileError('INTEGRITY_FAILED');
       // Serialize metadata admission per owner; file is written before DB visibility.
       return await owned(this.pool,owner,async c=>{
         await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
-        const q=(await c.query('SELECT count(*)::int AS n,coalesce(sum(source_bytes),0)::text AS bytes FROM lego.models WHERE owner_id=$1 AND source_stored AND deleted_at IS NULL',[owner])).rows[0];
+        const q=(await c.query('SELECT count(*)::int AS n,coalesce(sum(source_bytes) FILTER (WHERE source_stored),0)::text AS bytes FROM lego.model_versions WHERE owner_id=$1 AND deleted_at IS NULL',[owner])).rows[0];
         if(q.n>=100||Number(q.bytes)+data.length>128*1024*1024)throw new FileError('RESOURCE_LIMIT');
+        // Metadata remains invisible until the transaction commits. Validate
+        // logical model ownership before writing bytes, and roll back allocation
+        // if storage fails. The existing orphan sweep handles a failed commit.
+        const v=await insertModelVersion(c,owner,{
+          ...('modelId' in input?{logicalModelId:input.modelId,comment:input.comment}:{name:input.name}),
+          sourceSha256:digest,sourceBytes:data.length,validationStatus:'valid',sourceStored:true,validationSummary:s
+        });
         await lockStorage(c);
         await this.storage.put(owner,data,digest);
-        const id=randomUUID();
-        await c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,$3,$4,$5,'valid',true,$6)",[id,owner,r.data.name,digest,data.length,s]);
-        return {modelId:id,name:r.data.name,sourceSha256:digest,sourceBytes:data.length,validationStatus:'valid',parts:s.parts,steps:s.steps,hasSequence:s.hasSequence,downloadPath:this.origin+'/download/model/'+id};
+        return {modelId:v.id,logicalModelId:v.logicalModelId,versionId:v.id,versionNumber:v.versionNumber,name:v.name,sourceSha256:digest,sourceBytes:data.length,validationStatus:'valid',parts:s.parts,steps:s.steps,hasSequence:s.hasSequence,downloadPath:this.origin+'/download/model/'+v.id};
       });
     }finally{this.uploads--;}
   }
   async modelInfo(owner:string,id:string){
     const m=await this.repo.getModel(owner,id);
     if(!m)return null;
-    const r=(await owned(this.pool,owner,c=>c.query('SELECT source_stored,validation_summary FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id]))).rows[0];
+    const r=(await owned(this.pool,owner,c=>c.query('SELECT source_stored,validation_summary FROM lego.model_versions WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id]))).rows[0];
     if(!r)return null;
     return {...m,validation:r.validation_summary,downloadPath:r.source_stored?this.origin+'/download/model/'+id:null};
   }

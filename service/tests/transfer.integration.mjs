@@ -122,9 +122,9 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.equal(forbidden.data.code,'NOT_FOUND');
     assert.deepEqual(forbidden.data,(await tool(b,'lego_get_model_source',{modelId:randomUUID()})).data);
     const modelId=models[0].modelId;
-    await admin.query('UPDATE lego.models SET source_bytes=65537 WHERE owner_id=$1 AND id=$2',[a.owner,modelId]);
+    await admin.query('UPDATE lego.model_versions SET source_bytes=65537 WHERE owner_id=$1 AND id=$2',[a.owner,modelId]);
     try{assert.equal((await tool(a,'lego_get_model_source',{modelId})).data.code,'RESOURCE_LIMIT');}
-    finally{await admin.query('UPDATE lego.models SET source_bytes=$3 WHERE owner_id=$1 AND id=$2',[a.owner,modelId,source.length]);}
+    finally{await admin.query('UPDATE lego.model_versions SET source_bytes=$3 WHERE owner_id=$1 AND id=$2',[a.owner,modelId,source.length]);}
     const first=await http(path,{headers:{accept:'text/html'}});
     assert.equal(first.status,303);assert.equal(first.headers.location,'/settings/login?download='+encodeURIComponent(path));
     assert.equal((await http(path+'?resume=1',{headers:{accept:'text/html'}})).status,401);

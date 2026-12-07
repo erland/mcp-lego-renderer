@@ -134,7 +134,7 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     const another=await files.upload(a.owner,{name:'Same source',text:source.toString()});
     const path=join(storage.root,a.owner,sha256(source));
     const j=await lifecycle.queue(a.owner,'render',input(a));
-    await admin.query("UPDATE lego.models SET created_at=now()-interval '91 days' WHERE id=$1",[a.id]);
+    await admin.query("UPDATE lego.model_versions SET created_at=now()-interval '91 days' WHERE id=$1",[a.id]);
     assert.equal((await lifecycle.expireOwner(a.owner)).models,0);
     assert.equal((await stat(path)).size,source.length);
     await lifecycle.cancel(a.owner,j.id);

@@ -5,14 +5,14 @@ import {z} from 'zod';
 import {owned} from '../repositories.js';
 import {releaseSchema,type Release} from './contract.js';
 
-export type Claim={id:string;owner_id:string;model_id:string;source_sha256:string;kind:string;options:unknown;release:Release;claim_id:string;account_revision:string|null};
+export type Claim={id:string;owner_id:string;version_id:string;source_sha256:string;kind:string;options:unknown;release:Release;claim_id:string;account_revision:string|null};
 const uuid=z.string().uuid();
-const fields='id,owner_id,model_id,source_sha256,kind,options,release,claim_id,account_revision';
+const fields='id,owner_id,version_id,source_sha256,kind,options,release,claim_id,account_revision';
 export async function assertDispatchRole(pool:Pool){
   const {role,b,sharedOwner}=await boundRole(pool,'dispatch');
   const r=(await pool.query("SELECT has_schema_privilege(current_user,'lego_auth','USAGE') AS auth,has_schema_privilege(current_user,'lego_modal','USAGE') AS modal")).rows[0];
   if(!sharedOwner&&((role!==b.auth&&r.auth)||(!b.modal.includes(role)&&r.modal)))throw Error('Unexpected dispatcher permissions');
-  await assertRls(pool,['lego.jobs','lego.models','lego.artifacts'],sharedOwner);
+  await assertRls(pool,['lego.jobs','lego.models','lego.model_versions','lego.artifacts'],sharedOwner);
 }
 export class DispatchQueue{
   constructor(private readonly pool:Pool,private readonly release:Release,private readonly requireAccountBinding=false){releaseSchema.parse(release);}

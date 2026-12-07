@@ -18,7 +18,7 @@ function parse<T>(s:z.ZodType<T>, value:unknown):T {
 // Validate runtime role independently of the migration credentials.
 export async function assertRuntimeRole(pool:Pool) {
   const {sharedOwner}=await boundRole(pool,'runtime');
-  await assertRls(pool,['lego.models','lego.jobs','lego.artifacts'],sharedOwner);
+  await assertRls(pool,['lego.models','lego.model_versions','lego.jobs','lego.artifacts'],sharedOwner);
 }
 // Transaction-local owner context; explicit owner predicates are also required.
 export async function owned<T>(pool:Pool, owner:string, work:(db:PoolClient)=>Promise<T>):Promise<T> {
@@ -43,8 +43,8 @@ const jobInput=z.discriminatedUnion('kind',[
 ]);
 const fileTypes={'model.png':'image/png','step.png':'image/png','instructions.pdf':'application/pdf','bom.csv':'text/csv','model.json':'application/json'} as const;
 const artifactInput=z.strictObject({jobId:uuid,fileName:z.enum(['model.png','step.png','instructions.pdf','bom.csv','model.json']),mediaType:z.string(),bytes:z.number().int().min(1).max(33554432),sha256:sha,provenance:z.strictObject({rendererSourceSha256:sha,ldrawSha256:sha,manifestVersion:z.literal(1)})}).refine(a=>fileTypes[a.fileName]===a.mediaType);
-const modelCols='id,name,source_sha256 AS "sourceSha256",source_bytes AS "sourceBytes",validation_status AS "validationStatus",created_at AS "createdAt"';
-const jobCols='id,model_id AS "modelId",source_sha256 AS "sourceSha256",kind,options,status,phase,safe_error AS "safeError",cancel_requested AS "cancelRequested",started_at AS "startedAt",finished_at AS "finishedAt",created_at AS "createdAt"';
+const modelCols='id,name,model_id AS "logicalModelId",version_number AS "versionNumber",comment,source_sha256 AS "sourceSha256",source_bytes AS "sourceBytes",validation_status AS "validationStatus",created_at AS "createdAt"';
+const jobCols='id,version_id AS "modelId",source_sha256 AS "sourceSha256",kind,options,status,phase,safe_error AS "safeError",cancel_requested AS "cancelRequested",started_at AS "startedAt",finished_at AS "finishedAt",created_at AS "createdAt"';
 const artifactCols='id,job_id AS "jobId",file_name AS "fileName",media_type AS "mediaType",bytes,sha256,provenance,created_at AS "createdAt"';
 function conflict(e:unknown):never {
   if(typeof e==='object'&&e!==null&&'code' in e) {
@@ -53,21 +53,42 @@ function conflict(e:unknown):never {
   }
   throw e;
 }
+// B1 internal bridge: old public modelId still addresses one immutable upload.
+// All callers hold the owner transaction lock; a new logical model and its
+// first version are committed atomically. C changes the external contract.
+type VersionInsert={name?:string;logicalModelId?:string;comment?:string;sourceSha256:string;sourceBytes:number;validationStatus:'pending'|'valid'|'invalid';sourceStored?:boolean;validationSummary?:unknown};
+export async function insertModelVersion(c:PoolClient,owner:string,input:VersionInsert){
+  let logicalModelId:string,name:string,versionNumber:number;
+  if(input.logicalModelId!==undefined){
+    const row=(await c.query('UPDATE lego.models SET next_version_number=next_version_number+1,updated_at=now() WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL RETURNING id,name,next_version_number-1 AS number',[owner,input.logicalModelId])).rows[0];
+    if(!row)throw new RepoError('NOT_FOUND');
+    logicalModelId=row.id;name=row.name;versionNumber=row.number;
+  }else{
+    logicalModelId=randomUUID();name=parse(modelInput.shape.name,input.name);versionNumber=1;
+    await c.query('INSERT INTO lego.models(id,owner_id,name) VALUES($1,$2,$3)',[logicalModelId,owner,name]);
+  }
+  return (await c.query('INSERT INTO lego.model_versions(id,owner_id,model_id,version_number,name,comment,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+modelCols,[randomUUID(),owner,logicalModelId,versionNumber,name,input.comment??null,input.sourceSha256,input.sourceBytes,input.validationStatus,input.sourceStored??false,input.validationSummary??null])).rows[0];
+}
 export class Repositories {
   constructor(private readonly pool:Pool) {}
   // Internal metadata methods only. DEV-007 must actually verify bytes and preflight before marking valid.
   async createModel(owner:string,input:unknown) {
     const m=parse(modelInput,input);
-    return owned(this.pool,owner,async c=>(await c.query('INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status) VALUES($1,$2,$3,$4,$5,$6) RETURNING '+modelCols,[randomUUID(),owner,m.name,m.sourceSha256,m.sourceBytes,m.validationStatus])).rows[0]);
+    return owned(this.pool,owner,async c=>{
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
+      const n=(await c.query('SELECT count(*)::int AS n FROM lego.model_versions WHERE owner_id=$1 AND deleted_at IS NULL',[owner])).rows[0].n;
+      if(n>=100)throw new RepoError('RESOURCE_LIMIT');
+      return insertModelVersion(c,owner,m);
+    });
   }
   async getModel(owner:string,id:string) {
     parse(uuid,id);
-    return owned(this.pool,owner,async c=>(await c.query('SELECT '+modelCols+' FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id])).rows[0]??null);
+    return owned(this.pool,owner,async c=>(await c.query('SELECT '+modelCols+' FROM lego.model_versions WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id])).rows[0]??null);
   }
   async listModels(owner:string,cursor?:string,limit=20) {
     if(cursor!==undefined)parse(uuid,cursor);parse(z.number().int().min(1).max(100),limit);
     return owned(this.pool,owner,async c=>{
-      const r=await c.query('SELECT '+modelCols+' FROM lego.models WHERE owner_id=$1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR id>$2::uuid) ORDER BY id LIMIT $3',[owner,cursor??null,limit+1]);
+      const r=await c.query('SELECT '+modelCols+' FROM lego.model_versions WHERE owner_id=$1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR id>$2::uuid) ORDER BY id LIMIT $3',[owner,cursor??null,limit+1]);
       return {models:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
     });
   }
@@ -104,7 +125,7 @@ export class Repositories {
         const a=(await c.query("SELECT coalesce(sum(bytes),0)::text AS n FROM lego.artifacts WHERE owner_id=$1 AND stored",[owner])).rows[0];
         if(Number(a.n)+64*1024*1024>256*1024*1024)throw new RepoError('RESOURCE_LIMIT');
       }
-      const m=(await c.query('SELECT source_sha256,source_stored,validation_summary FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL AND validation_status=\'valid\'',[owner,j.modelId])).rows[0];
+      const m=(await c.query('SELECT source_sha256,source_stored,validation_summary FROM lego.model_versions WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL AND validation_status=\'valid\'',[owner,j.modelId])).rows[0];
       if(!m||release&&!m.source_stored)throw new RepoError('NOT_FOUND');
       if(release){
         const p=plan(j.kind,j.options),s=m.validation_summary;
@@ -113,7 +134,7 @@ export class Repositories {
         if(p.step!==null&&p.step>s.steps)throw new RepoError('INVALID_INPUT');
       }
       try {
-        return (await c.query('INSERT INTO lego.jobs(id,owner_id,model_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release,account_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release,accountRevision])).rows[0];
+        return (await c.query('INSERT INTO lego.jobs(id,owner_id,version_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release,account_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release,accountRevision])).rows[0];
       }catch(e){return conflict(e);}
     });
   }

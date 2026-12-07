@@ -99,17 +99,31 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     assert.deepEqual(await migrate(m,temp,b),all.slice(0,4));
     const owner=randomUUID(),other=randomUUID(),model=randomUUID();
     await owned(api,owner,c=>c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,'prior version',$3,100,'valid',true,'{}'::jsonb)",[model,owner,'a'.repeat(64)]));
-    // Exercise actual production CLI to upgrade, then restart/idempotent run.
+    await owned(api,owner,c=>c.query("INSERT INTO lego.settings(owner_id,width,height,view) VALUES($1,640,480,'front')",[owner]));
+    const before=(await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows;
+    // The DDL owner is not a superuser in any of these profiles. The new
+    // migration must see legacy rows even with FORCE RLS and no owner context.
+    assert.throws(()=>runCli(split),e=>e.status===1&&String(e.stderr).includes('legacy model domain is not empty')&&!String(e.stderr).includes(passwordFor(rt)));
+    assert.deepEqual((await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows,before);
+    assert.equal((await owned(api,owner,c=>c.query('SELECT name FROM lego.models WHERE id=$1',[model]))).rows[0].name,'prior version');
+    assert.equal((await m.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='lego.models'::regclass")).rows[0].relforcerowsecurity,true);
+    // Disposable fixture only, simulates separately confirmed empty-domain upgrade.
+    await owned(m,owner,c=>c.query('DELETE FROM lego.models WHERE owner_id=$1 AND id=$2',[owner,model]));
     assert.deepEqual(JSON.parse(runCli(split)).files,all);
+    assert.deepEqual((await owned(api,owner,c=>c.query('SELECT width,height,view FROM lego.settings WHERE owner_id=$1',[owner]))).rows[0],{width:640,height:480,view:'front'});
     const history=(await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows;
     assert.deepEqual(JSON.parse(runCli(env)).files,all);
     assert.deepEqual((await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows,history);
     await assertRuntimeRole(api);await assertAuthRole(api);await assertModalRole(api);await assertDispatchRole(dispatch);await assertModalRole(dispatch);
     await assertRls(api,['lego.settings'],rt===mg);
     const repo=new Repositories(api);
-    assert.equal((await repo.getModel(owner,model)).name,'prior version');
-    assert.equal(await repo.getModel(other,model),null);
-    const job=await repo.reserveJob(owner,{modelId:model,kind:'render',idempotencyKey:'flex',options:{views:['iso'],width:640,height:480}},release);
+    assert.equal(await repo.getModel(owner,model),null);
+    const v=await repo.createModel(owner,{name:'new version',sourceSha256:'a'.repeat(64),sourceBytes:100,validationStatus:'valid'});
+    assert.equal(v.versionNumber,1);
+    await owned(m,owner,c=>c.query("UPDATE lego.model_versions SET source_stored=true,validation_summary='{}'::jsonb WHERE owner_id=$1 AND id=$2",[owner,v.id]));
+    assert.equal((await repo.getModel(owner,v.id)).name,'new version');
+    assert.equal(await repo.getModel(other,v.id),null);
+    const job=await repo.reserveJob(owner,{modelId:v.id,kind:'render',idempotencyKey:'flex',options:{views:['iso'],width:640,height:480}},release);
     assert.equal(await repo.getJob(other,job.id),null);
     assert.equal((await owned(api,other,c=>c.query('SELECT id FROM lego.jobs WHERE id=$1',[job.id]))).rowCount,0);
     const queue=new DispatchQueue(dispatch,release);

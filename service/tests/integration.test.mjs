@@ -25,7 +25,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
   t.after(async()=>{if(app)await app.close();await pool.end();await admin.end();});
   const repo=new Repositories(pool);
   await t.test('migration idempotence, concurrent migration, drift detection and restricted role',async()=>{
-    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql','008_dispatch_diagnostics.sql'],['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql','008_dispatch_diagnostics.sql']]);
+    assert.deepEqual(await Promise.all([migrate(admin),migrate(admin)]),[['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql','008_dispatch_diagnostics.sql','009_model_versions.sql'],['001_private_metadata.sql','002_oauth_settings.sql','003_private_files.sql','004_modal_accounts.sql','005_dispatch.sql','006_portal_lifecycle.sql','007_auth_policy.sql','008_dispatch_diagnostics.sql','009_model_versions.sql']]);
     await assertRuntimeRole(pool);
     await assert.rejects(assertRuntimeRole(admin));
     const temp=await mkdtemp(join(tmpdir(),'lego-migrate-'));
@@ -38,6 +38,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
       await cp(new URL('../migrations/006_portal_lifecycle.sql',import.meta.url),join(temp,'006_portal_lifecycle.sql'));
       await cp(new URL('../migrations/007_auth_policy.sql',import.meta.url),join(temp,'007_auth_policy.sql'));
       await cp(new URL('../migrations/008_dispatch_diagnostics.sql',import.meta.url),join(temp,'008_dispatch_diagnostics.sql'));
+      await cp(new URL('../migrations/009_model_versions.sql',import.meta.url),join(temp,'009_model_versions.sql'));
       await appendFile(join(temp,'001_private_metadata.sql'),'\n-- drift\n');
       await assert.rejects(migrate(admin,temp),/checksum drift/);
     }finally{await rm(temp,{recursive:true,force:true});}
@@ -81,7 +82,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
     assert.deepEqual((await repo.getJob(A,ja.id)).artifactIds,[aa.id]);
     await assert.rejects(repo.recordArtifact(A,{...artifact(ja.id),fileName:'../escape.png'}),/INVALID_INPUT/);
     assert.equal((await owned(pool,A,c=>c.query('SELECT * FROM lego.models WHERE owner_id=$1',[B]))).rowCount,0);
-    await assert.rejects(owned(pool,A,c=>c.query("INSERT INTO lego.models(id,owner_id,name,source_sha256,source_bytes) VALUES($1,$2,'x',$3,1)",[randomUUID(),B,hash])),e=>e.code==='42501');
+    await assert.rejects(owned(pool,A,c=>c.query("INSERT INTO lego.models(id,owner_id,name) VALUES($1,$2,'x')",[randomUUID(),B])),e=>e.code==='42501');
     await assert.rejects(owned(pool,A,c=>c.query("INSERT INTO lego.artifacts(id,owner_id,job_id,file_name,media_type,bytes,sha256,provenance) VALUES($1,$2,$3,'bom.csv','text/csv',1,$4,'{}')",[randomUUID(),A,jb.id,hash])),e=>e.code==='23503');
     assert.equal((await pool.query('SELECT * FROM lego.artifacts')).rowCount,0);
   });
