@@ -32,7 +32,7 @@ export async function resetLegacyDomain(pool:Pool,b:RoleBinding,expectedDatabase
     // Reject a connected API/worker/operator rather than terminate sessions.
     // Requires a dedicated, externally quiesced database; no protection
     // against reconnect after this check is claimed.
-    const peers=(await c.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend'")).rows[0].n;
+    const peers=(await c.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()")).rows[0].n;
     if(peers!==0)throw Error('RESET_OTHER_CONNECTIONS');
     const tables=(await c.query("SELECT relrowsecurity,relforcerowsecurity,relowner=(SELECT oid FROM pg_roles WHERE rolname=current_user) AS owned FROM pg_class WHERE oid=ANY(ARRAY['lego.models'::regclass,'lego.jobs'::regclass,'lego.artifacts'::regclass])")).rows;
     if(tables.length!==3||tables.some(x=>!x.owned||!x.relrowsecurity||!x.relforcerowsecurity))throw Error('RESET_ROLE_OR_RLS_MISMATCH');
@@ -56,7 +56,7 @@ async function main(){
   let pool:pg.Pool|undefined;
   try{
     const args=process.argv.slice(2);
-    if(args.length!==2||args[1]!==CONFIRM||process.env.LEGO_ENABLE_JOB_ADMISSION==='1'||process.env.LEGO_ENABLE_MODAL_DISPATCH==='1')throw Error('RESET_CONFIRMATION_REQUIRED');
+    if(args.length!==2||args[1]!==CONFIRM||(process.env.LEGO_ENABLE_JOB_ADMISSION??'0')!=='0'||(process.env.LEGO_ENABLE_MODAL_DISPATCH??'0')!=='0')throw Error('RESET_CONFIRMATION_REQUIRED');
     const urls=databaseUrls(process.env),binding=await resolveBinding(urls);
     pool=new pg.Pool({connectionString:urls.migration,max:1,connectionTimeoutMillis:5000,statement_timeout:60000});
     console.log(JSON.stringify(await resetLegacyDomain(pool,binding,args[0],args[1])));

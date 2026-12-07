@@ -216,7 +216,9 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     const r=await lifecycle.collectOrphans(a.owner);
     assert.equal(r.removed,0);
     assert.deepEqual((await files.artifactBytes(a.owner,expired.id)).data,expired.bytes);
+    assert.equal((await lifecycle.usageFor(a.owner,'version',a.id)).artifactBytes,expired.bytes.length+fresh.bytes.length);
     assert.equal((await lifecycle.deleteArtifact(a.owner,expired.id)).deleted,true);
+    assert.equal((await lifecycle.usageFor(a.owner,'model',a.logicalModelId)).artifactBytes,fresh.bytes.length);
     assert.equal(await files.artifactInfo(a.owner,expired.id),null);
     await assert.rejects(stat(join(storage.root,a.owner,expired.hash)),e=>e.code==='ENOENT');
     assert.deepEqual((await files.artifactBytes(a.owner,fresh.id)).data,fresh.bytes);
