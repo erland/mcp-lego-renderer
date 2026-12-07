@@ -127,8 +127,20 @@ class GitTests(unittest.TestCase):
         self.assertFalse(self.decide(e,m,source=self.base))
 
     def test_git_failure(self):
-        with patch.object(g,"git",side_effect=OSError):
-            self.assertFalse(self.decide({},self.base))
+        self.write("README.md", "new\n")
+        e,m = self.context()
+        with patch.object(g,"git",side_effect=OSError) as failing:
+            self.assertFalse(self.decide(e,m))
+            failing.assert_called_once()
+
+    def test_merge_tree_differs(self):
+        self.write("README.md", "new\n")
+        e,m = self.context()
+        tree = self.git("rev-parse", self.base+"^{tree}")
+        other = self.git("commit-tree", tree, "-p", self.base, "-p",
+                         e["pull_request"]["head"]["sha"], "-m", "different merge tree")
+        self.git("checkout", "-q", "--detach", other)
+        self.assertFalse(self.decide(e,other))
 
 
 class ReportTests(unittest.TestCase):
