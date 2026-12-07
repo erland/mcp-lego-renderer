@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
 selected_step: IMP-001C
-in_progress: null
+in_progress: IMP-001C
 completed_steps:
 - DEV-001
 - DEV-002
@@ -658,9 +658,16 @@ verification:
     evidence: docs/imp-001b-dispatcher.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp001c:
+    status: PENDING_CI_AND_SOURCE_REVIEW
+    source_review_required: true
+    baseline_api_bytes: 1329565409
+    evidence: docs/imp-001c-api.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
   recommended: IMP-001C
-  reason: IMP-001B technically verified; after merge proceed with lightweight API and full pinned LDraw. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
+  reason: Complete actual full-library equivalence, measured API reduction and source/security gates before IMP-001D.
 execution:
   next_action: IMP-001C
 steps:
@@ -823,7 +830,7 @@ steps:
     dependencies:
     - IMP-001A
   IMP-001C:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-001B
   IMP-001D:

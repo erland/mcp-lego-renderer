@@ -6,7 +6,7 @@ mkdir -p "$out"
 revision="$(git rev-parse HEAD)"
 docker image inspect lego-worker:dev004 >/dev/null
 docker image inspect lego-worker-deps:dev004 >/dev/null
-# API keeps the renderer layer; dispatcher uses its own pinned Ubuntu runtime. No secret build args.
+# API and dispatcher share the minimal runtime; API copies the locked full LDraw tree. No secret build args.
 docker build --platform linux/amd64 --target api -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-api:dev011 . 2>&1 | tee "$out/api-build.log"
 docker build --platform linux/amd64 --target dispatcher -f service/Dockerfile --build-arg RELEASE_REVISION="$revision" --label "org.opencontainers.image.revision=$revision" --label "org.opencontainers.image.source=https://github.com/erland/mcp-lego-renderer" -t lego-dispatch:dev011 . 2>&1 | tee "$out/dispatcher-build.log"
 for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
@@ -34,6 +34,17 @@ if grep -Ei '^(ldview|libqt[56]|qt[56]|libllvm|mesa|libgl[0-9x]|libegl|libopengl
 fi
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -I -B -c 'import ssl,sys,modal; from modal.stream_type import StreamType; from importlib.metadata import version; assert sys.version_info[:2]==(3,12); assert version("modal")=="1.4.1"; assert ssl.create_default_context().cert_store_stats()["x509_ca"]>0; print("Python Modal SDK and TLS trust: PASS")' | tee -a "$out/image-smoke.log"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -I -B -u /srv/lego/modal_controller.py /tmp </dev/null | python3 -c 'import json,sys; assert [json.loads(line) for line in sys.stdin]==[{"cleanup":True}]; print("Offline controller EOF cleanup: PASS")' | tee -a "$out/image-smoke.log"
+# Fail closed on accidental renderer/SDK dependencies in the actual API.
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh lego-api:dev011 -ec '
+  test -s /opt/ldraw/LDConfig.ldr
+  test ! -e /opt/modal; test ! -e /app/renderer/worker.py
+  if command -v npm >/dev/null || command -v Xvfb >/dev/null; then exit 1; fi
+  dpkg-query -W -f="\${binary:Package}\\n"
+' > "$out/api-runtime-packages.txt"
+if grep -Ei '^(ldview|libqt[56]|qt[56]|libllvm|mesa|libgl[0-9x]|libegl|libopengl|libglapi|xvfb|xauth|python3-reportlab|python3-pil|poppler|libpoppler)' "$out/api-runtime-packages.txt"; then
+  echo 'Unexpected renderer package in API' >&2; exit 1
+fi
+python3 deploy/test-api-preflight.py | tee "$out/api-preflight-equivalence.log"
 docker run --rm -i --network none --entrypoint python3 lego-api:dev011 -I -B /app/renderer/inspect_upload.py /opt/ldraw < pdf-poc/fixtures/instructions.mpd | tee "$out/api-preflight.json"
 python3 - "$out/api-preflight.json" <<'PY'
 import json,sys

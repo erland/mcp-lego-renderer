@@ -85,3 +85,6 @@ ADR-020 (IMP-001, planerat): separera API/dispatcher från renderingsberoenden, 
 
 
 ADR-020 tillägg (IMP-001B, 2026-12-07): dispatcher baseras direkt på samma digestlåsta Ubuntu 24.04 och signerade APT-snapshot som renderer, men installerar endast Node-runtimebibliotek, CA-certifikat, Python 3.12 och venv för oförändrat Modal 1.4.1. Inget arv från rendererberoenden. Samma nonroot UID/GID, entrypoint, migrationskod och privata volym. API-/renderersteg oförändrade. Exakt ny OS/source-inventering ska granskas före uppdaterad hashbaslinje. Kvarstående liveacceptans uppskjuten av ägaren till IMP-001F; tekniska grindar och separata release/deploy-beslut kvar.
+
+
+ADR-020 tillägg (IMP-001C): gemensam minimal, digest- och snapshotlåst Ubuntu-runtime från IMP-001B. API kopierar hela verifierade /opt/ldraw-trädet och tre oförändrade preflightmoduler från renderern som build-stage, ärver inte rendererns lager eller grafik/PDF-paket. Fullständig library-tree och preflight-ekvivalens verifieras i faktiska isolerade images. Ingen indexoptimering före IMP-001D. Inga ändrade runtimepaths, kodkontrakt, migrationer eller dispatcher-/rendererfunktioner.
