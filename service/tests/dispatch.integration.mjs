@@ -80,7 +80,7 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
     const p=JSON.parse(line?line.slice(5).trim():txt);
     return {error:!!p.error||!!p.result?.isError,data:p.result?.content?.[0]?.text?(()=>{try{return JSON.parse(p.result.content[0].text)}catch{return null}})():null,content:p.result?.content??[]};
   }
-  const u=await tool(who,'lego_upload_model',{name:'Actual dispatcher fixture',text:source.toString('utf8')});assert.equal(u.error,false);
+  const u=await tool(who,'lego_create_model',{name:'Actual dispatcher fixture',text:source.toString('utf8')});assert.equal(u.error,false);
   const model=u.data;
   const queue=new DispatchQueue(dispatchDb,release,true);
   assert.equal(await queue.claim(),null);
@@ -125,7 +125,7 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
     };
   };
   const dispatcher=new Dispatcher(queue,accounts,files,new ModalController(factory),420000,1000);
-  const request={modelId:model.modelId,pageSize:'A4',idempotencyKey:'actual-instructions',confirmCost:true};
+  const request={versionId:model.versionId,pageSize:'A4',idempotencyKey:'actual-instructions',confirmCost:true};
   assert.equal((await tool(who,'lego_queue_instructions',{...request,confirmCost:false})).error,true);
   assert.equal((await tool(other,'lego_queue_instructions',request)).data.code,'INSUFFICIENT_SCOPE');
   assert.equal(await queue.claim(),null);
@@ -160,7 +160,10 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal((await tool(who,'lego_queue_instructions',request)).data.id,j.id);
   assert.equal((await dispatcher.once()).state,'idle');
   assert.equal(creates,1);
-  const stepRequest={modelId:model.modelId,view:'iso',width:640,height:480,step:2,idempotencyKey:'actual-step',confirmCost:true};
+  const second=await tool(who,'lego_upload_version',{modelId:model.modelId,comment:'second',text:source.toString('utf8')});
+  assert.equal(second.error,false,JSON.stringify(second));assert.equal(second.data.versionNumber,2);
+  assert.equal(j.versionId,model.versionId);assert.equal(completed.versionId,model.versionId);
+  const stepRequest={versionId:second.data.versionId,view:'iso',width:640,height:480,step:2,idempotencyKey:'actual-step',confirmCost:true};
   const k=(await tool(who,'lego_queue_render',stepRequest)).data;
   assert.equal((await dispatcher.once()).state,'completed');
   const step=await repo.getJob(owner,k.id);assert.equal(step.artifactIds.length,2);
@@ -175,7 +178,7 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal((await http('/portal',{headers:{cookie:other.cookie}})).bytes.toString().includes('Actual dispatcher fixture'),false);
   assert.equal((await http('/portal')).status,303);
   const post=async(path,body,headers)=>http(path,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams(body).toString()});
-  assert.equal((await post('/portal/delete-model',{csrf,id:model.modelId,confirmDelete:'yes'},{cookie:other.cookie,origin})).status,403);
+  assert.equal((await post('/portal/delete-model',{csrf,id:model.versionId,confirmDelete:'yes'},{cookie:other.cookie,origin})).status,403);
   const canc=(await tool(who,'lego_queue_render',{...stepRequest,idempotencyKey:'cancel-before-claim'})).data;
   assert.equal((await tool(who,'lego_cancel_job',{jobId:canc.id})).data.status,'cancelled');
   assert.equal((await dispatcher.once()).state,'idle');
@@ -193,7 +196,11 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal((await tool(who,'lego_queue_instructions',request)).data.id,j.id);
   assert.equal((await tool(who,'lego_get_quota',{})).data.jobsLast24h,4);
   assert.equal(creates,2);
-  assert.equal((await post('/portal/delete-model',{csrf,id:model.modelId,confirmDelete:'yes'},{cookie:who.cookie,origin})).status,303);
+  assert.equal((await tool(who,'lego_delete_version',{versionId:model.versionId,confirmDelete:true})).data.deleted,true);
+  assert.equal((await tool(who,'lego_get_version',{versionId:model.versionId})).data.code,'NOT_FOUND');
+  assert.equal((await tool(who,'lego_get_model',{modelId:model.modelId})).data.latestVersionId,second.data.versionId);
+  assert.equal((await tool(who,'lego_delete_version',{versionId:second.data.versionId,confirmDelete:true})).data.code,'JOB_CONFLICT');
+  assert.equal((await tool(who,'lego_delete_model',{modelId:model.modelId,confirmDelete:true})).data.deleted,true);
   assert.equal((await tool(who,'lego_get_model',{modelId:model.modelId})).data.code,'NOT_FOUND');
   assert.equal((await tool(who,'lego_list_artifacts',{})).data.artifacts.length,0);
   assert.equal((await tool(who,'lego_queue_instructions',request)).data.id,j.id);

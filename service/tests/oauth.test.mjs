@@ -214,9 +214,9 @@ test('DEV-006 real OAuth, PostgreSQL and simulated upstream OIDC',async t=>{
     const init=rpcBody(await rpc(alpha.access_token,'initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'oauth-test',version:'1'}}));
     assert.equal(init.result.serverInfo.name,'mcp-lego-renderer');
     assert.equal(rpcBody(await rpc(bravo.access_token)).result.tools.length,5);
-    assert.equal((await tool(alpha.access_token,'lego_get_model',{modelId:m.id})).data.name,'Alpha private model');
-    assert.equal((await tool(bravo.access_token,'lego_get_model',{modelId:n.id})).data.name,'Bravo private model');
-    const foreign=await tool(bravo.access_token,'lego_get_model',{modelId:m.id});
+    assert.equal((await tool(alpha.access_token,'lego_get_model',{modelId:m.logicalModelId})).data.name,'Alpha private model');
+    assert.equal((await tool(bravo.access_token,'lego_get_model',{modelId:n.logicalModelId})).data.name,'Bravo private model');
+    const foreign=await tool(bravo.access_token,'lego_get_model',{modelId:m.logicalModelId});
     assert.deepEqual(foreign,await tool(bravo.access_token,'lego_get_model',{modelId:randomUUID()}));
     assert.deepEqual(foreign,{error:true,data:{code:'NOT_FOUND'}});
     const write=await login('lego:write','alpha');const r=await rpc(write.access_token);assert.equal(r.status,403);assert.match(r.headers['www-authenticate'],/insufficient_scope/);
