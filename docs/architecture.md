@@ -91,3 +91,6 @@ ADR-020 tillägg (IMP-001C): gemensam minimal, digest- och snapshotlåst Ubuntu-
 
 
 ADR-020 tillägg (IMP-001D): API-preflight använder kanoniskt, arkiv- och core-versionsbundet LDraw-index från exakt verifierat rendererbygge. Full del-/primitiv-/färgmängd verifieras exhaustivt i CI, rot-notices/LDConfig behålls, separat root-ägd SHA-pin och strikt bounded schema-validering vid varje upload, fail closed. Samma parser, resursgränser och MCP-kontrakt; renderern och dispatchern oförändrade. Rollback via samordnad tidigare version, ingen migration.
+
+
+ADR-020 tillägg (IMP-001E): worker installerar exakt samma hashverifierade arkiv från read-only BuildKit context mounts i offline RUN; arkiven blir inte image-lager. Samma dpkg/unzip, installerad data, proveniens och resursisolering. CI jämför faktisk gammal och ny build på samma deps/inputs samt pixel-/text-/CSV-/JSON-/manifest-regression. Ingen ändring av API/dispatcherfunktion eller releasegrindar.

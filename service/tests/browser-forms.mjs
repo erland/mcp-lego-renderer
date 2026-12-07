@@ -77,13 +77,18 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   // supplies Origin and Referer; never set either header in the fixture.
   async function submit(path,button,status=303){
     const matches=r=>r.method()==='POST'&&new URL(r.url()).pathname===path;
-    const [req,res]=await Promise.all([page.waitForRequest(matches),
-      page.waitForResponse(r=>matches(r.request())),button.click()]);
+    // A native form submission may redirect back to the same URL. Register
+    // the navigation listener before clicking, rather than waiting on the old
+    // document's already-satisfied DOMContentLoaded state.
+    const [req,res,navigation]=await Promise.all([page.waitForRequest(matches),
+      page.waitForResponse(r=>matches(r.request())),
+      page.waitForNavigation({waitUntil:'domcontentloaded'}),button.click()]);
     assert.equal(res.status(),status,'form '+path);
+    assert.ok(navigation,'native form committed a new document for '+path);
+    assert.equal(navigation.status(),status===303?200:status,'final document status for '+path);
     const headers=await req.allHeaders();
     assert.equal(headers.origin,origin,'browser-generated Origin for '+path);
     if(headers.referer)assert.equal(headers.referer,origin+'/','no path or query in Referer');
-    await page.waitForLoadState('domcontentloaded');
     return req;
   }
   const home=await page.goto(origin+'/');

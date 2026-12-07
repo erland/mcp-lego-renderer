@@ -8,7 +8,7 @@
   },
   "gitObjects": {
     "worker/deps.Dockerfile": "e59009e7ab173405672c75566558478388b2ebd3",
-    "worker/Dockerfile": "75792d260fbb1adb12dc656c11c43e199f278c7b",
+    "worker/Dockerfile": "54e5725c54f2c097d6d29910e54b34f9dbf2eab6",
     "worker/Dockerfile.dockerignore": "1d6857213106682d380419563b8edf25b8d68f6a",
     "worker/deps.Dockerfile.dockerignore": "56456ac094478fd535eff200214ed5d7665a489e",
     "service/Dockerfile": "ee4f35ff79203158bf6a51c50f5a70f69000523e",
@@ -16,7 +16,7 @@
     "service/package.json": "8ddc44688d762e08967820c6d96c3ba59c71d1c7",
     "service/package-lock.json": "af7a319f0a124a0576c365f829ffecc809765c3c",
     "service/tsconfig.json": "e63bbb4acfa6d5eb720f2af4455170ee48709d44",
-    "deploy/build-renderer.sh": "6e9b214afb03b1bfed853c0dd302a94fbeeb106a",
+    "deploy/build-renderer.sh": "accf03fb2cb71791adeacccdf35e2ceca8d9d6fa",
     "deploy/build-services.sh": "9f57c05d72d87513788a99a0e8ae474f1d8f95fc",
     "deploy/collect-distribution.py": "91a799a1ebd677bda157a4f8c31eb9dc8cff3e87",
     "deploy/notices": "8f2d0b5616c84748c7e8499a1ef9243660ceb128",

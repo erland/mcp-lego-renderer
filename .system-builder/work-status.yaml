@@ -2,7 +2,7 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: IMPROVE
 status: in_progress
-selected_step: IMP-001E
+selected_step: IMP-001F
 in_progress: null
 completed_steps:
 - DEV-001
@@ -40,6 +40,7 @@ completed_steps:
 - IMP-001B
 - IMP-001C
 - IMP-001D
+- IMP-001E
 verification:
   planning_handoff:
     status: PASS
@@ -762,11 +763,70 @@ verification:
     evidence: docs/imp-001d-index.md
     live_release_authorized: false
     paid_retry_authorized: false
+  imp001e:
+    status: COMPLETE
+    completion_scope: technical CI only
+    pr: 28
+    verified_head_sha: 06183cab298d5ae1ffd39190c9a9d72a1c03be31
+    verified_ci_revision: 1d07009a3af2308640c69ef08f708c4abb538753
+    verified_tree_sha: 04b6539902395e6895374b2e6a196b129a9930c5
+    pr_run_ids: [47781409743, 47781409830, 47781409801, 47781409792, 47781409842]
+    verified_artifact_id: 16043022522
+    verified_artifact_zip_sha256: f06d32e8644926cd100eb19aea68f0544e84623ca14012e1e9d6cc03512a6595
+    image_size_report_sha256: 415150282a6df3116f6cfd2073adda1cee3ad6080dcc3670f2668ca9c05e555c
+    renderer_archive_equivalence_sha256: 7053ae07679e93381793f3cc765a150bd9cddf31a82d5724a6e0ad3000014dbe
+    image_inspect_bytes:
+      api: 291808074
+      dispatcher: 357846579
+      renderer: 1021810527
+    renderer_saved_bytes_vs_imp001d: 138037303
+    same_build_reference_bytes: 1159877841
+    same_build_saved_bytes: 138067314
+    renderer_reduction_percent: 11.90
+    renderer_layers: 7
+    removed_archive_layers: 2
+    measurement_repeat: PASS_EXACT_SAME_BUILD_ARCHIVE_SAVING
+    installed_content_equivalence: PASS
+    renderer_regression_jobs: 16
+    png_pixel_comparisons: 11
+    pdf_raster_pages: 15
+    pdf_text_comparisons: 2
+    csv_byte_comparisons: 2
+    json_byte_comparisons: 12
+    manifest_semantic_comparisons: 12
+    negative_jobs: 4
+    service_tests_passed: 65
+    service_tests_failed: 0
+    webkit_test: PASS
+    source_and_security_gates: PASS
+    production_live_acceptance: DEFERRED_TO_IMP_001F
+    candidate_ci_run: 47777359064
+    candidate_ci_revision: 007ec08ec8ab27da18595462ed2d6474681b3635
+    candidate_artifact: 16041391072
+    candidate_renderer_bytes: 1021780516
+    candidate_reference_bytes: 1159847830
+    candidate_saved_bytes: 138067314
+    candidate_layers: 7
+    candidate_equivalence: PASS
+    candidate_source_review: PASS_UNCHANGED_INVENTORIES_AND_NOTICES
+    source_gate_rerun: PASS
+    reviewed_head_sha: 8de7091525c38b962b7d328234e23c8c373a00c3
+    browser_retry_run: 47780940393
+    browser_retry_failure: SAME_URL_FORM_NAVIGATION_RACE
+    browser_repair: await_new_document_before_dom_assertions
+    first_ci_run: 47777007790
+    first_ci_failure: LDVIEW_REGISTERED_PATH_INVENTORY
+    repair: compare_explicit_registered_missing_and_present_paths
+    source_review_required: false
+    baseline_renderer_bytes: 1159847830
+    evidence: docs/imp-001e-renderer.md
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
-  recommended: IMP-001E
-  reason: IMP-001D technically verified; after merge remove unnecessary renderer archive layers without changing installed content. Remaining live acceptance deferred to IMP-001F; production readiness gate retained.
+  recommended: IMP-001F
+  reason: IMP-001E technically verified; after merge reconcile final image/layer evidence and remaining live acceptance. Production readiness gate retained; release, deployment and compute require separate owner authorization.
 execution:
-  next_action: IMP-001E
+  next_action: IMP-001F
 steps:
   DEV-001:
     status: COMPLETE
@@ -935,7 +995,7 @@ steps:
     dependencies:
     - IMP-001C
   IMP-001E:
-    status: PENDING
+    status: COMPLETE
     dependencies:
     - IMP-001D
   IMP-001F:
