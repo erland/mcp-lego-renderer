@@ -145,13 +145,22 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.match(await page.locator('body').innerText(),/Status: disconnected/);
   const portal=await page.goto(origin+'/portal');
   assert.equal(portal.headers()['referrer-policy'],'strict-origin');
+  assert.equal(await page.getByRole('heading',{name:'My models',exact:true}).count(),1);
+  assert.match(await page.locator('body').innerText(),/No models yet/);
   await page.locator('input[name=name]').fill('Browser fixture');
+  await page.locator('input[name=description]').fill('Private model description');
+  await page.locator('input[name=comment]').fill('Initial original');
   const source='0 fixture\r\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\r\n';
   await page.locator('textarea[name=text]').fill(source.replaceAll('\r\n','\n'));
   const submitted=await submit('/portal/upload',page.getByRole('button',{name:'Validate and save (no rendering)'}));
   const sentSource=new URLSearchParams(submitted.postData()).get('text');
   assert.equal(sentSource.replaceAll('\r\n','\n'),source.replaceAll('\r\n','\n'));
   assert.match(await page.locator('body').innerText(),/Browser fixture/);
+  assert.match(await page.locator('body').innerText(),/Private model description/);
+  assert.match(await page.locator('body').innerText(),/Initial original/);
+  const modelPath=new URL(page.url()).pathname;
+  assert.match(modelPath,/^\/portal\/models\/[0-9a-f-]{36}$/);
+  const modelId=modelPath.split('/').pop();
   // Anonymous browser navigation resumes the same download after Google login.
   const path=await page.getByRole('link',{name:'Original MPD'}).getAttribute('href');
   assert.match(path,/^\/download\/version\/[0-9a-f-]{36}$/);
@@ -198,6 +207,65 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     assert.deepEqual(await readFile(await download.path()),Buffer.from(sentSource,'utf8'));
     assert.equal(download.suggestedFilename(),'model.mpd');
   }finally{await guest.close();}
+  // D: seed more than one page of distinct groups, including another
+  // version with the same original, and literal HTML-like model names.
+  const owner=await store.session((await context.cookies()).find(c=>c.name==='__Host-lego-session').value);
+  assert.ok(owner);
+  const second=await files.uploadVersion(owner,{modelId,comment:'Second original',text:sentSource});
+  assert.equal(second.versionNumber,2);
+  const fixtures=[];
+  for(let n=0;n<21;n++)fixtures.push(await files.upload(owner,{name:'Library '+String(n).padStart(2,'0'),text:sentSource}));
+  const special=await files.upload(owner,{name:'Zebra <b>literal</b>',text:sentSource});
+  await page.goto(origin+'/portal?sort=name');
+  assert.equal(await page.locator('.library-grid .library-item').count(),20);
+  assert.equal(await page.locator('.library-item .model-title').first().innerText(),'Browser fixture');
+  const firstCard=page.locator('.library-item').first();
+  assert.match(await firstCard.innerText(),/Version 2 · 2 version\(s\)/);
+  assert.equal(await page.locator('.library-item img').count(),0);
+  await page.getByRole('link',{name:'Next page',exact:true}).click();
+  assert.equal(await page.locator('.library-item').count(),3);
+  assert.match(await page.locator('.library-item').last().innerText(),/Zebra <b>literal<\/b>/);
+  assert.equal(await page.locator('.model-title b').count(),0);
+  await page.getByRole('searchbox',{name:'Search models'}).fill('ZEBRA');
+  await page.getByRole('button',{name:'Apply',exact:true}).click();
+  assert.equal(await page.locator('.library-item').count(),1);
+  assert.equal(await page.locator('.model-title').innerText(),'Zebra <b>literal</b>');
+  await page.getByRole('link',{name:'List',exact:true}).click();
+  assert.equal(await page.locator('.library-list .library-item').count(),1);
+  assert.equal(new URL(page.url()).searchParams.get('query'),'ZEBRA');
+  assert.equal(new URL(page.url()).searchParams.get('sort'),'name');
+  await page.getByRole('searchbox',{name:'Search models'}).fill('not found in fixture');
+  await page.getByRole('button',{name:'Apply',exact:true}).click();
+  assert.match(await page.locator('body').innerText(),/No matching models/);
+  await page.goto(origin+'/portal?query=Browser+fixture&view=list');
+  assert.equal(await page.locator('.library-item').count(),1);
+  for(const [width,height] of [[390,844],[768,1024],[1280,800]]){
+    await page.setViewportSize({width,height});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+  }
+  await page.emulateMedia({colorScheme:'dark'});
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()),'#101827');
+  await page.emulateMedia({colorScheme:'light'});
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()),'#f4f6fa');
+  await page.locator('.library-item').focus();
+  assert.equal(await page.locator('.library-item').evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(origin+modelPath);
+  assert.match(await page.locator('body').innerText(),/Version 2 \(latest\)/);
+  assert.equal(await page.getByRole('link',{name:'Original MPD'}).getAttribute('href'),'/download/version/'+second.versionId);
+  await page.goto(origin+modelPath+'?version='+path.split('/').pop());
+  assert.match(await page.locator('body').innerText(),/Version 1 \(historical\)/);
+  assert.equal(await page.getByRole('link',{name:'Original MPD'}).getAttribute('href'),path);
+  assert.equal((await page.goto(origin+modelPath+'?version='+special.versionId)).status(),404);
+  assert.equal((await page.goto(origin+'/portal?view=bogus')).status(),400);
+  assert.equal((await page.goto(origin+'/portal?cursor='+randomUUID())).status(),404);
+  await page.goto(origin+'/portal/jobs');
+  assert.equal(await page.getByRole('heading',{name:'Jobs',exact:true}).count(),1);
+  assert.match(await page.locator('body').innerText(),/No jobs yet/);
+  assert.equal((await lifecycle.quota(owner)).models,23);
+  assert.equal((await lifecycle.quota(owner)).versions,24);
+  assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
+  assert.equal(checks,3);
   // A different Google identity authenticates but cannot download this model.
   const other=await browser.newContext({ignoreHTTPSErrors:true});
   loginSubject='other-'+randomUUID();
@@ -207,10 +275,19 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     const response=await foreignPage.goto(origin+path);
     assert.equal(response.status(),404);
     assert.match(await foreignPage.locator('body').innerText(),/NOT_FOUND/);
+    assert.equal((await foreignPage.goto(origin+modelPath)).status(),404);
+    assert.equal((await foreignPage.goto(origin+'/portal')).status(),200);
+    assert.match(await foreignPage.locator('body').innerText(),/No models yet/);
+    assert.equal(await foreignPage.locator('.library-item').count(),0);
   }finally{loginSubject=subject;await other.close();}
+  await page.goto(origin+modelPath);
+  await page.locator('details.manage summary').click();
   await page.locator('input[name=confirmDelete]').check();
   await submit('/portal/delete-model',page.getByRole('button',{name:'Delete',exact:true}));
   assert.doesNotMatch(await page.locator('body').innerText(),/Browser fixture/);
+  assert.equal((await lifecycle.quota(owner)).models,22);
+  assert.equal((await lifecycle.quota(owner)).versions,22);
+  assert.equal((await context.request.get(origin+modelPath)).status(),404);
   const deleted=await browser.newContext({ignoreHTTPSErrors:true});
   try{assert.equal((await deleted.request.get(link.url,{maxRedirects:0})).status(),404);}
   finally{await deleted.close();}

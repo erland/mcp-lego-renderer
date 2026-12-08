@@ -14,6 +14,7 @@ export const browserHint='<p class="hint">If sign-in does not persist in an embe
 export function page(reply:FastifyReply,title:string,body:string,active?:'models'|'jobs'|'settings'|'modal'){
   if(body.includes('<form '))reply.header('Referrer-Policy','strict-origin');
   // No navigation during external MCP consent; avoid accidental abandonment.
+  active??=title==='Private settings'?'settings':title==='Personal Modal account'?'modal':undefined;
   const navLink=(key:string,href:string,label:string)=>'<a href="'+href+'"'+(active===key?' aria-current="page"':'')+'>'+label+'</a>';
   const navigation=title==='Authorize LEGO Renderer'?'':'<nav aria-label="Main navigation">'+navLink('models','/portal','Models')+navLink('jobs','/portal/jobs','Jobs')+navLink('settings','/settings','Settings')+navLink('modal','/settings/modal','Modal')+'</nav>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+' · LEGO Renderer</title><style>'+css+'</style></head><body><header><div class="bar"><a class="brand" href="/"><span class="mark">LR</span> LEGO Renderer</a>'+navigation+'</div></header><main><article><h1>'+escape(title)+'</h1>'+body+'</article></main><footer>Private workspace · Rendering only on explicit request.</footer></body></html>';

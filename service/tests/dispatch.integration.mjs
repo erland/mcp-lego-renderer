@@ -206,7 +206,21 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal((await http('/portal',{headers:{cookie:other.cookie}})).bytes.toString().includes('Actual dispatcher fixture'),false);
   assert.equal((await http('/portal')).status,303);
   const post=async(path,body,headers)=>http(path,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams(body).toString()});
-  assert.equal((await post('/portal/delete-model',{csrf,id:model.versionId,confirmDelete:'yes'},{cookie:other.cookie,origin})).status,403);
+  assert.equal((await post('/portal/delete-model',{csrf,id:model.modelId,confirmDelete:'yes'},{cookie:other.cookie,origin})).status,403);
+  const detail=await http('/portal/models/'+model.modelId,{headers:{cookie:who.cookie}});
+  assert.equal(detail.status,200);assert.match(detail.bytes.toString(),/Version 2 \(latest\)/);
+  assert.match(detail.bytes.toString(),new RegExp('name="versionId" value="'+second.data.versionId+'"'));
+  const historical=await http('/portal/models/'+model.modelId+'?version='+model.versionId,{headers:{cookie:who.cookie}});
+  assert.equal(historical.status,200);
+  assert.match(historical.bytes.toString(),new RegExp('name="versionId" value="'+model.versionId+'"'));
+  assert.equal((await http('/portal/models/'+model.modelId,{headers:{cookie:other.cookie}})).status,404);
+  const jobsPage=await http('/portal/jobs',{headers:{cookie:who.cookie}});
+  assert.equal(jobsPage.status,200);assert.match(jobsPage.bytes.toString(),/instructions.pdf/);
+  assert.match(jobsPage.bytes.toString(),new RegExp('/portal/models/'+model.modelId+'\\?version='+model.versionId));
+  assert.equal((await http('/portal/jobs',{headers:{cookie:other.cookie}})).bytes.toString().includes(j.id),false);
+  assert.equal((await post('/portal/render',{csrf,versionId:model.versionId,idempotencyKey:'no-consent',view:'iso',width:512,height:512,confirmCost:'no'},{cookie:who.cookie,origin})).status,400);
+  assert.equal((await post('/portal/delete-model',{csrf,id:model.modelId,confirmDelete:'no'},{cookie:who.cookie,origin})).status,400);
+  assert.equal(creates,2);
   const canc=(await tool(who,'lego_queue_render',{...stepRequest,idempotencyKey:'cancel-before-claim'})).data;
   assert.equal((await tool(who,'lego_cancel_job',{jobId:canc.id})).data.status,'cancelled');
   assert.equal((await dispatcher.once()).state,'idle');
@@ -240,11 +254,10 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal((await tool(who,'lego_queue_instructions',request)).data.id,j.id);
   assert.equal((await dispatcher.once()).state,'idle');
   assert.equal((await tool(who,'lego_get_quota',{})).data.sourceBytes,0);
-  // Preserve positive browser-form deletion coverage while the old portal
-  // is still in use. The form addresses an exact version, not a group.
+  // The new portal deletes the logical model only with explicit confirmation.
   const portalFixture=await tool(who,'lego_create_model',{name:'Portal delete fixture',text:source.toString('utf8')});
   assert.equal(portalFixture.error,false);
-  assert.equal((await post('/portal/delete-model',{csrf,id:portalFixture.data.versionId,confirmDelete:'yes'},{cookie:who.cookie,origin})).status,303);
+  assert.equal((await post('/portal/delete-model',{csrf,id:portalFixture.data.modelId,confirmDelete:'yes'},{cookie:who.cookie,origin})).status,303);
   assert.equal((await tool(who,'lego_get_model',{modelId:portalFixture.data.modelId})).data.code,'NOT_FOUND');
   assert.equal((await tool(who,'lego_get_quota',{})).data.sourceBytes,0);
   assert.equal(creates,2);
