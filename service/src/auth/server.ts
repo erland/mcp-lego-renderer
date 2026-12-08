@@ -1,7 +1,7 @@
 import Fastify,{type FastifyRequest,type FastifyReply} from 'fastify';
 import {timingSafeEqual,randomUUID} from 'node:crypto';
 import type {Lifecycle} from '../jobs/lifecycle.js';
-import {RepoError} from '../repositories.js';
+import {RepoError,librarySort} from '../repositories.js';
 import {FileError} from '../files/errors.js';
 import {z} from 'zod';
 import {mountMcp} from '../app.js';
@@ -40,7 +40,7 @@ const diagnosticRoutes=new Set(['/','/download/version/:id','/download/artifact/
   '/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent',
   '/token','/revoke','/settings','/settings/logout','/settings/modal',
   '/settings/modal/connect','/settings/modal/test','/settings/modal/disconnect',
-  '/portal','/portal/upload','/portal/render','/portal/instructions','/portal/cancel',
+  '/portal','/portal/models/:id','/portal/jobs','/portal/upload','/portal/render','/portal/instructions','/portal/cancel',
   '/portal/delete-model','/portal/delete-artifact','/mcp']);
 const routeLabel=(req:FastifyRequest)=>diagnosticRoutes.has(req.routeOptions.url??'')?req.routeOptions.url:'other';
 const methodLabel=(req:FastifyRequest)=>['GET','POST','DELETE','HEAD','OPTIONS'].includes(req.method)?req.method:'other';
@@ -144,7 +144,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     const old=readCookie(req,SESSION);if(old)await store.logout(old);
     reply.header('Set-Cookie',[cookie(FLOW,'',0),cookie(SESSION,s.session,28800)]);
     if(target)return reply.redirect(target+'?resume=1',303);
-    if(!f.request)return reply.redirect('/settings',303);
+    if(!f.request)return reply.redirect(lifecycle&&files?'/portal':'/settings',303);
     const a=f.request as Authorization;
     return reply.type('text/html').send(page(reply,'Authorize LEGO Renderer',
       '<p>Allow this MCP client to access your private LEGO data?</p><p>Redirect: '+escape(a.redirect_uri)+'</p><p>Scopes: '+escape(a.scope)+'</p><form method="post" action="/oauth/consent"><input type="hidden" name="consent" value="'+escape(s.consent)+'"><input type="hidden" name="csrf" value="'+csrf(s.session)+'"><button name="decision" value="allow">Allow</button> <button name="decision" value="deny">Deny</button></form>'));
@@ -198,15 +198,16 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   });
   app.get('/',async(req,reply)=>{
     const b=await browser(req);
+    if(b&&lifecycle&&files)return reply.redirect('/portal',303);
     return reply.type('text/html').send(page(reply,'Your LEGO workspace',
       '<p>Store private LEGO models, inspect their status and request renders or building instructions when enabled.</p>'+
-      (b?'<div class="cards">'+(lifecycle?'<a href="/portal">Models &amp; jobs<small>Manage models and results</small></a>':'')+'<a href="/settings">Preferences<small>Default canvas and view</small></a>'+(modal?'<a href="/settings/modal">Modal account<small>Personal credentials and status</small></a>':'')+'</div>':'<p><a class="primary" href="/settings/login">Sign in with Google</a></p>'+browserHint)));
+      (b?'<div class="cards">'+(lifecycle?'<a href="/portal">Models<small>Manage models and versions</small></a>':'')+'<a href="/settings">Preferences<small>Default canvas and view</small></a>'+(modal?'<a href="/settings/modal">Modal account<small>Personal credentials and status</small></a>':'')+'</div>':'<p><a class="primary" href="/settings/login">Sign in with Google</a></p>'+browserHint)));
   });
   app.get('/settings',async(req,reply)=>{
     const b=await browser(req);
     if(!b)return reply.type('text/html').send(page(reply,'Private settings','<p><a class="primary" href="/settings/login">Sign in with Google</a></p>'+browserHint));
     const p=await settings.get(b.owner),c=csrf(b.token);
-    return reply.type('text/html').send(page(reply,'Private settings','<p>Rendering preferences.</p>'+(lifecycle?'<p><a href="/portal">Models and jobs</a></p>':'')+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
+    return reply.type('text/html').send(page(reply,'Private settings','<p>Rendering preferences.</p>'+(lifecycle?'<p><a href="/portal">Models</a></p>':'')+(modal?'<p><a href="/settings/modal">Personal Modal account</a></p>':'')+'<form method="post" action="/settings"><input type="hidden" name="csrf" value="'+c+'"><label>Width <input name="width" type="number" min="128" max="2048" value="'+escape(p.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" value="'+escape(p.height)+'"></label><label> View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===p.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label><button>Save</button></form><form method="post" action="/settings/logout"><input type="hidden" name="csrf" value="'+c+'"><button>Sign out</button></form>'));
   });
   app.post('/settings',async(req,reply)=>{
     const b=await browser(req),q=fields(req.body);
@@ -271,26 +272,63 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     const hidden=(name:string,value:unknown)=>'<input type="hidden" name="'+name+'" value="'+escape(value)+'">';
     const form=(action:string,body:string)=>'<form method="post" action="/portal/'+action+'">'+body+'</form>';
     const link=(href:string,label:string)=>'<a href="'+escape(href)+'">'+escape(label)+'</a>';
+    const date=(value:unknown)=>{
+      const d=new Date(String(value));return Number.isFinite(d.getTime())?d.toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown';
+    };
+    const mib=(n:number)=>(n/(1024*1024)).toFixed(1)+' MiB';
+    const modelPath=(modelId:string,versionId?:string)=>'/portal/models/'+modelId+(versionId?'?version='+versionId:'');
+    const status=(value:unknown)=>({queued:'Queued',running:'Running',completed:'Completed',failed:'Failed',cancelled:'Cancelled',needs_recovery:'Needs recovery',valid:'Ready',pending:'Pending validation',invalid:'Invalid'} as Record<string,string>)[String(value)]??'Not generated';
+    const statusLabel=(value:unknown)=>'<span class="status-text">'+escape(status(value))+'</span>';
+    const counts=(v:any)=>Number.isInteger(v?.parts)&&Number.isInteger(v?.steps)?escape(v.parts)+' parts · '+escape(v.steps)+' steps':'Part and step counts unavailable';
+    const pagination=(url:string,next:string|null)=>'<div class="pagination">'+link(url,'First page')+(next?link(next,'Next page'):'<span class="hint">End of list</span>')+'</div>';
     app.get('/portal',async(req,reply)=>{
       const b=await browser(req);if(!b)return reply.redirect('/settings',303);
-      const q=fields(req.query),id=z.string().uuid().optional();
-      const cursors=z.strictObject({modelCursor:id,jobCursor:id,artifactCursor:id}).safeParse(q);
-      if(!cursors.success)return error(reply,400,'invalid_request');
-      const [m,j,a,quota,preferences]=await Promise.all([repo.listModels(b.owner,cursors.data.modelCursor),lifecycle.listJobs(b.owner,cursors.data.jobCursor),lifecycle.listArtifacts(b.owner,cursors.data.artifactCursor),lifecycle.quota(b.owner),settings.get(b.owner)]);
-      const c=hidden('csrf',csrf(b.token)),cost='<label><input type="checkbox" name="confirmCost" value="yes" required> I explicitly request this job and accept possible charges on my Modal account.</label>';
-      const enqueue=(modelId:string,action:string,controls:string)=>form(action,c+hidden('modelId',modelId)+hidden('idempotencyKey',randomUUID())+controls+cost+' <button>Queue job</button>');
-      const models=m.models.map(x=>'<li><strong>'+escape(x.name)+'</strong> ('+escape(x.id)+') '+link('/download/version/'+x.id,'Original MPD')+
-        (lifecycle.admissionEnabled?enqueue(x.id,'render','<label>View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===preferences.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label> <label>Width <input name="width" type="number" min="128" max="2048" required value="'+escape(preferences.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" required value="'+escape(preferences.height)+'"></label> <label>Step (optional, iso only) <input name="step" type="number" min="1" max="200"></label>')+enqueue(x.id,'instructions','<p>A4 building instructions</p>'):'')+
-        form('delete-model',c+hidden('id',x.id)+'<label><input type="checkbox" required name="confirmDelete" value="yes"> Delete model and all results</label> <button>Delete</button>')+'</li>').join('');
-      const jobs=j.jobs.map(x=>'<li>'+escape(x.id)+' · '+escape(x.kind)+' · '+escape(x.status)+' / '+escape(x.phase)+(x.safeError?' · '+escape(x.safeError):'')+(x.cancelRequested?' · Cancellation requested':'')+
+      const q=z.strictObject({query:z.string().max(120).optional(),sort:librarySort.default('recent'),view:z.enum(['cards','list']).default('cards'),cursor:z.string().uuid().optional()}).safeParse(fields(req.query));
+      if(!q.success)return error(reply,400,'invalid_request');
+      const {query='',sort,view,cursor}=q.data;
+      const url=(overrides:{view?:string;cursor?:string}={})=>'/portal?'+new URLSearchParams({query,sort,view:overrides.view??view,...(overrides.cursor?{cursor:overrides.cursor}:{})}).toString();
+      try{
+        const [m,quota]=await Promise.all([repo.listLibraryModels(b.owner,query,sort,cursor),lifecycle.quota(b.owner)]);
+        const c=hidden('csrf',csrf(b.token));
+        const metric=(label:string,value:string)=>'<div><dt>'+escape(label)+'</dt><dd>'+escape(value)+'</dd></div>';
+        const summary='<dl class="summary-grid">'+metric('Models',String(quota.models))+metric('Versions',quota.versions+' / '+quota.limits.versions)+metric('Storage used',mib(quota.physicalBytes)+' / '+mib(quota.limits.physicalBytes))+metric('Active jobs',quota.activeJobs+' / '+quota.limits.activeJobs)+'</dl>';
+        const upload='<details class="upload"'+(quota.models===0?' open':'')+'><summary>Upload model</summary><p class="hint">Paste an MPD or LDR original (up to 12,000 characters). This creates version 1 without rendering.</p>'+
+          form('upload',c+'<label class="full">Name <input name="name" maxlength="120" required></label><label class="full">Description (optional) <input name="description" maxlength="1000"></label><label class="full">Version comment (optional) <input name="comment" maxlength="1000"></label><label class="full">MPD/LDR text <textarea name="text" rows="8" cols="60" maxlength="12000" required></textarea></label><button>Validate and save (no rendering)</button>')+'</details>';
+        const toolbar='<form class="library-toolbar" method="get" action="/portal">'+hidden('view',view)+'<label class="search">Search models <input type="search" name="query" maxlength="120" value="'+escape(query)+'" placeholder="Search by name"></label><label>Sort by <select name="sort"><option value="recent"'+(sort==='recent'?' selected':'')+'>Recent activity</option><option value="name"'+(sort==='name'?' selected':'')+'>Name (A–Z)</option></select></label><button>Apply</button></form>';
+        const toggle='<div class="view-toggle" aria-label="Library layout">'+['cards','list'].map(v=>'<a href="'+escape(url({view:v}))+'" aria-current="'+(view===v?'true':'false')+'">'+(v==='cards'?'Cards':'List')+'</a>').join('')+'</div>';
+        const models=m.models.map(x=>'<li><a class="library-item" href="'+escape(modelPath(x.modelId))+'"><div class="placeholder" aria-hidden="true">Preview not yet available</div><div class="model-content"><strong class="model-title">'+escape(x.name)+'</strong><p>Version '+escape(x.latestVersionNumber)+' · '+escape(x.versionCount)+' version(s)</p><p class="hint">'+counts(x.latestValidation)+'</p><p><span class="hint">Latest version: </span>'+statusLabel(x.latestJobStatus??x.latestValidationStatus)+'</p><p class="hint">Activity: '+escape(date(x.activityAt))+'</p></div></a></li>').join('');
+        const results=models?'<ul class="'+(view==='cards'?'library-grid':'library-list')+'" aria-label="Models">'+models+'</ul>'+pagination(url(),m.nextCursor?url({cursor:m.nextCursor}):null):'<div class="empty-state"><p><strong>'+(query?'No matching models':'No models yet')+'</strong></p><p>'+(query?'Try a different search or '+link('/portal','clear search')+'.':'Upload your first model to begin.')+'</p></div>';
+        return reply.type('text/html').send(page(reply,'My models',summary+'<p class="hint">Originals and results are kept until you explicitly delete them. No rendering starts on upload or navigation.</p>'+upload+toolbar+toggle+results,'models'));
+      }catch(e){if(e instanceof RepoError&&e.code==='NOT_FOUND')return reply.code(404).type('text/html').send(page(reply,'Page no longer available','<p>The library changed. '+link(url(),'Return to the first page')+'.</p>','models'));throw e;}
+    });
+    // Minimal version-bound detail in D; E adds version selector and grouped
+    // file history. Never use a logical model ID as a source/job version ID.
+    app.get('/portal/models/:id',async(req,reply)=>{
+      const b=await browser(req);if(!b)return reply.redirect('/settings',303);
+      const id=z.string().uuid().safeParse(fields(req.params).id),q=z.strictObject({version:z.string().uuid().optional()}).safeParse(fields(req.query));
+      if(!id.success||!q.success)return error(reply,400,'invalid_request');
+      const m=await repo.getLibraryModel(b.owner,id.data);
+      const v=m?await files.modelInfo(b.owner,q.data.version??m.latestVersionId):null;
+      if(!m||!v||v.logicalModelId!==m.modelId)return reply.code(404).type('text/html').send(page(reply,'Model not found','<p>NOT_FOUND</p><p>'+link('/portal','Back to models')+'</p>','models'));
+      const c=hidden('csrf',csrf(b.token)),preferences=await settings.get(b.owner);
+      const cost='<label><input type="checkbox" name="confirmCost" value="yes" required> I explicitly request this job and accept possible charges on my Modal account.</label>';
+      const enqueue=(action:string,controls:string)=>form(action,c+hidden('versionId',v.id)+hidden('idempotencyKey',randomUUID())+controls+cost+' <button>Queue job</button>');
+      const controls=lifecycle.admissionEnabled?enqueue('render','<label>View <select name="view">'+['iso','front','side','top'].map(x=>'<option value="'+x+'"'+(x===preferences.view?' selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Width <input name="width" type="number" min="128" max="2048" required value="'+escape(preferences.width)+'"></label><label>Height <input name="height" type="number" min="128" max="2048" required value="'+escape(preferences.height)+'"></label><label>Step (optional, iso only) <input name="step" type="number" min="1" max="200"></label>')+enqueue('instructions','<p>A4 building instructions</p>'):'<p class="notice">Job admission is disabled.</p>';
+      const details='<div class="detail-grid"><div class="placeholder">Preview not yet available</div><dl class="metadata"><dt>Selected version</dt><dd>Version '+escape(v.versionNumber)+(v.id===m.latestVersionId?' (latest)':' (historical)')+'</dd><dt>Created</dt><dd>'+escape(date(v.createdAt))+'</dd><dt>Original</dt><dd>'+escape(v.sourceBytes)+' bytes · '+counts(v.validation)+'</dd><dt>SHA-256</dt><dd>'+escape(v.sourceSha256)+'</dd><dt>Validation</dt><dd>'+statusLabel(v.validationStatus)+'</dd><dt>Comment</dt><dd>'+escape(v.comment??'None')+'</dd></dl></div>';
+      const manage='<details class="manage"><summary>Manage model</summary>'+form('delete-model',c+hidden('id',m.modelId)+'<label><input type="checkbox" required name="confirmDelete" value="yes"> Delete this entire model, all '+escape(m.versionCount)+' version(s) and all results</label><button>Delete</button>')+'</details>';
+      return reply.type('text/html').send(page(reply,m.name,'<p class="breadcrumb">'+link('/portal','Models')+' / '+escape(m.name)+'</p>'+(m.description?'<p>'+escape(m.description)+'</p>':'')+details+'<p>'+(v.downloadPath?link('/download/version/'+v.id,'Original MPD'):'Original unavailable')+' · '+link('/portal/jobs','Jobs and results')+'</p><h2>Generate for version '+escape(v.versionNumber)+'</h2>'+controls+manage,'models'));
+    });
+    app.get('/portal/jobs',async(req,reply)=>{
+      const b=await browser(req);if(!b)return reply.redirect('/settings',303);
+      const id=z.string().uuid().optional(),q=z.strictObject({jobCursor:id,artifactCursor:id}).safeParse(fields(req.query));
+      if(!q.success)return error(reply,400,'invalid_request');
+      const [j,a,quota]=await Promise.all([lifecycle.listJobs(b.owner,q.data.jobCursor),lifecycle.listArtifacts(b.owner,q.data.artifactCursor),lifecycle.quota(b.owner)]);
+      const c=hidden('csrf',csrf(b.token));
+      const jobs=j.jobs.map(x=>'<li><p><strong>'+escape(x.kind)+'</strong> · '+statusLabel(x.status)+' · '+escape(x.phase)+'</p><p>'+(x.versionDeleted?'Deleted version':link(modelPath(x.logicalModelId,x.modelId),'Open version '+x.versionNumber))+'</p><p class="hint">Job '+escape(x.id)+' · '+escape(date(x.createdAt))+(x.safeError?' · '+escape(x.safeError):'')+(x.cancelRequested?' · Cancellation requested':'')+'</p>'+
         (['queued','running','needs_recovery'].includes(x.status)?form('cancel',c+hidden('id',x.id)+'<button>Request cancellation</button>'):'')+'</li>').join('');
-      const artifacts=a.artifacts.map(x=>'<li>'+escape(x.fileName)+' · '+escape(x.bytes)+' bytes · '+escape(x.jobId)+' '+(x.downloadPath?link(x.downloadPath,'Download'):'Metadata only')+
-        form('delete-artifact',c+hidden('id',x.id)+'<label><input type="checkbox" name="confirmDelete" value="yes" required> Delete result</label> <button>Delete</button>')+'</li>').join('');
-      const next=(key:string,cursor:string|null)=>cursor?'<p>'+link('/portal?'+key+'='+cursor,'Next page')+'</p>':'';
-      return reply.type('text/html').send(page(reply,'Private LEGO portal','<p>'+link('/settings','Settings')+' · '+link('/portal','Refresh')+'</p>'+
-        '<p>Job admission: '+(quota.admissionEnabled?'enabled':'disabled')+'. Jobs may incur charges only when explicitly queued.</p><p>Models: '+quota.models+' · Versions: '+quota.versions+'/'+quota.limits.versions+' · Physical bytes: '+quota.physicalBytes+'/'+quota.limits.physicalBytes+' · Source bytes: '+quota.sourceBytes+'/'+quota.limits.sourceBytes+' · Result bytes: '+quota.artifactBytes+'/'+quota.limits.artifactBytes+' · Jobs in last 24h: '+quota.jobsLast24h+'/'+quota.limits.jobsPer24h+'</p><p>Retention: models, versions and results are kept until explicitly deleted; active and uncertain jobs protected. Idempotency receipts remain.</p>'+
-        '<h2>Upload MPD/LDR text</h2>'+form('upload',c+'<label>Name <input name="name" maxlength="120" required></label><p><textarea name="text" rows="8" cols="60" maxlength="12000" required></textarea></p><button>Validate and save (no rendering)</button>')+
-        '<h2>Models</h2><ul>'+models+'</ul>'+next('modelCursor',m.nextCursor)+'<h2>Jobs</h2><ul>'+jobs+'</ul>'+next('jobCursor',j.nextCursor)+'<h2>Results</h2><ul>'+artifacts+'</ul>'+next('artifactCursor',a.nextCursor)));
+      const artifacts=a.artifacts.map(x=>'<li><p><strong>'+escape(x.fileName)+'</strong> · '+escape(x.bytes)+' bytes</p><p>'+link(modelPath(x.modelId,x.versionId),'Open version '+x.versionNumber)+' · '+(x.downloadPath?link(x.downloadPath,'Download'):'Metadata only')+'</p><p class="hint">Job '+escape(x.jobId)+'</p>'+form('delete-artifact',c+hidden('id',x.id)+'<label><input type="checkbox" name="confirmDelete" value="yes" required> Delete result</label><button>Delete</button>')+'</li>').join('');
+      const next=(key:string,cursor:string|null)=>cursor?'<p>'+link('/portal/jobs?'+key+'='+cursor,'Next page')+'</p>':'';
+      return reply.type('text/html').send(page(reply,'Jobs','<p>Job admission: '+(quota.admissionEnabled?'enabled':'disabled')+'. Jobs in last 24h: '+quota.jobsLast24h+' / '+quota.limits.jobsPer24h+'.</p><h2>Job history</h2>'+(jobs?'<ul class="job-list">'+jobs+'</ul>':'<p class="empty-state">No jobs yet.</p>')+next('jobCursor',j.nextCursor)+'<h2>Results</h2>'+(artifacts?'<ul class="job-list">'+artifacts+'</ul>':'<p class="empty-state">No results yet.</p>')+next('artifactCursor',a.nextCursor),'jobs'));
     });
     for(const action of ['upload','render','instructions','cancel','delete-model','delete-artifact'] as const){
       app.post('/portal/'+action,async(req,reply)=>{
@@ -299,14 +337,17 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     if(!b)return denied(req,reply,'session');
     if(!csrfOK(b.token,q.csrf))return denied(req,reply,'csrf');
         if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
-        const keys=action==='upload'?['name','text']:action==='render'?['modelId','idempotencyKey','view','width','height','step','confirmCost']:action==='instructions'?['modelId','idempotencyKey','confirmCost']:action==='cancel'?['id']:['id','confirmDelete'];
+        const keys=action==='upload'?['name','description','comment','text']:action==='render'?['versionId','idempotencyKey','view','width','height','step','confirmCost']:action==='instructions'?['versionId','idempotencyKey','confirmCost']:action==='cancel'?['id']:['id','confirmDelete'];
         if(Object.keys(q).some(k=>k!=='csrf'&&!keys.includes(k)))return error(reply,400,'invalid_request');
         try{
           let result;
-          if(action==='upload')result=await files.upload(b.owner,{name:q.name,text:q.text});
+          if(action==='upload'){
+            if(typeof q.text!=='string'||q.text.length>12000)return error(reply,400,'invalid_request');
+            result=await files.upload(b.owner,{name:q.name,description:q.description,comment:q.comment,text:q.text});
+          }
           else if(action==='render'||action==='instructions'){
             if(q.confirmCost!=='yes')return error(reply,400,'explicit_cost_confirmation_required');
-            const common={modelId:q.modelId,idempotencyKey:q.idempotencyKey,confirmCost:true};
+            const common={modelId:q.versionId,idempotencyKey:q.idempotencyKey,confirmCost:true};
             if(action==='render'){
               if(!/^\d{3,4}$/.test(scalar(q.width))||!/^\d{3,4}$/.test(scalar(q.height))||(q.step!==''&&q.step!==undefined&&!/^\d{1,3}$/.test(scalar(q.step))))return error(reply,400,'invalid_request');
               result=await lifecycle.queue(b.owner,'render',{...common,view:q.view,width:Number(q.width),height:Number(q.height),...(q.step?{step:Number(q.step)}:{})});
@@ -314,10 +355,12 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
           }else if(action==='cancel')result=await lifecycle.cancel(b.owner,scalar(q.id));
           else{
             if(q.confirmDelete!=='yes')return error(reply,400,'explicit_delete_confirmation_required');
-            result=action==='delete-model'?await lifecycle.deleteModel(b.owner,scalar(q.id)):await lifecycle.deleteArtifact(b.owner,scalar(q.id));
+            result=action==='delete-model'?await lifecycle.deleteLogicalModel(b.owner,scalar(q.id)):await lifecycle.deleteArtifact(b.owner,scalar(q.id));
           }
           if(result===null)return error(reply,404,'NOT_FOUND');
-          return reply.redirect('/portal',303);
+          if(action==='upload')return reply.redirect(modelPath(result.logicalModelId),303);
+          if(action==='render'||action==='instructions')return reply.redirect(modelPath(result.logicalModelId,result.modelId),303);
+          return reply.redirect(action==='cancel'||action==='delete-artifact'?'/portal/jobs':'/portal',303);
         }catch(e){
           const code=e instanceof RepoError||e instanceof FileError||e instanceof ModalError?e.code:'DB_UNAVAILABLE';
           return error(reply,code==='NOT_FOUND'?404:code==='JOB_CONFLICT'?409:code==='RESOURCE_LIMIT'?429:400,code);
