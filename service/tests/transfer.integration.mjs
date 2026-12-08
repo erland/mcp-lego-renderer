@@ -104,7 +104,10 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.equal((await owned(db,a.owner,c=>c.query('SELECT id FROM lego.jobs'))).rowCount,0);
     assert.deepEqual(await storage.read(a.owner,sha256(source),source.length),source);
     assert.equal((await stat(join(storage.root,a.owner,sha256(source)))).mode&0o777,0o400);
-    const path='/download/model/'+models[0].versionId;
+    const path='/download/version/'+models[0].versionId;
+    assert.equal(models[0].downloadPath,origin+path);
+    assert.equal((await http('/download/model/'+models[0].versionId,{headers:{cookie:a.cookie}})).status,404);
+    assert.equal((await http('/download/version/'+models[0].modelId,{headers:{cookie:a.cookie}})).status,404);
     assert.equal((await http(path)).status,401);
     assert.equal((await http(path,{headers:{authorization:'Bearer '+a.token}})).status,401);
     assert.equal((await http(path,{headers:{cookie:b.cookie}})).status,404);
@@ -159,17 +162,22 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
   });
   await t.test('signed model download is explicitly requested, owner-scoped, bounded and revocable',async()=>{
     const modelId=models[0].versionId;
-    const foreign=await signed(b,'model',modelId);
+    const foreign=await signed(b,'version',modelId);
     assert.equal(foreign.data.code,'NOT_FOUND');
-    assert.deepEqual(foreign.data,(await signed(b,'model',randomUUID())).data);
-    const noauth=await http('/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'model',id:modelId}}})});
+    assert.deepEqual(foreign.data,(await signed(b,'version',randomUUID())).data);
+    const noauth=await http('/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'version',id:modelId}}})});
     assert.equal(noauth.status,401);
     const readOnly=await identity(subjectA,'lego:read');
-    const issued=await signed(readOnly,'model',modelId);
+    assert.equal((await signed(readOnly,'model',modelId)).error,true);
+    assert.equal((await signed(readOnly,'version',models[0].modelId)).data.code,'NOT_FOUND');
+    const issued=await signed(readOnly,'version',modelId);
     assert.equal(issued.error,false);
     assert.equal(issued.data.sha256,sha256(source));
     assert.equal(issued.data.sizeBytes,source.length);
     assert.equal(issued.data.filename,'model.mpd');
+    assert.equal(issued.data.kind,'version');
+    assert.equal(issued.data.modelId,models[0].modelId);
+    assert.equal(issued.data.versionId,modelId);assert.equal(issued.data.versionNumber,1);
     const remaining=Date.parse(issued.data.expiresAt)-Date.now();
     assert.ok(remaining>0&&remaining<=600000);
     const path=signedPath(issued.data);
@@ -191,7 +199,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.deepEqual((await http(path,{headers:{cookie:b.cookie}})).bytes,source);
     await store.revoke(readOnly.refresh,client);
     assert.equal((await http(path)).status,404);
-    assert.equal((await signed(a,'model',modelId)).error,false);
+    assert.equal((await signed(a,'version',modelId)).error,false);
   });
   await t.test('trusted worker handoff validates manifest, type, owner, hash and atomic metadata',async()=>{
     const j=await repo.reserveJob(a.owner,{modelId:models[0].versionId,kind:'instructions',idempotencyKey:'transfer-worker',options:{pageSize:'A4'}});
@@ -211,6 +219,8 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     const r=await tool(a,'lego_get_render_image',{artifactId:png.id});assert.equal(r.error,false,r.raw);
     assert.equal(r.content[1].type,'image');assert.equal(r.content[1].mimeType,'image/png');
     assert.deepEqual(Buffer.from(r.content[1].data,'base64'),artifacts.get('model.png'));
+    assert.equal(r.data.modelId,models[0].modelId);assert.equal(r.data.versionId,models[0].versionId);
+    assert.equal(r.data.jobId,jobId);assert.equal(r.data.sourceSha256,sha256(source));
     assert.equal(r.data.sha256,sha256(artifacts.get('model.png')));assert.equal(r.data.width,1000);assert.equal(r.data.height,800);
     const foreign=await tool(b,'lego_get_render_image',{artifactId:png.id});
     assert.deepEqual(foreign.data,(await tool(b,'lego_get_render_image',{artifactId:randomUUID()})).data);
@@ -221,6 +231,10 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
       assert.equal(issued.data.sha256,m.sha256);
       assert.equal(issued.data.sizeBytes,m.bytes);
       assert.equal(issued.data.filename,m.fileName);
+      assert.equal(issued.data.modelId,models[0].modelId);
+      assert.equal(issued.data.versionId,models[0].versionId);
+      assert.equal(issued.data.versionNumber,1);
+      assert.equal(issued.data.jobId,jobId);
       const downloaded=await http(signedPath(issued.data));
       assert.equal(downloaded.status,200);
       assert.deepEqual(downloaded.bytes,artifacts.get(m.fileName));
@@ -232,7 +246,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
       assert.equal((await http(path)).status,401);
     }
     const pdfLink=signedPath((await signed(a,'artifact',pdf.id)).data);
-    const modelLink=signedPath((await signed(a,'model',models[0].versionId)).data);
+    const modelLink=signedPath((await signed(a,'version',models[0].versionId)).data);
     const pngLink=signedPath((await signed(a,'artifact',png.id)).data);
     const p=join(storage.root,a.owner,pdf.sha256),bad=Buffer.from(artifacts.get('instructions.pdf'));bad[20]^=1;
     await chmod(p,0o600);await writeFile(p,bad);await chmod(p,0o400);

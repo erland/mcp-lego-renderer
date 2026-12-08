@@ -154,9 +154,9 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.match(await page.locator('body').innerText(),/Browser fixture/);
   // Anonymous browser navigation resumes the same download after Google login.
   const path=await page.getByRole('link',{name:'Original MPD'}).getAttribute('href');
-  assert.match(path,/^\/download\/model\/[0-9a-f-]{36}$/);
+  assert.match(path,/^\/download\/version\/[0-9a-f-]{36}$/);
   const signedResult=await context.request.post(origin+'/mcp',{headers:{authorization:'Bearer '+access,accept:'application/json, text/event-stream','content-type':'application/json'},
-    data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'model',id:path.split('/').pop()}}}});
+    data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'version',id:path.split('/').pop()}}}});
   assert.equal(signedResult.status(),200);
   const wire=await signedResult.text(),event=wire.split('\n').find(l=>l.startsWith('data:'));
   const rpc=JSON.parse(event?event.slice(5).trim():wire);
@@ -189,7 +189,7 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     const lost=await guestPage.goto(origin+path+'?resume=1');
     assert.equal(lost.status(),401);
     assert.match(await guestPage.locator('body').innerText(),/external browser/);
-    for(const bad of ['https://evil.example/x','//evil.example/x','/settings','/download/model/../'+path.split('/').pop(),path+'?x=1',path+'#x',path.replace('/model/','/%6dodel/'),path+'\n']){
+    for(const bad of ['https://evil.example/x','//evil.example/x','/settings',path.replace('/version/','/model/'),'/download/version/../'+path.split('/').pop(),path+'?x=1',path+'#x',path.replace('/version/','/%76ersion/'),path+'\n']){
       const response=await guest.request.get(origin+'/settings/login?'+new URLSearchParams({download:bad}),{maxRedirects:0});
       assert.equal(response.status(),400);
     }
