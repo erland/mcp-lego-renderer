@@ -154,6 +154,8 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.equal((await tool(a,'lego_get_version',{versionId:first.versionId})).data.comment,'Initial version');
     assert.equal((await tool(a,'lego_get_version',{versionId:up.data.versionId})).data.comment,'second');
     assert.equal((await tool(a,'lego_rename_model',{modelId:first.modelId,name:'Renamed fixture',description:'private model'})).data.name,'Renamed fixture');
+    assert.equal((await tool(a,'lego_get_version',{versionId:first.versionId})).data.name,'Renamed fixture');
+    assert.equal((await tool(a,'lego_get_version_source',{versionId:first.versionId})).data.name,'Renamed fixture');
     assert.equal((await tool(a,'lego_get_model',{modelId:first.modelId})).data.description,'private model');
     assert.equal((await tool(b,'lego_list_versions',{modelId:first.modelId})).data.code,'NOT_FOUND');
     assert.equal((await tool(b,'lego_get_version',{versionId:up.data.versionId})).data.code,'NOT_FOUND');

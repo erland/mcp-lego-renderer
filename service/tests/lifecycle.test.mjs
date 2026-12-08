@@ -45,11 +45,11 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     await assert.rejects(lifecycle.queue(b.owner,'instructions',{modelId:b.id,pageSize:'A4',confirmCost:true,idempotencyKey:'no-seq'}),/BUILD_SEQUENCE_REQUIRED/);
     const j=await lifecycle.queue(b.owner,'render',input(b,'first'));
     assert.equal(await lifecycle.cancel(a.owner,j.id),null);
-    assert.equal(await lifecycle.deleteModel(a.owner,b.id),null);
-    await assert.rejects(lifecycle.deleteModel(b.owner,b.id),/JOB_CONFLICT/);
+    assert.equal(await lifecycle.deleteLogicalModel(a.owner,b.logicalModelId),null);
+    await assert.rejects(lifecycle.deleteLogicalModel(b.owner,b.logicalModelId),/JOB_CONFLICT/);
     assert.equal((await lifecycle.cancel(b.owner,j.id)).status,'cancelled');
     assert.equal((await lifecycle.cancel(b.owner,j.id)).status,'cancelled');
-    assert.equal((await lifecycle.deleteModel(b.owner,b.id)).deleted,true);
+    assert.equal((await lifecycle.deleteLogicalModel(b.owner,b.logicalModelId)).deleted,true);
     assert.equal(await repo.getModel(b.owner,b.id),null);
     await accounts.disconnect(b.owner);
     assert.equal((await lifecycle.queue(b.owner,'render',input(b,'first'))).id,j.id);
@@ -91,7 +91,7 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     assert.equal((await raised.quota(a.owner)).jobsLast24h,11);
     assert.equal((await raised.cancel(a.owner,extra.id)).status,'cancelled');
     await assert.rejects(lifecycle.queue(a.owner,'render',input(a)),/RESOURCE_LIMIT/);
-    await lifecycle.deleteModel(a.owner,a.id);
+    await lifecycle.deleteLogicalModel(a.owner,a.logicalModelId);
     const again=await files.upload(a.owner,{name:'Again',text:source.toString()});
     await assert.rejects(lifecycle.queue(a.owner,'render',input({id:again.modelId})),/RESOURCE_LIMIT/);
     await admin.query("UPDATE lego.jobs SET created_at=now()-interval '25 hours' WHERE owner_id=$1",[a.owner]);
@@ -238,7 +238,7 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     // The real worker integration separately checks stored original bytes.
     const addJob=async(versionId,status,time)=>{
       const id=randomUUID();
-      await owned(admin,a.owner,c=>c.query("INSERT INTO lego.jobs(id,owner_id,version_id,source_sha256,kind,options,idempotency_key,request_sha256,status,phase,created_at) VALUES($1,$2,$3,$4,'render','{}',$1::text,$4,$5,'terminal',$6)",[id,a.owner,versionId,sha256(source),status,time]));
+      await owned(admin,a.owner,c=>c.query("INSERT INTO lego.jobs(id,owner_id,version_id,source_sha256,kind,options,idempotency_key,request_sha256,status,phase,created_at) VALUES($1,$2,$3,$4,'render','{}',$7,$4,$5,'terminal',$6)",[id,a.owner,versionId,sha256(source),status,time,id]));
       return id;
     };
     const addFile=async(jobId,name,media,stored,time,id=randomUUID())=>{

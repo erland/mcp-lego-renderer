@@ -133,15 +133,14 @@ export class Lifecycle{
   private async scrubModel(c:PoolClient,owner:string,id:string){
     await c.query("UPDATE lego.models SET name='[deleted]',description=NULL,deleted_at=now(),updated_at=now() WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL",[owner,id]);
   }
-  private async deleteVersionRows(c:PoolClient,owner:string,id:string,allowLast:boolean){
+  private async deleteVersionRows(c:PoolClient,owner:string,id:string){
     const v=(await c.query('SELECT model_id,deleted_at FROM lego.model_versions WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0];
     if(!v)return null;
     if(v.deleted_at)return {deleted:true,alreadyDeleted:true};
     const n=(await c.query('SELECT count(*)::int AS n FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND deleted_at IS NULL',[owner,v.model_id])).rows[0].n;
-    if(n===1&&!allowLast)throw new RepoError('JOB_CONFLICT');
+    if(n===1)throw new RepoError('JOB_CONFLICT');
     await this.scrubVersion(c,owner,id);
-    if(n===1)await this.scrubModel(c,owner,v.model_id);
-    else await c.query('UPDATE lego.models SET updated_at=now() WHERE owner_id=$1 AND id=$2',[owner,v.model_id]);
+    await c.query('UPDATE lego.models SET updated_at=now() WHERE owner_id=$1 AND id=$2',[owner,v.model_id]);
     return {deleted:true,alreadyDeleted:false};
   }
   private async gc(owner:string){
@@ -163,7 +162,7 @@ export class Lifecycle{
     checked(uuid,versionId);
     return this.afterDelete(owner,await owned(this.pool,owner,async c=>{
       await ownerLock(c,owner);
-      return this.deleteVersionRows(c,owner,versionId,false);
+      return this.deleteVersionRows(c,owner,versionId);
     }));
   }
   async deleteLogicalModel(owner:string,modelId:string){
@@ -178,15 +177,6 @@ export class Lifecycle{
       for(const version of versions)await this.scrubVersion(c,owner,version.id);
       await this.scrubModel(c,owner,modelId);
       return {deleted:true,alreadyDeleted:false};
-    }));
-  }
-  // Temporary v1 adapter: existing API/portal addresses one upload by version
-  // ID, and must never implicitly delete other versions. Remove in C.
-  async deleteModel(owner:string,id:string){
-    checked(uuid,id);
-    return this.afterDelete(owner,await owned(this.pool,owner,async c=>{
-      await ownerLock(c,owner);
-      return this.deleteVersionRows(c,owner,id,true);
     }));
   }
   async deleteArtifact(owner:string,id:string){
