@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-001H
-in_progress: CHANGE-001H
+selected_step: IMP-001F
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -53,6 +53,7 @@ completed_steps:
 - CHANGE-001E
 - CHANGE-001F
 - CHANGE-001G
+- CHANGE-001H
 verification:
   planning_handoff:
     status: PASS
@@ -1370,7 +1371,32 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
   change001h:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_pr: 51
+    verified_head_sha: 19bcc0ae74301f13c945e382edd4563e7df4748d
+    verified_ci_revision: 6bff9377d2fb3db639d65563f0df0202304a9fd6
+    verified_tree_sha: 21e7ac2a92a8c8218884433262eddb24827ec45c
+    pr_run_ids: [48115684397, 48115684451, 48115684527, 48115684352, 48115684470]
+    service_job_id: 147652337076
+    worker_job_id: 147652322486
+    service_tests: PASS_68
+    db_role_profiles: PASS_5
+    automatic_success_profiles: PASS_4
+    manual_success_profiles: PASS_1
+    webkit: PASS
+    mcp_transfer: PASS_7
+    dispatch_portal: PASS_2
+    exact_prefix_and_default_refusal: PASS
+    active_uncertain_and_peer_guards: PASS
+    invalid_opt_in_and_enable_guards: PASS
+    atomic_late_failure_rollback: PASS
+    repeat_preserves_v2: PASS
+    compose_reset_gc_restore: PASS_DISPOSABLE_ONLY
+    worker_artifact_id: 16192502584
+    worker_artifact_sha256: 6bc3c93997b83d07dbd74364b5294206868660bc62782f4879e1e5514fc650e7
+    worker_artifact_revision: 6bff9377d2fb3db639d65563f0df0202304a9fd6
+    source_and_security: PASS_NO_HIGH_CRITICAL_REPORTED
+    migration_sql_unchanged: true
     baseline_main: b25d810c4caa3e055db2994f27f5d63525d73a42
     scope: explicit opt-in atomic 001-008 to 009 automatic legacy reset
     owner_decision: legacy model job artifact data need not be preserved
@@ -1380,10 +1406,10 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
 next:
-  recommended: CHANGE-001H
-  reason: Implement and verify opt-in atomic legacy reset after observed migration refusal. No live reset/release/deploy/compute in PR.
+  recommended: IMP-001F
+  reason: CHANGE-001H technical acceptance complete on verified PR 51 candidate. After green completion checks and merge, prepare new release and resume F2/G0 with explicit owner opt-in for legacy reset. Offline/backup/provider checks and live acceptance remain. No automatic release/deploy/compute.
 execution:
-  next_action: CHANGE-001H
+  next_action: IMP-001F
 steps:
   DEV-001:
     status: COMPLETE
@@ -1614,6 +1640,6 @@ steps:
     dependencies:
     - CHANGE-001F
   CHANGE-001H:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001G
