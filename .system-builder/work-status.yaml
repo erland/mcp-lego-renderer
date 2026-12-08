@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001C
-in_progress: CHANGE-001C
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1170,7 +1170,21 @@ verification:
   change001c:
     status: IN_PROGRESS
     substep: C1
-    substep_status: PENDING_CI
+    substep_status: COMPLETE
+    c1_verified_pr: 44
+    c1_verified_head_sha: d5d69a1de1e29f4d22751afc187629cade5ab5af
+    c1_verified_ci_revision: 7b68502d92c84df54e9a26374efdec2a4e6db1ad
+    c1_verified_tree_sha: d3f379e92980f369782c858acfe7a3e0469e78e1
+    c1_pr_run_ids: [47987409060, 47987409073, 47987409100, 47987409135, 47987409137]
+    c1_service_tests: PASS_67
+    c1_role_profiles: PASS_5
+    c1_webkit: PASS
+    c1_mcp_transfer: PASS_7
+    c1_dispatch_portal: PASS_2
+    c1_oauth_tool_discovery_and_isolation: PASS
+    c1_model_version_operations: PASS
+    c1_compose_legacy_reset_and_rollback: PASS
+    c1_security_and_source: PASS
     scope: logical model and version MCP operations, explicit versionId job input
     baseline_main: 85399cf56efea7ffff68ed40e0d6d163cb613fcd
     baseline_tree: 68ceeaa56a111f1792e7c0ba39bd025d333fa7f7
@@ -1185,7 +1199,7 @@ verification:
     evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001C
-  reason: C1 pending full CI; C2 completes job/artifact provenance and filtering, version download route and signed capability v2. No interim release. F2 remains blocked.
+  reason: C1 verified COMPLETE in PR 44. After green latest checks and merge, implement C2 job/artifact provenance and filtering, version download route and signed capability v2. Parent C remains IN_PROGRESS. No interim release. F2 remains blocked.
 execution:
   next_action: CHANGE-001C
 steps:

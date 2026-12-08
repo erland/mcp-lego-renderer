@@ -73,7 +73,7 @@ Extern MCP-kontrakt oförändrat. Intern fast `renderer.modal_io receive` tar bi
 
 ## CHANGE-001 – MCP v2 målkontrakt
 
-C1 implementation under verifiering: modell-/versionsverktyg och explicit versionId i köanrop/jobbsvar enligt nedan; `sort=recent|name`, cursor UUID för aktuell filtrerad/sorterad snapshot, ingen implicit version. C2 återstår för job/artifact group+version-proveniens och filter, version-download-route och kind samt capability v2. Fram till C2 avser tidigare kind=model och /download/model/:id exakt versionId. Detta är en intern utvecklingsrevision, inte en release eller ett långsiktigt v1-kompatibilitetskrav.
+C1 verifierad COMPLETE i PR #44 (se change-001-model-library.md): modell-/versionsverktyg och explicit versionId i köanrop/jobbsvar enligt nedan; `sort=recent|name`, cursor UUID för aktuell filtrerad/sorterad snapshot, ingen implicit version. C2 återstår för job/artifact group+version-proveniens och filter, version-download-route och kind samt capability v2. Fram till C2 avser tidigare kind=model och /download/model/:id exakt versionId. Detta är en intern utvecklingsrevision, inte en release eller ett långsiktigt v1-kompatibilitetskrav.
 Alla ID UUID; modelId=logisk modell, versionId=immutable original, jobId/artifactId oförändrade begrepp. Serverhärledd owner, befintliga lego:read/write och read+write policy för mutationer. Strict schema, exakt en input text/base64/native, tidigare gränser/SSRF. Bounded limit 1–100, stabil cursor per sort/filter.
 
 | Verktyg | Input (princip) | Resultat |
