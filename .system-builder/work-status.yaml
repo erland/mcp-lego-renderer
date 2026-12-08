@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-001C
-in_progress: CHANGE-001C
+selected_step: CHANGE-001D
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -48,6 +48,7 @@ completed_steps:
 - IMP-002E
 - CHANGE-001A
 - CHANGE-001B
+- CHANGE-001C
 verification:
   planning_handoff:
     status: PASS
@@ -1168,8 +1169,8 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
   change001c:
-    status: IN_PROGRESS
-    substep: C1
+    status: COMPLETE
+    substep: C2
     substep_status: COMPLETE
     c1_verified_pr: 44
     c1_verified_head_sha: d5d69a1de1e29f4d22751afc187629cade5ab5af
@@ -1188,13 +1189,29 @@ verification:
     scope: logical model and version MCP operations, explicit versionId job input
     baseline_main: 85399cf56efea7ffff68ed40e0d6d163cb613fcd
     baseline_tree: 68ceeaa56a111f1792e7c0ba39bd025d333fa7f7
-    c2: PENDING_CI
+    c2: COMPLETE
+    c2_verified_pr: 45
+    c2_verified_head_sha: 0480b7226610dd216eb0d9f764fa9f4d345b6aeb
+    c2_verified_ci_revision: 54c0f74d78fbb0649ecc658fe1050c641d24d660
+    c2_verified_tree_sha: 836740ca4a366855c9d69f1218e79ae0b5d5256c
+    c2_merged_main: 1715ba3a49c2fb5dda5a084123e8b98cf3a89949
+    c2_pr_run_ids: [47990712483, 47990712530, 47990712556, 47990712618, 47990712628]
+    c2_service_tests: PASS_67
+    c2_role_profiles: PASS_5
+    c2_webkit: PASS
+    c2_mcp_transfer: PASS_7
+    c2_dispatch_portal: PASS_2
+    c2_job_artifact_provenance_filters: PASS
+    c2_signed_v2_and_legacy_rejection: PASS
+    c2_compose_legacy_reset_and_rollback: PASS
+    c2_security_and_source: PASS
+    c2_acceptance_ac013: PASS_TECHNICAL_CI
     c2_base_main: a7fa2aa2dd7f09702cea15b68ab4417359c43b2f
     c2_base_tree: 4211c9305b011b2bb063f542508abdbb30c54aa3
     c2_base_main_run_ids: [47990009825, 47990009864, 47990009881, 47990009931, 47990010019]
     c2_scope: exact job and artifact provenance, owner-scoped filters, download version route and v2 capability
-    signed_download_contract: IMPLEMENTED_PENDING_CI
-    job_artifact_provenance_filters: IMPLEMENTED_PENDING_CI
+    signed_download_contract: PASS_V2
+    job_artifact_provenance_filters: PASS
     internal_portal_bridge: TEMPORARY_NO_RELEASE
     actual_reset_authorized: false
     live_release_authorized: false
@@ -1202,10 +1219,10 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
 next:
-  recommended: CHANGE-001C
-  reason: C2 implemented; verify full CI and actual MCP/HTTP/DB/worker results, then complete C2 and parent C before D. No interim release. F2 remains blocked.
+  recommended: CHANGE-001D
+  reason: C1 and C2 verified COMPLETE on merged implementation; after green completion PR and merge, implement model-centric portal library. Internal portal bridge remains until D/E. No interim release. F2 remains blocked.
 execution:
-  next_action: CHANGE-001C
+  next_action: CHANGE-001D
 steps:
   DEV-001:
     status: COMPLETE
@@ -1416,7 +1433,7 @@ steps:
     dependencies:
     - CHANGE-001A
   CHANGE-001C:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001B
   CHANGE-001D:
