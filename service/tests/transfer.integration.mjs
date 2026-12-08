@@ -168,7 +168,11 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     const noauth=await http('/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'version',id:modelId}}})});
     assert.equal(noauth.status,401);
     const readOnly=await identity(subjectA,'lego:read');
-    assert.equal((await signed(readOnly,'model',modelId)).error,true);
+    const legacyKind=await http('/mcp',{method:'POST',headers:{authorization:'Bearer '+readOnly.token,'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'lego_get_download_link',arguments:{kind:'model',id:modelId}}})});
+    assert.equal(legacyKind.status,200);
+    const legacyText=legacyKind.bytes.toString(),legacyLine=legacyText.split('\n').find(x=>x.startsWith('data:'));
+    const legacyRpc=JSON.parse(legacyLine?legacyLine.slice(5).trim():legacyText);
+    assert.ok(legacyRpc.error||legacyRpc.result?.isError===true);
     assert.equal((await signed(readOnly,'version',models[0].modelId)).data.code,'NOT_FOUND');
     const issued=await signed(readOnly,'version',modelId);
     assert.equal(issued.error,false);
