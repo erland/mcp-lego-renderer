@@ -321,10 +321,34 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.match(await page.locator('body').innerText(),/Updated private description/);
   await page.setViewportSize({width:1280,height:800});
   await page.screenshot({path:'output/model-version-desktop.png',fullPage:false});
+  // Keep the actual no-horizontal-scroll assertion. Capture the fixture
+  // before asserting and report geometric diagnostics (no text or values).
+  async function checkDetailWidth(width,height,stage){
+    await page.setViewportSize({width,height});
+    const layout=await page.evaluate(()=>{
+      const viewport=document.documentElement.clientWidth;
+      const scrollWidth=document.documentElement.scrollWidth;
+      const offenders=Array.from(document.querySelectorAll('body *')).flatMap(el=>{
+        const r=el.getBoundingClientRect();
+        if(!r.width||!r.height)return [];
+        if(r.right<=viewport+1&&r.left>=-1)return [];
+        return [{tag:el.tagName,cls:typeof el.className==='string'?el.className:'',left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width)}];
+      }).slice(0,30);
+      return {viewport,scrollWidth,offenders};
+    });
+    if(layout.scrollWidth>layout.viewport)await page.screenshot({path:'output/model-version-overflow-'+width+'-'+stage+'.png',fullPage:true});
+    assert.ok(layout.scrollWidth<=layout.viewport,'Version detail overflow '+stage+': '+JSON.stringify(layout));
+  }
+  for(const [width,height] of [[320,740],[390,844],[768,1024],[1280,800]]){
+    await checkDetailWidth(width,height,'closed');
+  }
   await page.setViewportSize({width:390,height:844});
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
   await page.screenshot({path:'output/model-version-mobile.png',fullPage:false});
+  await page.locator('details.upload summary').click();
+  await checkDetailWidth(390,844,'upload-open');
+  await page.locator('details.upload summary').click();
   await page.locator('details.manage summary').click();
+  await checkDetailWidth(390,844,'manage-open');
   await page.locator('form[action="/portal/delete-version"] input[name=confirmDelete]').check();
   await submit('/portal/delete-version',page.getByRole('button',{name:'Delete version',exact:true}));
   assert.equal(new URL(page.url()).search,'');
