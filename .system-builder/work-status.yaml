@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-001F
-in_progress: CHANGE-001F
+selected_step: CHANGE-001G
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -51,6 +51,7 @@ completed_steps:
 - CHANGE-001C
 - CHANGE-001D
 - CHANGE-001E
+- CHANGE-001F
 verification:
   planning_handoff:
     status: PASS
@@ -1288,9 +1289,25 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
   change001f:
-    status: PENDING_CI
+    status: COMPLETE
     repair: CHANGE-001F-REPAIR-01
-    repair_status: PENDING_CI
+    repair_status: PASS
+    verified_pr: 49
+    verified_head_sha: 4f1d5db43cf204bf50120cbd9f7115ec987a459f
+    verified_ci_revision: 105767907d2912f792f6ce2b382423dce9349c2f
+    verified_tree_sha: cc066f742850204e3714f1605aa068eccfdaf509
+    pr_run_ids: [48014648728, 48014648840, 48014648572, 48014648670, 48014648849]
+    service_tests: PASS_68
+    webkit: PASS
+    mcp_transfer: PASS_7
+    dispatch_portal: PASS_2
+    compose_and_renderer_regression: PASS
+    security_and_source: PASS
+    visual_review: PASS_SYNTHETIC_PREVIEW_FIXTURE
+    visual_artifact_id: 16146807698
+    visual_artifact_sha256: 34eed116c57b6ebb14d3e185e338d91467d87074943db03e1f383217095b9da0
+    visual_artifact_revision: 105767907d2912f792f6ce2b382423dce9349c2f
+    native_pdf_viewer_ui: NOT_VERIFIED_HTTP_INLINE_BYTES_PASS
     failed_head_sha: 371fae8bdb3132dc24b10b2cbebb39c5ace1ea4f
     failed_service_run_id: 48011026765
     failed_service_job_id: 147288736633
@@ -1300,20 +1317,20 @@ verification:
     baseline_tree: 64356cd376d3b2961763cee53463d8f8fc19cd2d
     baseline_pr: 48
     baseline_main_run_ids: [48009901087, 48009901157, 48009901196, 48009901200, 48009901221]
-    preview_routes: IMPLEMENTED_PENDING_CI
-    storage_ux: IMPLEMENTED_PENDING_CI
-    ac015: PENDING_CI
-    ac016_storage_scope: PENDING_CI
+    preview_routes: PASS
+    storage_ux: PASS
+    ac015: PASS_TECHNICAL_CI_SCOPE_G_FINAL
+    ac016_storage_scope: PASS_TECHNICAL_CI_SCOPE_G_FINAL
     actual_reset_authorized: false
     live_release_authorized: false
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
 next:
-  recommended: CHANGE-001F
-  reason: REPAIR-01 scopes the ambiguous WebKit metadata locator to the version detail; rerun required full CI and review visual evidence before completing F. No interim release. F2 remains blocked.
+  recommended: CHANGE-001G
+  reason: F verified COMPLETE in PR 49. After green latest checks and merge, perform G integrated acceptance and documentation reconciliation on the final candidate. No interim release. F2 remains blocked.
 execution:
-  next_action: CHANGE-001F
+  next_action: CHANGE-001G
 steps:
   DEV-001:
     status: COMPLETE
@@ -1536,7 +1553,7 @@ steps:
     dependencies:
     - CHANGE-001D
   CHANGE-001F:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001E
   CHANGE-001G:

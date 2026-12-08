@@ -201,3 +201,21 @@ PR #48 merged, main ac074692c61c7de370cb57b59ed8aa107b1c796b, tree 64356cd376d3b
 
 ## CHANGE-001F – REPAIR-01 (2026-12-08)
 PR #49 head 371fae8bdb3132dc24b10b2cbebb39c5ace1ea4f; fyra workflows success (48011026734, 48011026738, 48011026650, 48011026661). Service [48011026765](https://github.com/erland/mcp-lego-renderer/actions/runs/48011026765), job 147288736633, TypeScript och PostgreSQL/MCP/lifecycle PASS, WebKit FAIL på browser-forms.mjs:328: `.metadata` matchar både versionsdetalj och ny lagringspanel. Avgränsa textassertion till exakt en `.detail-grid > dl.metadata`, behåll escaping-assertion för samtliga metadata-listor. Ingen ändring av portalimplementation, säkerhetsgrindar eller CI-policy. Ny full CI och visuell evidens krävs; F fortsatt PENDING_CI. Ingen release, deploy, reset eller Modal.
+
+## CHANGE-001F – verifierad avslutning (2026-12-08)
+
+F COMPLETE inom tekniskt preview- och storage-UX-scope; samlad acceptans AC-015/016 kvar i G. PR #49 head 4f1d5db43cf204bf50120cbd9f7115ec987a459f; faktisk CI-merge 105767907d2912f792f6ce2b382423dce9349c2f med föräldrar ac074692c61c7de370cb57b59ed8aa107b1c796b och 4f1d5db43cf204bf50120cbd9f7115ec987a459f; identiskt tree cc066f742850204e3714f1605aa068eccfdaf509. Fem same-repository pull_request workflows attempt 1, alla steps success och fem exakta FULL_EVIDENCE_V1-markörer.
+
+| Workflow | Run | Job |
+|---|---|---|
+| LDView | [48014648728](https://github.com/erland/mcp-lego-renderer/actions/runs/48014648728) | 147300636922 |
+| PDF | [48014648840](https://github.com/erland/mcp-lego-renderer/actions/runs/48014648840) | 147300637422 |
+| Worker | [48014648572](https://github.com/erland/mcp-lego-renderer/actions/runs/48014648572) | 147300636417 |
+| Service | [48014648670](https://github.com/erland/mcp-lego-renderer/actions/runs/48014648670) | 147300636874 |
+| Release control | [48014648849](https://github.com/erland/mcp-lego-renderer/actions/runs/48014648849) | 147300636903 |
+
+REPAIR-01 PASS: endast testselektor och status/evidens ändrades i repair-commit. Service 68/68, noll failed/skipped; WebKit 1/1 PASS (10.467 s testtid), inklusive v3 escaped comment, actual synthetic PNG decode card/detail, escaped JSON, exact version, storage disclosure, deletion and responsive assertions. Worker transfer 7/7 och dispatch/portal 2/2 PASS utan skip; real offline render/preview byte comparisons, owner/session/unknown/corrupt/oversized cases och version/delete isolation. Production image builds, Compose, historical renderer comparison, security scan (NO_HIGH_CRITICAL_REPORTED), notices/source och release-control steps success. Ingen claim om native PDF-viewer UI: HTTP inline bytes/type verifierade, download fallback kvar.
+
+Visuell evidens: [service artifact 16146807698](https://github.com/erland/mcp-lego-renderer/actions/runs/48014648670/artifacts/16146807698), 430769 bytes; hämtad ZIP SHA-256 34eed116c57b6ebb14d3e185e338d91467d87074943db03e1f383217095b9da0 matchar GitHub metadata; revision.txt = 105767907d2912f792f6ce2b382423dce9349c2f, browser-forms.log PASS. Faktiska model-version-with-image-desktop.png (1280×800) och model-version-with-image-mobile.png (390×844) öppnade och granskade: korrekt centrerad syntetisk test-PNG, tydlig vald version, ingen synlig horisontell klippning i granskade viewportbilder. På mobil ligger snabblänkarna under första viewporten; icke-blockerande observation för G. Skärmbilderna är disponibla fixtures, inte verkliga LEGO-produktionsbilder; kortbildens decode, text/lagringspanel och filhistorik verifierade med automatiska tester, inte separat visuell granskning av alla tillstånd.
+
+Avslutningscommit endast status, dokumenterad evidens, aktuell arkitektur och README. Inga implementation-, test-, dependency- eller CI-policyändringar. F verifierad på ovanstående tree; senaste PR-head behöver gröna kontroller före merge. G återstår för sammanhängande acceptans AC-012–017, dokumentationsavstämning och slutlig kandidat; F2/DEV-012 live och production_readiness fortsatt BLOCKED. Ingen mellanrelease, faktisk produktionsreset, deploy eller Modal.
