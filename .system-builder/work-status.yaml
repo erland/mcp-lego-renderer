@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001D
-in_progress: null
+in_progress: CHANGE-001D
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1218,9 +1218,25 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  change001d:
+    status: PENDING_CI
+    scope: server-rendered logical model library, bounded search/sort/pagination, cards/list, initial detail and separate jobs
+    baseline_main: b1399dd579f284073122b179abf8bd4c9571f1e4
+    baseline_tree: 15fe5e52c926025e93ede06e316f3a6b16120ad9
+    baseline_pr: 46
+    baseline_pr_run_ids: [47991961310, 47991961316, 47991961335, 47991961349, 47991961360]
+    library_ui: IMPLEMENTED_PENDING_CI
+    ac014_library_scope: PENDING_CI
+    version_selector_and_result_history: PENDING_E
+    previews: PENDING_F
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001D
-  reason: C1 and C2 verified COMPLETE on merged implementation; after green completion PR and merge, implement model-centric portal library. Internal portal bridge remains until D/E. No interim release. F2 remains blocked.
+  reason: Verify D full CI including actual WebKit library and worker version-bound detail/Jobs tests; then complete D before E. Full AC-014 after E and G. No interim release. F2 remains blocked.
 execution:
   next_action: CHANGE-001D
 steps:
@@ -1437,7 +1453,7 @@ steps:
     dependencies:
     - CHANGE-001B
   CHANGE-001D:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-001C
   CHANGE-001E:

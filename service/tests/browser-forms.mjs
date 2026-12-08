@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,mkdtemp,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer} from 'node:https';
@@ -226,6 +226,7 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.equal(await page.locator('.library-item').count(),3);
   assert.match(await page.locator('.library-item').last().innerText(),/Zebra <b>literal<\/b>/);
   assert.equal(await page.locator('.model-title b').count(),0);
+  await page.goto(origin+'/portal?sort=name'); // target is not on first page
   await page.getByRole('searchbox',{name:'Search models'}).fill('ZEBRA');
   await page.getByRole('button',{name:'Apply',exact:true}).click();
   assert.equal(await page.locator('.library-item').count(),1);
@@ -243,10 +244,18 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     await page.setViewportSize({width,height});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
   }
+  // Disposable fixture only, no tokens or credentials in these screenshots.
+  await mkdir('output',{recursive:true});
+  await page.goto(origin+'/portal?sort=name');
+  await page.screenshot({path:'output/model-library-desktop.png',fullPage:false});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(origin+'/portal?query=Browser+fixture&view=list');
+  await page.screenshot({path:'output/model-library-mobile.png',fullPage:false});
   await page.emulateMedia({colorScheme:'dark'});
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()),'#101827');
   await page.emulateMedia({colorScheme:'light'});
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()),'#f4f6fa');
+  await page.keyboard.press('Tab');
   await page.locator('.library-item').focus();
   assert.equal(await page.locator('.library-item').evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
   await page.keyboard.press('Enter');
@@ -266,6 +275,14 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.equal((await lifecycle.quota(owner)).versions,24);
   assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
   assert.equal(checks,3);
+  assert.equal((await lifecycle.listJobs(owner)).jobs.length,0);
+  const normal=await browser.newContext({ignoreHTTPSErrors:true});
+  try{
+    const normalPage=await normal.newPage();
+    assert.equal((await normalPage.goto(origin+'/settings/login')).status(),200);
+    assert.equal(new URL(normalPage.url()).pathname,'/portal');
+    assert.equal((await normalPage.getByRole('heading',{name:'My models',exact:true}).count()),1);
+  }finally{await normal.close();}
   // A different Google identity authenticates but cannot download this model.
   const other=await browser.newContext({ignoreHTTPSErrors:true});
   loginSubject='other-'+randomUUID();
