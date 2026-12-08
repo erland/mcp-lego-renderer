@@ -1289,6 +1289,12 @@ verification:
     evidence: docs/change-001-model-library.md
   change001f:
     status: PENDING_CI
+    repair: CHANGE-001F-REPAIR-01
+    repair_status: PENDING_CI
+    failed_head_sha: 371fae8bdb3132dc24b10b2cbebb39c5ace1ea4f
+    failed_service_run_id: 48011026765
+    failed_service_job_id: 147288736633
+    failure: WEBKIT_METADATA_LOCATOR_STRICT_MODE_TWO_LISTS
     scope: session-bound verified previews, lazy exact-version images, bounded escaped text and model/version storage UX
     baseline_main: ac074692c61c7de370cb57b59ed8aa107b1c796b
     baseline_tree: 64356cd376d3b2961763cee53463d8f8fc19cd2d
@@ -1305,7 +1311,7 @@ verification:
     evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001F
-  reason: Verify full CI including worker byte-exact inline previews and real WebKit image/text/ownership/viewport tests; then complete F before G. No interim release. F2 remains blocked.
+  reason: REPAIR-01 scopes the ambiguous WebKit metadata locator to the version detail; rerun required full CI and review visual evidence before completing F. No interim release. F2 remains blocked.
 execution:
   next_action: CHANGE-001F
 steps:

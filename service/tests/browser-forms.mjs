@@ -325,7 +325,10 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   const third=new URL(page.url()).searchParams.get('version');
   assert.ok(third);assert.notEqual(third,second.versionId);
   assert.match(await page.locator('body').innerText(),/Version 3 \(latest\)/);
-  assert.match(await page.locator('.metadata').innerText(),/Third <b>literal<\/b>/);
+  // Storage usage has its own metadata list; scope the version comment check.
+  const versionMetadata=page.locator('.detail-grid > dl.metadata');
+  assert.equal(await versionMetadata.count(),1);
+  assert.match(await versionMetadata.innerText(),/Third <b>literal<\/b>/);
   assert.equal(await page.locator('.metadata b').count(),0);
   await page.locator('details.manage summary').click();
   const rename=page.locator('form[action="/portal/rename-model"]');
