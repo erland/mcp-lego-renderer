@@ -12,7 +12,7 @@ import type {GoogleProvider} from './google.js';
 import {redirectAllowed,type Config} from './config.js';
 import {Settings} from './settings.js';
 import type {Transfers} from '../files/transfer.js';
-import {mountDownloads,downloadTarget} from '../files/routes.js';
+import {mountDownloads,mountPreviews,downloadTarget} from '../files/routes.js';
 import {SignedDownloads,mountSignedDownloads} from '../files/signed-download.js';
 import {page,escape,browserHint,stylePolicy} from './web-ui.js';
 import type {ModalAccounts} from '../modal/accounts.js';
@@ -35,7 +35,7 @@ const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
 // Fixed route names only. Never log req.url, query, headers, body, session,
 // identity, upstream error messages or any credentials.
-const diagnosticRoutes=new Set(['/','/download/version/:id','/download/artifact/:id','/download/signed','/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
+const diagnosticRoutes=new Set(['/','/download/version/:id','/download/artifact/:id','/preview/version/:id','/preview/artifact/:id','/download/signed','/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
   '/.well-known/oauth-protected-resource','/.well-known/oauth-authorization-server','/jwks',
   '/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent',
   '/token','/revoke','/settings','/settings/logout','/settings/modal',
@@ -69,6 +69,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
   app.addHook('onRequest',async(req,reply)=>{
     reply.header('Cache-Control','no-store').header('Pragma','no-cache').header('Referrer-Policy','no-referrer')
       .header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; style-src "+stylePolicy+"; form-action 'self' "+consentOrigins+"; frame-ancestors 'none'; base-uri 'none'");
+    reply.header('X-Robots-Tag','noindex, nofollow, noarchive');
     if(req.headers.host!==host)return denied(req,reply,'host');
     if(req.headers.origin!==undefined&&req.headers.origin!==config.origin)
       return denied(req,reply,req.headers.origin==='null'?'origin_null':'origin_mismatch');
@@ -409,7 +410,10 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     }
   }
   const downloads=files?new SignedDownloads(config.origin,config.key,store,files):undefined;
-  if(files)mountDownloads(app,files,async req=>(await browser(req))?.owner??null);
+  if(files){
+    const sessionOwner=async(req:FastifyRequest)=>(await browser(req))?.owner??null;
+    mountDownloads(app,files,sessionOwner);mountPreviews(app,files,sessionOwner);
+  }
   if(downloads)mountSignedDownloads(app,downloads);
   mountMcp(app,repo,h=>tokens.authenticate(h),err=>'Bearer resource_metadata="'+metadata+'", error="'+err+'", scope="lego:read"',files,modal,lifecycle,downloads);
   return app;

@@ -160,6 +160,29 @@ export class Transfers {
       return {data,name:a.fileName as string,mediaType:a.mediaType as string,meta:a};
     });
   }
+  // Browser preview shares the existing bounded read and hash verification.
+  // Never send bytes as an inline type based only on database MIME metadata.
+  async preview(owner:string,kind:'version'|'artifact',id:string){
+    if(kind==='version'){
+      const m=await this.modelInfo(owner,id);
+      if(!m?.downloadPath)throw new FileError('NOT_FOUND');
+      if(m.sourceBytes>65536)throw new FileError('RESOURCE_LIMIT');
+      const f=await this.modelBytes(owner,id);
+      if(f.data.length>65536)throw new FileError('RESOURCE_LIMIT');
+      return {...f,format:'original' as const};
+    }
+    const a=await this.artifactInfo(owner,id);
+    if(!a?.downloadPath)throw new FileError('NOT_FOUND');
+    const name=a.fileName as keyof typeof types;
+    if(!Object.hasOwn(types,name)||types[name]!==a.mediaType)throw new FileError('INTEGRITY_FAILED');
+    const text=name==='bom.csv'||name==='model.json';
+    if(a.bytes>(text?65536:MAX_ARTIFACT))throw new FileError('RESOURCE_LIMIT');
+    const f=await this.artifactBytes(owner,id);
+    if(f.name!==name||f.mediaType!==types[name]||f.data.length>(text?65536:MAX_ARTIFACT))throw new FileError('INTEGRITY_FAILED');
+    if(name==='instructions.pdf'&&(!f.data.subarray(0,5).equals(Buffer.from('%PDF-'))||!f.data.subarray(-128).toString('latin1').trimEnd().endsWith('%%EOF')))throw new FileError('INTEGRITY_FAILED');
+    // artifactBytes already validates all PNG chunk CRCs and dimensions.
+    return {...f,format:name.endsWith('.png')?'png' as const:name==='instructions.pdf'?'pdf' as const:name==='bom.csv'?'csv' as const:'json' as const};
+  }
   async image(owner:string,id:string){
     // Check metadata first; refuse oversize without reading bytes.
     const a=await this.artifactInfo(owner,id);
