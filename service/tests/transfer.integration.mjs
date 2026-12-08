@@ -78,7 +78,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     const p=JSON.parse(line?line.slice(5).trim():text);assert.ok(p.result,JSON.stringify(p));
     return {error:p.result.isError??false,data:JSON.parse(p.result.content[0].text),content:p.result.content,raw:text};
   }
-  const upload=(who,body)=>tool(who,'lego_upload_model',body);
+  const upload=(who,body)=>tool(who,'lego_create_model',body);
   const signed=async(who,kind,id)=>tool(who,'lego_get_download_link',{kind,id});
   const signedPath=link=>{
     const url=new URL(link.url);
@@ -90,7 +90,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
   await t.test('three input transports preserve exact bytes and preflight; invalid input never creates jobs',async()=>{
     models=[];
     for(const input of [{text:source.toString('utf8')},{base64:source.toString('base64')},{file:{file_id:'fixture-file',download_url:'https://files.example.com/model?signed=secret-test-value',file_name:'../../untrusted.mpd',mime_type:'application/octet-stream'}}]){
-      const r=await upload(a,{name:'Fixture',...input});
+      const r=await upload(a,{name:'Fixture',description:'Original fixture',comment:'Initial version',...input});
       assert.equal(r.error,false,r.raw);assert.equal(r.data.sourceSha256,sha256(source));assert.equal(r.data.sourceBytes,source.length);
       assert.equal(r.data.parts,4);assert.equal(r.data.steps,5);assert.equal(r.data.hasSequence,true);
       assert.ok(!r.raw.includes('secret-test-value'));models.push(r.data);
@@ -104,7 +104,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.equal((await owned(db,a.owner,c=>c.query('SELECT id FROM lego.jobs'))).rowCount,0);
     assert.deepEqual(await storage.read(a.owner,sha256(source),source.length),source);
     assert.equal((await stat(join(storage.root,a.owner,sha256(source)))).mode&0o777,0o400);
-    const path='/download/model/'+models[0].modelId;
+    const path='/download/model/'+models[0].versionId;
     assert.equal((await http(path)).status,401);
     assert.equal((await http(path,{headers:{authorization:'Bearer '+a.token}})).status,401);
     assert.equal((await http(path,{headers:{cookie:b.cookie}})).status,404);
@@ -112,25 +112,53 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.match(r.headers['content-disposition'],/attachment/);
     const foreign=await tool(b,'lego_get_model',{modelId:models[0].modelId});assert.equal(foreign.data.code,'NOT_FOUND');
     for(const m of models){
-      const fetched=await tool(a,'lego_get_model_source',{modelId:m.modelId});
+      const fetched=await tool(a,'lego_get_version_source',{versionId:m.versionId});
       assert.equal(fetched.error,false);assert.equal(fetched.data.encoding,'utf-8');
       assert.deepEqual(Buffer.from(fetched.data.text,'utf8'),source);
       assert.equal(fetched.data.sourceSha256,sha256(source));
       assert.equal(fetched.data.sourceBytes,source.length);
     }
-    const forbidden=await tool(b,'lego_get_model_source',{modelId:models[0].modelId});
+    const forbidden=await tool(b,'lego_get_version_source',{versionId:models[0].versionId});
     assert.equal(forbidden.data.code,'NOT_FOUND');
-    assert.deepEqual(forbidden.data,(await tool(b,'lego_get_model_source',{modelId:randomUUID()})).data);
-    const modelId=models[0].modelId;
+    assert.deepEqual(forbidden.data,(await tool(b,'lego_get_version_source',{versionId:randomUUID()})).data);
+    const modelId=models[0].versionId;
     await admin.query('UPDATE lego.model_versions SET source_bytes=65537 WHERE owner_id=$1 AND id=$2',[a.owner,modelId]);
-    try{assert.equal((await tool(a,'lego_get_model_source',{modelId})).data.code,'RESOURCE_LIMIT');}
+    try{assert.equal((await tool(a,'lego_get_version_source',{versionId:modelId})).data.code,'RESOURCE_LIMIT');}
     finally{await admin.query('UPDATE lego.model_versions SET source_bytes=$3 WHERE owner_id=$1 AND id=$2',[a.owner,modelId,source.length]);}
     const first=await http(path,{headers:{accept:'text/html'}});
     assert.equal(first.status,303);assert.equal(first.headers.location,'/settings/login?download='+encodeURIComponent(path));
     assert.equal((await http(path+'?resume=1',{headers:{accept:'text/html'}})).status,401);
   });
+  await t.test('C1 MCP logical model and immutable version lifecycle',async()=>{
+    const first=models[0],text=source.toString('utf8');
+    assert.notEqual(first.modelId,first.versionId);
+    assert.equal((await tool(a,'lego_get_model',{modelId:first.versionId})).data.code,'NOT_FOUND');
+    assert.equal((await tool(a,'lego_get_version',{versionId:first.modelId})).data.code,'NOT_FOUND');
+    assert.equal((await tool(b,'lego_upload_version',{modelId:first.modelId,text})).data.code,'INSUFFICIENT_SCOPE');
+    const before=(await tool(a,'lego_list_models',{query:'fixture',sort:'name',limit:1})).data;
+    assert.equal(before.models.length,1);assert.ok(before.nextCursor);
+    const next=(await tool(a,'lego_list_models',{query:'fixture',sort:'name',limit:1,cursor:before.nextCursor})).data;
+    assert.notEqual(next.models[0].modelId,before.models[0].modelId);
+    const up=await tool(a,'lego_upload_version',{modelId:first.modelId,comment:'second',text});
+    assert.equal(up.error,false,up.raw);assert.equal(up.data.modelId,first.modelId);assert.equal(up.data.versionNumber,2);
+    assert.notEqual(up.data.versionId,first.versionId);
+    const listed=(await tool(a,'lego_list_versions',{modelId:first.modelId,limit:1})).data;
+    assert.equal(listed.versions[0].versionId,up.data.versionId);assert.ok(listed.nextCursor);
+    assert.equal((await tool(a,'lego_list_versions',{modelId:first.modelId,cursor:listed.nextCursor})).data.versions[0].versionId,first.versionId);
+    const m=(await tool(a,'lego_get_model',{modelId:first.modelId})).data;
+    assert.equal(m.latestVersionId,up.data.versionId);assert.equal(m.versionCount,2);
+    assert.equal(m.description,'Original fixture');
+    assert.equal((await tool(a,'lego_get_version',{versionId:first.versionId})).data.comment,'Initial version');
+    assert.equal((await tool(a,'lego_get_version',{versionId:up.data.versionId})).data.comment,'second');
+    assert.equal((await tool(a,'lego_rename_model',{modelId:first.modelId,name:'Renamed fixture',description:'private model'})).data.name,'Renamed fixture');
+    assert.equal((await tool(a,'lego_get_model',{modelId:first.modelId})).data.description,'private model');
+    assert.equal((await tool(b,'lego_list_versions',{modelId:first.modelId})).data.code,'NOT_FOUND');
+    assert.equal((await tool(b,'lego_get_version',{versionId:up.data.versionId})).data.code,'NOT_FOUND');
+    assert.deepEqual(Buffer.from((await tool(a,'lego_get_version_source',{versionId:up.data.versionId})).data.text),source);
+    assert.equal((await owned(db,a.owner,c=>c.query('SELECT id FROM lego.jobs'))).rowCount,0);
+  });
   await t.test('signed model download is explicitly requested, owner-scoped, bounded and revocable',async()=>{
-    const modelId=models[0].modelId;
+    const modelId=models[0].versionId;
     const foreign=await signed(b,'model',modelId);
     assert.equal(foreign.data.code,'NOT_FOUND');
     assert.deepEqual(foreign.data,(await signed(b,'model',randomUUID())).data);
@@ -166,7 +194,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.equal((await signed(a,'model',modelId)).error,false);
   });
   await t.test('trusted worker handoff validates manifest, type, owner, hash and atomic metadata',async()=>{
-    const j=await repo.reserveJob(a.owner,{modelId:models[0].modelId,kind:'instructions',idempotencyKey:'transfer-worker',options:{pageSize:'A4'}});
+    const j=await repo.reserveJob(a.owner,{modelId:models[0].versionId,kind:'instructions',idempotencyKey:'transfer-worker',options:{pageSize:'A4'}});
     jobId=j.id;
     await assert.rejects(files.publishWorkerResult(b.owner,jobId,manifest,artifacts),/NOT_FOUND/);
     await assert.rejects(files.publishWorkerResult(a.owner,jobId,{...manifest,source_sha256:'f'.repeat(64)},artifacts),/INTEGRITY_FAILED/);
@@ -204,7 +232,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
       assert.equal((await http(path)).status,401);
     }
     const pdfLink=signedPath((await signed(a,'artifact',pdf.id)).data);
-    const modelLink=signedPath((await signed(a,'model',models[0].modelId)).data);
+    const modelLink=signedPath((await signed(a,'model',models[0].versionId)).data);
     const pngLink=signedPath((await signed(a,'artifact',png.id)).data);
     const p=join(storage.root,a.owner,pdf.sha256),bad=Buffer.from(artifacts.get('instructions.pdf'));bad[20]^=1;
     await chmod(p,0o600);await writeFile(p,bad);await chmod(p,0o400);
@@ -213,7 +241,7 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     const original=join(storage.root,a.owner,sha256(source));
     const altered=Buffer.from(source);altered[0]^=1;
     await chmod(original,0o600);await writeFile(original,altered);await chmod(original,0o400);
-    assert.equal((await tool(a,'lego_get_model_source',{modelId:models[0].modelId})).data.code,'INTEGRITY_FAILED');
+    assert.equal((await tool(a,'lego_get_version_source',{versionId:models[0].versionId})).data.code,'INTEGRITY_FAILED');
     assert.equal((await http(modelLink)).status,404);
     const q=join(storage.root,a.owner,png.sha256);await unlink(q);await symlink(p,q);
     assert.equal((await tool(a,'lego_get_render_image',{artifactId:png.id})).data.code,'INTEGRITY_FAILED');

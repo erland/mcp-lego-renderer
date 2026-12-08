@@ -111,7 +111,7 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
     const notification=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+ta,'content-type':'application/json','accept':'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})});
     assert.equal(notification.status,202);
     const tools=(await rpc(ta,'tools/list')).result.tools;
-    assert.deepEqual(tools.map(x=>x.name).sort(),['lego_check_renderer','lego_get_artifact','lego_get_job','lego_get_model','lego_list_models']);
+    assert.deepEqual(tools.map(x=>x.name).sort(),['lego_check_renderer','lego_get_artifact','lego_get_job','lego_get_model','lego_get_version','lego_list_models','lego_list_versions']);
     assert.ok(tools.every(x=>x.annotations.readOnlyHint));
     async function call(token,name,args={}){
       const r=await rpc(token,'tools/call',{name,arguments:args});
@@ -119,18 +119,22 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
       return {error:r.result.isError??false,data:JSON.parse(r.result.content[0].text)};
     }
     assert.equal((await call(ta,'lego_check_renderer')).data.renderingAvailable,false);
-    assert.equal((await call(ta,'lego_get_model',{modelId:ma.id})).data.name,'Alpha');
-    assert.equal((await call(tb,'lego_get_model',{modelId:mb.id})).data.name,'Bravo');
+    assert.equal((await call(ta,'lego_get_model',{modelId:ma.logicalModelId})).data.name,'Alpha');
+    assert.equal((await call(tb,'lego_get_model',{modelId:mb.logicalModelId})).data.name,'Bravo');
     assert.equal((await call(tb,'lego_list_models')).data.models.length,1);
+    assert.equal((await call(ta,'lego_get_model',{modelId:ma.id})).data.code,'NOT_FOUND');
+    assert.equal((await call(ta,'lego_get_version',{versionId:ma.id})).data.modelId,ma.logicalModelId);
+    assert.equal((await call(tb,'lego_list_versions',{modelId:ma.logicalModelId})).data.code,'NOT_FOUND');
+    assert.equal((await call(ta,'lego_list_versions',{modelId:ma.logicalModelId})).data.versions[0].versionId,ma.id);
     assert.equal((await call(ta,'lego_get_artifact',{artifactId:aa.id})).data.availability,'metadata_only');
-    for(const [name,key,foreign] of [['lego_get_model','modelId',ma.id],['lego_get_job','jobId',ja.id],['lego_get_artifact','artifactId',aa.id]]){
+    for(const [name,key,foreign] of [['lego_get_model','modelId',ma.logicalModelId],['lego_get_job','jobId',ja.id],['lego_get_artifact','artifactId',aa.id]]){
       const cross=await call(tb,name,{[key]:foreign});
       const absent=await call(tb,name,{[key]:randomUUID()});
       assert.deepEqual(cross,{error:true,data:{code:'NOT_FOUND'}});
       assert.deepEqual(cross,absent);
     }
     assert.equal((await call(tb,'lego_get_artifact',{artifactId:ab.id})).data.id,ab.id);
-    const spoof=await rpc(tb,'tools/call',{name:'lego_get_model',arguments:{modelId:ma.id,ownerId:A}},{'x-owner-id':A});
+    const spoof=await rpc(tb,'tools/call',{name:'lego_get_model',arguments:{modelId:ma.logicalModelId,ownerId:A}},{'x-owner-id':A});
     assert.ok(spoof.error||spoof.result?.isError);
     assert.equal((await rpc(null,'tools/list')).status,401);
     assert.equal((await rpc(randomBytes(32).toString('base64url'),'tools/list')).status,401);

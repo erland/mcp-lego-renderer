@@ -125,6 +125,10 @@ B delas i två verifierbara implementationer utan separat release mellan dem:
 - Beroende: CHANGE-001B.
 - Leverans och done: Renodlade create/upload/list/get/delete-verktyg, versionId i queue/source/download, model/version/job-filter, kvot och scopes. Verklig MCP/DB/HTTP, cross-owner, retry/hash, AC-013 samt gamla AC-004/005/008/011. Ingen ändring i Modellbyggarens repo.
 
+C genomförs i två verifierbara delsteg, utan mellanrelease:
+- C1: modelId logisk modell, versionId immutable original, nya create/list/get/rename/upload/list/get/source/delete-verktyg, explicit versionId i köanrop och jobbsvar. Ägarsökning och paginering, befintliga scopes och kostnadsgrindar. Faktiska MCP/HTTP/DB/worker-testfall, två versioner med separata jobb. Ingen automatisk generering.
+- C2: komplett modell-/version-/jobb-/artefaktproveniens, filtrering, slutligt version/artifact-downloadkind, URL och signerad capability v2 (gamla länkar avvisas), kontrakts- och regressionsverifiering. Befintlig interna portalbrygga får finnas till D/E endast för testbara delsteg; ingen v1-kompatibilitet eller mellanrelease. Avveckla redundant versionnamn när portalens versionmetadata konverterats. C COMPLETE först efter C2.
+
 ### CHANGE-001D – Visuellt modellbibliotek
 - Beroende: CHANGE-001C.
 - Leverans och done: Serverrenderad Models-startsida, kort/lista, bounded server-side search/sort/pagination, metadata och aktivitet, separata Jobs/Settings/Modal, upload första version via verifierad inputväg. Placeholder tills preview klar. Browser/DB/UX-test, AC-014.

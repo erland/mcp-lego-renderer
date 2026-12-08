@@ -56,7 +56,7 @@ function conflict(e:unknown):never {
 // B1 internal bridge: old public modelId still addresses one immutable upload.
 // All callers hold the owner transaction lock; a new logical model and its
 // first version are committed atomically. C changes the external contract.
-type VersionInsert={name?:string;logicalModelId?:string;comment?:string;sourceSha256:string;sourceBytes:number;validationStatus:'pending'|'valid'|'invalid';sourceStored?:boolean;validationSummary?:unknown};
+type VersionInsert={name?:string;description?:string;logicalModelId?:string;comment?:string;sourceSha256:string;sourceBytes:number;validationStatus:'pending'|'valid'|'invalid';sourceStored?:boolean;validationSummary?:unknown};
 export async function insertModelVersion(c:PoolClient,owner:string,input:VersionInsert){
   let logicalModelId:string,name:string,versionNumber:number;
   if(input.logicalModelId!==undefined){
@@ -65,10 +65,23 @@ export async function insertModelVersion(c:PoolClient,owner:string,input:Version
     logicalModelId=row.id;name=row.name;versionNumber=row.number;
   }else{
     logicalModelId=randomUUID();name=parse(modelInput.shape.name,input.name);versionNumber=1;
-    await c.query('INSERT INTO lego.models(id,owner_id,name) VALUES($1,$2,$3)',[logicalModelId,owner,name]);
+    await c.query('INSERT INTO lego.models(id,owner_id,name,description) VALUES($1,$2,$3,$4)',[logicalModelId,owner,name,input.description??null]);
   }
   return (await c.query('INSERT INTO lego.model_versions(id,owner_id,model_id,version_number,name,comment,source_sha256,source_bytes,validation_status,source_stored,validation_summary) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+modelCols,[randomUUID(),owner,logicalModelId,versionNumber,name,input.comment??null,input.sourceSha256,input.sourceBytes,input.validationStatus,input.sourceStored??false,input.validationSummary??null])).rows[0];
 }
+export const libraryName=modelInput.shape.name;
+export const libraryNote=z.string().trim().max(1000).regex(/^[^\x00-\x1f\x7f]*$/);
+export const librarySort=z.enum(['recent','name']);
+const libraryLimit=z.number().int().min(1).max(100);
+// Live model/versions are bounded by the existing 100-version quota.
+// Read one ordered snapshot, and require cursor to belong to its filter.
+function libraryPage(rows:any[],cursor:string|undefined,limit:number,key:string){
+  const start=cursor===undefined?0:rows.findIndex(r=>r[key]===cursor)+1;
+  if(cursor!==undefined&&start===0)throw new RepoError('NOT_FOUND');
+  const items=rows.slice(start,start+limit);
+  return {items,nextCursor:start+limit<rows.length?items[items.length-1][key]:null};
+}
+const librarySql="SELECT m.id AS \"modelId\",m.name,m.description,m.created_at AS \"createdAt\",m.updated_at AS \"updatedAt\",\nv.id AS \"latestVersionId\",v.version_number AS \"latestVersionNumber\",v.validation_summary AS \"latestValidation\",\nv.validation_status AS \"latestValidationStatus\",\n(SELECT count(*)::int FROM lego.model_versions x WHERE x.owner_id=m.owner_id AND x.model_id=m.id AND x.deleted_at IS NULL) AS \"versionCount\",\ngreatest(m.updated_at,coalesce((SELECT max(greatest(j.created_at,j.finished_at)) FROM lego.jobs j JOIN lego.model_versions x ON x.owner_id=j.owner_id AND x.id=j.version_id WHERE x.owner_id=m.owner_id AND x.model_id=m.id AND x.deleted_at IS NULL),m.updated_at)) AS \"activityAt\"\nFROM lego.models m JOIN LATERAL (SELECT id,version_number,validation_summary,validation_status FROM lego.model_versions x WHERE x.owner_id=m.owner_id AND x.model_id=m.id AND x.deleted_at IS NULL ORDER BY version_number DESC LIMIT 1) v ON true WHERE m.owner_id=$1 AND m.deleted_at IS NULL";
 export class Repositories {
   constructor(private readonly pool:Pool) {}
   // Internal metadata methods only. DEV-007 must actually verify bytes and preflight before marking valid.
@@ -90,6 +103,40 @@ export class Repositories {
     return owned(this.pool,owner,async c=>{
       const r=await c.query('SELECT '+modelCols+' FROM lego.model_versions WHERE owner_id=$1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR id>$2::uuid) ORDER BY id LIMIT $3',[owner,cursor??null,limit+1]);
       return {models:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
+    });
+  }
+  async listLibraryModels(owner:string,query='',sort:'recent'|'name'='recent',cursor?:string,limit=20){
+    parse(z.string().max(120),query);parse(librarySort,sort);parse(libraryLimit,limit);
+    if(cursor!==undefined)parse(uuid,cursor);
+    return owned(this.pool,owner,async c=>{
+      const order=sort==='name'?'lower(m.name),m.id':'"activityAt" DESC,m.id';
+      const rows=(await c.query(librarySql+' AND ($2::text=\'\' OR strpos(lower(m.name),lower($2))>0) ORDER BY '+order+' LIMIT 101',[owner,query])).rows;
+      if(rows.length>100)throw new RepoError('RESOURCE_LIMIT');
+      const p=libraryPage(rows,cursor,limit,'modelId');
+      return {models:p.items,nextCursor:p.nextCursor};
+    });
+  }
+  async getLibraryModel(owner:string,id:string){
+    parse(uuid,id);
+    return owned(this.pool,owner,async c=>(await c.query(librarySql+' AND m.id=$2',[owner,id])).rows[0]??null);
+  }
+  async renameLibraryModel(owner:string,id:string,name:string,description?:string){
+    parse(uuid,id);name=parse(libraryName,name);
+    if(description!==undefined)description=parse(libraryNote,description);
+    return owned(this.pool,owner,async c=>{
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5001))',[owner]);
+      const row=(await c.query('UPDATE lego.models SET name=$3,description=coalesce($4::text,description),updated_at=now() WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL RETURNING id',[owner,id,name,description??null])).rows[0];
+      if(!row)return null;
+      return (await c.query(librarySql+' AND m.id=$2',[owner,id])).rows[0]??null;
+    });
+  }
+  async listVersions(owner:string,modelId:string,cursor?:string,limit=20){
+    parse(uuid,modelId);if(cursor!==undefined)parse(uuid,cursor);parse(libraryLimit,limit);
+    return owned(this.pool,owner,async c=>{
+      if(!(await c.query('SELECT id FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,modelId])).rowCount)throw new RepoError('NOT_FOUND');
+      const rows=(await c.query('SELECT '+modelCols+',source_stored AS "sourceStored",validation_summary AS validation FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND deleted_at IS NULL ORDER BY version_number DESC LIMIT 101',[owner,modelId])).rows;
+      if(rows.length>100)throw new RepoError('RESOURCE_LIMIT');
+      const p=libraryPage(rows,cursor,limit,'id');return {versions:p.items,nextCursor:p.nextCursor};
     });
   }
   async reserveJob(owner:string,input:unknown,dispatchRelease?:Release,admission?:{accountRevision:string|null;dailyLimit:number;verifyAccount?:()=>Promise<string>}) {

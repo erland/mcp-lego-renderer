@@ -72,6 +72,8 @@ Ersätter kravet på befintlig app i REPAIR-01. `lego_ensure_modal_app({confirmC
 Extern MCP-kontrakt oförändrat. Intern fast `renderer.modal_io receive` tar binär stdin (1–8 MiB max, fil 0600, exklusiv), `input` verifierar och förseglar, `read <allowlisted artifact filename>` returnerar binär stdout med filgränser. Inga modellbytes i argv. Dispatcher använder SDK:s publika exec binary stdin/stdout i stället för filesystem.writeBytes/readBytes; filbytes, namn, manifest och hash kontrolleras som tidigare. Nya loggfaser `model_write`, `model_verify`, `artifact_read`; `MODEL_TRANSFER_FAILED`, `INTEGRITY_FAILED`, `ARTIFACT_COLLECTION_FAILED` kvar. Ingen automatisk retry; cleanup alltid.
 
 ## CHANGE-001 – MCP v2 målkontrakt
+
+C1 verifierad COMPLETE i PR #44 (se change-001-model-library.md): modell-/versionsverktyg och explicit versionId i köanrop/jobbsvar enligt nedan; `sort=recent|name`, cursor UUID för aktuell filtrerad/sorterad snapshot, ingen implicit version. C2 återstår för job/artifact group+version-proveniens och filter, version-download-route och kind samt capability v2. Fram till C2 avser tidigare kind=model och /download/model/:id exakt versionId. Detta är en intern utvecklingsrevision, inte en release eller ett långsiktigt v1-kompatibilitetskrav.
 Alla ID UUID; modelId=logisk modell, versionId=immutable original, jobId/artifactId oförändrade begrepp. Serverhärledd owner, befintliga lego:read/write och read+write policy för mutationer. Strict schema, exakt en input text/base64/native, tidigare gränser/SSRF. Bounded limit 1–100, stabil cursor per sort/filter.
 
 | Verktyg | Input (princip) | Resultat |

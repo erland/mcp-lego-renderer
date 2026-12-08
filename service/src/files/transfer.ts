@@ -1,7 +1,7 @@
 import type {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import {owned,Repositories,insertModelVersion} from '../repositories.js';
+import {owned,Repositories,insertModelVersion,libraryName,libraryNote} from '../repositories.js';
 import {FileError} from './errors.js';
 import {NativeDownloader,MAX_SOURCE} from './native.js';
 import {PrivateStorage,lockStorage,sha256,MAX_ARTIFACT} from './storage.js';
@@ -13,8 +13,10 @@ export const nativeFile=z.strictObject({file_id:z.string().min(1).max(512),downl
 const payloadShape={text:z.string().max(200000).optional(),base64:z.string().max(240000).optional(),file:nativeFile.optional()};
 export const uploadShape={name:z.string().trim().min(1).max(120).regex(/^[^\x00-\x1f\x7f]+$/),...payloadShape};
 const singlePayload=(v:{text?:string;base64?:string;file?:unknown})=>[v.text,v.base64,v.file].filter(x=>x!==undefined).length===1;
-const uploadSchema=z.strictObject(uploadShape).refine(singlePayload);
-const versionUploadSchema=z.strictObject({modelId:uuid,comment:z.string().trim().max(1000).regex(/^[^\x00-\x1f\x7f]*$/).optional(),...payloadShape}).refine(singlePayload);
+export const createModelShape={name:libraryName,description:libraryNote.optional(),comment:libraryNote.optional(),...payloadShape};
+export const uploadVersionShape={modelId:uuid,comment:libraryNote.optional(),...payloadShape};
+const uploadSchema=z.strictObject(createModelShape).refine(singlePayload);
+const versionUploadSchema=z.strictObject(uploadVersionShape).refine(singlePayload);
 
 const types={'model.png':'image/png','step.png':'image/png','instructions.pdf':'application/pdf','bom.csv':'text/csv','model.json':'application/json'} as const;
 const artifact=z.object({id:uuid,file:z.enum(['model.png','step.png','instructions.pdf','bom.csv','model.json']),media_type:z.string(),bytes:z.number().int().min(1).max(MAX_ARTIFACT),sha256:hex,width:z.number().int().min(1).max(2048).optional(),height:z.number().int().min(1).max(2048).optional(),pages:z.number().int().min(1).max(400).optional()});
@@ -105,7 +107,7 @@ export class Transfers {
         // logical model ownership before writing bytes, and roll back allocation
         // if storage fails. The existing orphan sweep handles a failed commit.
         const v=await insertModelVersion(c,owner,{
-          ...('modelId' in input?{logicalModelId:input.modelId,comment:input.comment}:{name:input.name}),
+          ...('modelId' in input?{logicalModelId:input.modelId,comment:input.comment}:{name:input.name,description:input.description,comment:input.comment}),
           sourceSha256:digest,sourceBytes:data.length,validationStatus:'valid',sourceStored:true,validationSummary:s
         });
         await lockStorage(c);
