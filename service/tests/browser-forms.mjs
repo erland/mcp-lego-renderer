@@ -17,7 +17,8 @@ import {Tokens} from '../dist/auth/tokens.js';
 import {configuration} from '../dist/auth/config.js';
 import {oauthApp} from '../dist/auth/server.js';
 import {Settings} from '../dist/auth/settings.js';
-import {Repositories} from '../dist/repositories.js';
+import {Repositories,owned} from '../dist/repositories.js';
+import {deflateSync} from 'node:zlib';
 import {PrivateStorage,sha256} from '../dist/files/storage.js';
 import {Transfers} from '../dist/files/transfer.js';
 import {Lifecycle} from '../dist/jobs/lifecycle.js';
@@ -189,6 +190,21 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     assert.match(check.headers()['cache-control'],/no-store/);
     assert.match(check.headers()['x-robots-tag'],/noindex/);
   }finally{await anonymous.close();}
+  // Real cookie-based browser preview with exact login resume.
+  const sourcePreview=path.replace('/download/','/preview/');
+  await page.getByRole('link',{name:'Open original',exact:true}).click();
+  assert.equal(new URL(page.url()).pathname,sourcePreview);
+  assert.equal((await page.locator('.preview-text').innerText()).replaceAll('\r\n','\n'),sentSource.replaceAll('\r\n','\n'));
+  await page.goBack();
+  const previewGuest=await browser.newContext({ignoreHTTPSErrors:true});
+  try{
+    const previewPage=await previewGuest.newPage();
+    const response=await previewPage.goto(origin+sourcePreview);
+    assert.equal(response.status(),200);
+    assert.equal(new URL(previewPage.url()).pathname,sourcePreview);
+    assert.equal(new URL(previewPage.url()).search,'?resume=1');
+    assert.match(await previewPage.locator('.preview-text').innerText(),/3020.dat/);
+  }finally{await previewGuest.close();}
   const guest=await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true});
   try{
     const guestPage=await guest.newPage();
@@ -309,7 +325,10 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   const third=new URL(page.url()).searchParams.get('version');
   assert.ok(third);assert.notEqual(third,second.versionId);
   assert.match(await page.locator('body').innerText(),/Version 3 \(latest\)/);
-  assert.match(await page.locator('.metadata').innerText(),/Third <b>literal<\/b>/);
+  // Storage usage has its own metadata list; scope the version comment check.
+  const versionMetadata=page.locator('.detail-grid > dl.metadata');
+  assert.equal(await versionMetadata.count(),1);
+  assert.match(await versionMetadata.innerText(),/Third <b>literal<\/b>/);
   assert.equal(await page.locator('.metadata b').count(),0);
   await page.locator('details.manage summary').click();
   const rename=page.locator('form[action="/portal/rename-model"]');
@@ -372,6 +391,54 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.equal((await lifecycle.quota(owner)).versions,24);
   assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
   assert.equal(checks,3);
+  // Disposable, offline fixture only: use validated PNG + JSON through
+  // the existing worker publication path. No provider or actual render job.
+  const chunk=(type,data)=>{
+    const tag=Buffer.from(type),payload=Buffer.concat([tag,data]);let crc=0xffffffff;
+    for(const byte of payload){crc^=byte;for(let i=0;i<8;i++)crc=crc&1?0xedb88320^(crc>>>1):crc>>>1;}
+    const size=Buffer.alloc(4),tail=Buffer.alloc(4);size.writeUInt32BE(data.length);tail.writeUInt32BE((crc^0xffffffff)>>>0);
+    return Buffer.concat([size,payload,tail]);
+  };
+  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(128,0);ihdr.writeUInt32BE(128,4);ihdr[8]=8;ihdr[9]=2;
+  const pixels=Buffer.alloc(128*(1+128*3));
+  for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=y*385+1+x*3;pixels[i]=x<64?230:20;pixels[i+1]=y<64?80:150;pixels[i+2]=190;}
+  const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]);
+  const json=Buffer.from(JSON.stringify({literal:'<script>globalThis.previewExecuted=true</script>',wide:'x'.repeat(500)}));
+  const resultFiles=new Map([['model.png',png],['model.json',json]]);
+  const previewJob=await repo.reserveJob(owner,{modelId:second.versionId,kind:'render',idempotencyKey:'browser-preview-fixture',options:{views:['iso'],width:128,height:128}});
+  const fixtureManifest={schema_version:1,source_sha256:second.sourceSha256,command:'render',provenance:{renderer_source_sha256:'a'.repeat(64),ldraw_sha256:'b'.repeat(64)},artifacts:[...resultFiles].map(([file,data])=>({id:randomUUID(),file,media_type:file.endsWith('.png')?'image/png':'application/json',bytes:data.length,sha256:sha256(data),...(file.endsWith('.png')?{width:128,height:128}:{})}))};
+  const [imageId,jsonId]=await files.publishWorkerResult(owner,previewJob.id,fixtureManifest,resultFiles);
+  await owned(admin,owner,async c=>assert.equal((await c.query("UPDATE lego.jobs SET status='completed',phase='terminal',finished_at=now() WHERE owner_id=$1 AND id=$2 AND NOT dispatch_authorized",[owner,previewJob.id])).rowCount,1));
+  const previewUrl='/preview/artifact/'+imageId;
+  await page.goto(origin+modelPath);
+  const image=page.locator('.detail-grid img');
+  assert.equal(await image.getAttribute('src'),previewUrl);
+  await image.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelector('.detail-grid img')?.naturalWidth===128);
+  await checkDetailWidth(390,844,'with-preview');
+  await page.screenshot({path:'output/model-version-with-image-mobile.png',fullPage:false});
+  await page.setViewportSize({width:1280,height:800});
+  await page.screenshot({path:'output/model-version-with-image-desktop.png',fullPage:false});
+  assert.equal(await page.locator('[data-file="model.png"] a').count(),2);
+  await page.locator('[data-file="model.json"]').getByRole('link',{name:'Open',exact:true}).click();
+  assert.equal(new URL(page.url()).pathname,'/preview/artifact/'+jsonId);
+  assert.match(await page.locator('.preview-text').innerText(),/<script>globalThis.previewExecuted=true<\/script>/);
+  assert.equal(await page.locator('script').count(),0);
+  assert.equal(await page.evaluate(()=>globalThis.previewExecuted),undefined);
+  await page.setViewportSize({width:320,height:740});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+  await page.goto(origin+'/portal?query=Renamed+browser+fixture');
+  const cardImage=page.locator('.library-item img');
+  assert.equal(await cardImage.getAttribute('src'),previewUrl);
+  await cardImage.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelector('.library-item img')?.naturalWidth===128);
+  await page.goto(origin+modelPath+'?version='+path.split('/').pop());
+  assert.equal(await page.locator('.detail-grid img').count(),0);
+  assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
+  assert.equal(checks,3);
+  await page.goto(origin+modelPath);
+  await page.locator('details.storage-summary summary').click();
+  assert.match(await page.locator('.storage-summary').innerText(),/Selected version \(logical\)/);
   await page.locator('details.manage summary').click();
   await page.locator('form[action="/portal/delete-model"] input[name=confirmDelete]').check();
   await submit('/portal/delete-model',page.getByRole('button',{name:'Delete',exact:true}));
@@ -379,6 +446,8 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.equal((await lifecycle.quota(owner)).models,22);
   assert.equal((await lifecycle.quota(owner)).versions,22);
   assert.equal((await context.request.get(origin+modelPath)).status(),404);
+  assert.equal((await context.request.get(origin+previewUrl)).status(),404);
+  assert.equal((await context.request.get(origin+sourcePreview)).status(),404);
   const deleted=await browser.newContext({ignoreHTTPSErrors:true});
   try{assert.equal((await deleted.request.get(link.url,{maxRedirects:0})).status(),404);}
   finally{await deleted.close();}
