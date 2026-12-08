@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001E
-in_progress: null
+in_progress: CHANGE-001E
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1251,9 +1251,27 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  change001e:
+    status: PENDING_CI
+    scope: exact-version selector, latest retained files per type, bounded grouped history, upload rename and deletion
+    baseline_main: d3b55a796ffa31274205d33cd62d9b929e2f55ce
+    baseline_tree: b30d41871842cfcc1ac3fcc3689df2be6a184a10
+    baseline_pr: 47
+    baseline_main_run_ids: [47995337719, 47995337804, 47995337891, 47995337927, 47995337956]
+    version_detail: IMPLEMENTED_PENDING_CI
+    latest_per_type: IMPLEMENTED_PENDING_CI
+    history_and_management: IMPLEMENTED_PENDING_CI
+    ac014: PENDING_CI
+    previews: PENDING_F
+    storage_ux: PENDING_F
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001E
-  reason: D verified COMPLETE in PR 47. After green latest checks and merge, implement version selector, version management and latest-per-type/job-grouped result history. Full AC-014 after E/G. Review mobile density in remaining UX work. No interim release. F2 remains blocked.
+  reason: Verify E full CI and actual WebKit/worker version-history fixtures, then complete E before F. No interim release. F2 remains blocked.
 execution:
   next_action: CHANGE-001E
 steps:
@@ -1474,7 +1492,7 @@ steps:
     dependencies:
     - CHANGE-001C
   CHANGE-001E:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-001D
   CHANGE-001F:
