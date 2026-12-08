@@ -11,8 +11,8 @@ const TTL=600;
 const uuid=z.string().uuid();
 const digest=z.string().regex(/^[a-f0-9]{64}$/);
 const grantSchema=z.strictObject({id:uuid,clientId:z.string().regex(/^lego_[A-Za-z0-9_-]{43}$/),scope:z.enum(['lego:read','lego:read lego:write'])});
-const targetSchema=z.strictObject({kind:z.enum(['model','artifact']),id:uuid,owner:uuid,grant:grantSchema,sha256:digest});
-const tokenSchema=targetSchema.extend({v:z.literal(1),exp:z.number().int().positive()});
+const targetSchema=z.strictObject({kind:z.enum(['version','artifact']),id:uuid,owner:uuid,grant:grantSchema,sha256:digest});
+const tokenSchema=targetSchema.extend({v:z.literal(2),exp:z.number().int().positive()});
 type Target=z.infer<typeof targetSchema>;
 type Kind=Target['kind'];
 const safeNames=new Set(['model.mpd','model.png','step.png','instructions.pdf','bom.csv','model.json']);
@@ -21,13 +21,13 @@ const safeNames=new Set(['model.mpd','model.png','step.png','instructions.pdf','
 export class DownloadSigner {
   private readonly key:Buffer;
   constructor(private readonly origin:string,der:string,private readonly now=Date.now){
-    this.key=Buffer.from(hkdfSync('sha256',Buffer.from(der,'base64'),Buffer.from(origin,'utf8'),Buffer.from('lego-renderer/private-download/hmac/v1','utf8'),32));
+    this.key=Buffer.from(hkdfSync('sha256',Buffer.from(der,'base64'),Buffer.from(origin,'utf8'),Buffer.from('lego-renderer/private-download/hmac/v2','utf8'),32));
   }
   private sign(encoded:string){return createHmac('sha256',this.key).update(encoded,'ascii').digest();}
   create(target:Target){
     const t=targetSchema.parse(target);
     const exp=Math.floor(this.now()/1000)+TTL;
-    const encoded=Buffer.from(JSON.stringify({...t,v:1,exp}),'utf8').toString('base64url');
+    const encoded=Buffer.from(JSON.stringify({...t,v:2,exp}),'utf8').toString('base64url');
     const token=encoded+'.'+this.sign(encoded).toString('base64url');
     return {url:this.origin+'/download/signed?token='+token,expiresAt:new Date(exp*1000).toISOString()};
   }
@@ -60,19 +60,20 @@ export class SignedDownloads{
     const owner=principal.ownerId;
     if(!principal.scopes.has('lego:read')||!grant.success||!await this.active(owner,grant.data))throw new FileError('INSUFFICIENT_SCOPE');
     // Metadata only here. Recheck the committed owner record and actual bytes on every download.
-    const m=kind==='model'?await this.files.modelInfo(owner,id):await this.files.artifactInfo(owner,id);
+    const m=kind==='version'?await this.files.modelInfo(owner,id):await this.files.artifactInfo(owner,id);
     if(!m?.downloadPath)throw new FileError('NOT_FOUND');
-    const sha=kind==='model'?m.sourceSha256:m.sha256;
-    const bytes=kind==='model'?m.sourceBytes:m.bytes;
-    const filename=kind==='model'?'model.mpd':m.fileName;
-    const mediaType=kind==='model'?'application/octet-stream':m.mediaType;
+    const sha=kind==='version'?m.sourceSha256:m.sha256;
+    const bytes=kind==='version'?m.sourceBytes:m.bytes;
+    const filename=kind==='version'?'model.mpd':m.fileName;
+    const mediaType=kind==='version'?'application/octet-stream':m.mediaType;
     if(!digest.safeParse(sha).success||!Number.isSafeInteger(bytes)||bytes<1||!safeNames.has(filename))throw new FileError('INTEGRITY_FAILED');
-    return {kind,id,filename,mediaType,sizeBytes:bytes,sha256:sha,...this.signer.create({kind,id,owner,grant:grant.data,sha256:sha})};
+    const provenance=kind==='version'?{modelId:m.logicalModelId,versionId:id,versionNumber:m.versionNumber}:{modelId:m.modelId,versionId:m.versionId,versionNumber:m.versionNumber,jobId:m.jobId};
+    return {kind,id,...provenance,filename,mediaType,sizeBytes:bytes,sha256:sha,...this.signer.create({kind,id,owner,grant:grant.data,sha256:sha})};
   }
   async read(token:unknown){
     const p=this.signer.verify(token);
     if(!p||!await this.active(p.owner,p.grant))throw new FileError('NOT_FOUND');
-    const f=p.kind==='model'?await this.files.modelBytes(p.owner,p.id):await this.files.artifactBytes(p.owner,p.id);
+    const f=p.kind==='version'?await this.files.modelBytes(p.owner,p.id):await this.files.artifactBytes(p.owner,p.id);
     // Link is bound to the exact original digest as well as file ID.
     if(!safeNames.has(f.name)||sha256(f.data)!==p.sha256)throw new FileError('INTEGRITY_FAILED');
     if(!this.signer.verify(token))throw new FileError('NOT_FOUND');

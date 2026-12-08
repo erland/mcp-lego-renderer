@@ -39,8 +39,8 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
   };
   const job=(j:any)=>{
     if(!j)return null;
-    const {modelId:versionId,...rest}=j;
-    return {...rest,versionId};
+    const {modelId:versionId,logicalModelId,modelDeleted:legacyDeleted,...rest}=j;
+    return {...rest,jobId:j.id,modelId:logicalModelId,versionId};
   };
   const write=async(fn:()=>Promise<unknown>)=>principal.scopes.has('lego:write')?safe(fn):fail('INSUFFICIENT_SCOPE');
   const pagination={cursor:uuid.optional(),limit:z.number().int().min(1).max(100).optional()};
@@ -60,7 +60,7 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     inputSchema:{modelId:uuid,...pagination},annotations:readOnly
   },async({modelId,cursor,limit})=>safe(async()=>{
     const p=await repo.listVersions(owner,modelId,cursor,limit);
-    return {...p,versions:p.versions.map(v=>({...version(v),downloadPath:files&&v.sourceStored?files.origin+'/download/model/'+v.id:null}))};
+    return {...p,versions:p.versions.map(v=>({...version(v),downloadPath:files&&v.sourceStored?files.origin+'/download/version/'+v.id:null}))};
   }));
   server.registerTool('lego_get_version',{
     description:'Read metadata of one exact immutable model version; no generation.',
@@ -84,8 +84,8 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     server.registerTool('lego_queue_render',{description:'Queue ONE view or building step. Only call after the user explicitly requests this job and accepts possible costs on their Modal account. Never auto-retry with a new key. Reuse the same idempotencyKey for retries.',inputSchema:{versionId:uuid,...renderOptions},annotations:mutating},async({versionId,...input})=>write(async()=>job(await lifecycle.queue(owner,'render',{...input,modelId:versionId}))));
     server.registerTool('lego_queue_instructions',{description:'Queue A4 building instructions and PNG/CSV/JSON results. Only after explicit user request and acceptance of possible Modal costs. Reuse the same idempotencyKey for retries.',inputSchema:{versionId:uuid,...instructionsOptions},annotations:mutating},async({versionId,...input})=>write(async()=>job(await lifecycle.queue(owner,'instructions',{...input,modelId:versionId}))));
     server.registerTool('lego_cancel_job',{description:'Request cancellation. Running jobs are not cancelled until sandbox cleanup is confirmed. Never starts another job.',inputSchema:{jobId:uuid},annotations:{...mutating,openWorldHint:false}},async({jobId})=>write(()=>lifecycle.cancel(owner,jobId)));
-    server.registerTool('lego_list_jobs',{description:'List private job status and safe errors.',inputSchema:{cursor:uuid.optional(),limit:z.number().int().min(1).max(100).optional()},annotations:readOnly},async({cursor,limit})=>safe(async()=>{const p=await lifecycle.listJobs(owner,cursor,limit);return {...p,jobs:p.jobs.map(job)};}));
-    server.registerTool('lego_list_artifacts',{description:'List private results and authenticated download paths, optionally by job.',inputSchema:{cursor:uuid.optional(),limit:z.number().int().min(1).max(100).optional(),jobId:uuid.optional()},annotations:readOnly},async({cursor,limit,jobId})=>safe(()=>lifecycle.listArtifacts(owner,cursor,limit,jobId)));
+    server.registerTool('lego_list_jobs',{description:'List private job status and exact provenance; optionally filter by one logical modelId or one versionId.',inputSchema:{...pagination,modelId:uuid.optional(),versionId:uuid.optional()},annotations:readOnly},async({cursor,limit,modelId,versionId})=>safe(async()=>{const p=await lifecycle.listJobs(owner,cursor,limit,modelId,versionId);return {...p,jobs:p.jobs.map(job)};}));
+    server.registerTool('lego_list_artifacts',{description:'List private results with exact provenance and authenticated download paths; optionally filter by one versionId or jobId.',inputSchema:{...pagination,jobId:uuid.optional(),versionId:uuid.optional()},annotations:readOnly},async({cursor,limit,jobId,versionId})=>safe(()=>lifecycle.listArtifacts(owner,cursor,limit,jobId,versionId)));
     server.registerTool('lego_get_instructions_pdf',{description:'Verify an existing PDF and return its private authenticated download path. Does not generate a PDF or start a job.',inputSchema:{artifactId:uuid},annotations:readOnly},async({artifactId})=>safe(()=>lifecycle.pdf(owner,artifactId)));
     server.registerTool('lego_get_quota',{description:'Show private storage and job admission quotas and retention policy.',inputSchema:{},annotations:readOnly},async()=>safe(()=>lifecycle.quota(owner)));
     server.registerTool('lego_delete_model',{description:'Delete a model and its results; explicit user confirmation required. Active/uncertain jobs block deletion. Minimal idempotency receipts remain.',inputSchema:{modelId:uuid,confirmDelete:z.literal(true)},annotations:destructive},async({modelId})=>write(()=>lifecycle.deleteLogicalModel(owner,modelId)));
@@ -108,8 +108,8 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
   }
   if(downloads&&principal.oauthGrant){
     server.registerTool('lego_get_download_link',{
-      description:'Create a private short-lived HTTPS download link for one owned version (temporary kind=model, id=versionId) or artifact. Only when the user requests a download. Anyone possessing this link may download that exact file for up to 10 minutes; do not share, log or persist the link. Return it directly to the user. No rendering, mutation of file data or Modal job.',
-      inputSchema:{kind:z.enum(['model','artifact']),id:uuid},
+      description:'Create a private short-lived HTTPS download link for one owned version (kind=version, id=versionId) or artifact. Only when the user requests a download. Anyone possessing this link may download that exact file for up to 10 minutes; do not share, log or persist the link. Return it directly to the user. No rendering, mutation of file data or Modal job.',
+      inputSchema:{kind:z.enum(['version','artifact']),id:uuid},
       annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true}
     },async({kind,id})=>safe(()=>downloads.issue(principal,kind,id)));
   }

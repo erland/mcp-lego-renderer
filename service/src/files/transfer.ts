@@ -112,7 +112,7 @@ export class Transfers {
         });
         await lockStorage(c);
         await this.storage.put(owner,data,digest);
-        return {modelId:v.id,logicalModelId:v.logicalModelId,versionId:v.id,versionNumber:v.versionNumber,name:v.name,sourceSha256:digest,sourceBytes:data.length,validationStatus:'valid',parts:s.parts,steps:s.steps,hasSequence:s.hasSequence,downloadPath:this.origin+'/download/model/'+v.id};
+        return {modelId:v.id,logicalModelId:v.logicalModelId,versionId:v.id,versionNumber:v.versionNumber,name:v.name,sourceSha256:digest,sourceBytes:data.length,validationStatus:'valid',parts:s.parts,steps:s.steps,hasSequence:s.hasSequence,downloadPath:this.origin+'/download/version/'+v.id};
       });
     }finally{this.uploads--;}
   }
@@ -121,7 +121,7 @@ export class Transfers {
     if(!m)return null;
     const r=(await owned(this.pool,owner,c=>c.query('SELECT source_stored,validation_summary FROM lego.model_versions WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id]))).rows[0];
     if(!r)return null;
-    return {...m,validation:r.validation_summary,downloadPath:r.source_stored?this.origin+'/download/model/'+id:null};
+    return {...m,validation:r.validation_summary,downloadPath:r.source_stored?this.origin+'/download/version/'+id:null};
   }
   async artifactInfo(owner:string,id:string){
     const a=await this.repo.getArtifact(owner,id);

@@ -126,7 +126,14 @@ test('DEV-005 real PostgreSQL and HTTP MCP',async t=>{
     assert.equal((await call(ta,'lego_get_version',{versionId:ma.id})).data.modelId,ma.logicalModelId);
     assert.equal((await call(tb,'lego_list_versions',{modelId:ma.logicalModelId})).data.code,'NOT_FOUND');
     assert.equal((await call(ta,'lego_list_versions',{modelId:ma.logicalModelId})).data.versions[0].versionId,ma.id);
-    assert.equal((await call(ta,'lego_get_artifact',{artifactId:aa.id})).data.availability,'metadata_only');
+    const artifact=(await call(ta,'lego_get_artifact',{artifactId:aa.id})).data;
+    assert.equal(artifact.availability,'metadata_only');
+    assert.equal(artifact.modelId,ma.logicalModelId);assert.equal(artifact.versionId,ma.id);
+    assert.equal(artifact.versionNumber,1);assert.equal(artifact.jobId,ja.id);
+    const job=(await call(ta,'lego_get_job',{jobId:ja.id})).data;
+    assert.equal(job.modelId,ma.logicalModelId);assert.equal(job.versionId,ma.id);
+    assert.equal(job.jobId,ja.id);assert.equal(job.versionNumber,1);
+    assert.equal(job.sourceSha256,artifact.sourceSha256);
     for(const [name,key,foreign] of [['lego_get_model','modelId',ma.logicalModelId],['lego_get_job','jobId',ja.id],['lego_get_artifact','artifactId',aa.id]]){
       const cross=await call(tb,name,{[key]:foreign});
       const absent=await call(tb,name,{[key]:randomUUID()});

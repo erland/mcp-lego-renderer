@@ -8,11 +8,11 @@ const params=z.strictObject({id:z.string().uuid()});
 // fragment, percent encoding, traversal or arbitrary returnTo is permitted.
 export function downloadTarget(value:unknown):string|null{
   if(typeof value!=='string')return null;
-  const m=/^\/download\/(model|artifact)\/([0-9a-fA-F-]{36})$/.exec(value);
+  const m=/^\/download\/(version|artifact)\/([0-9a-fA-F-]{36})$/.exec(value);
   return m&&m[0]===value&&params.safeParse({id:m[2]}).success?value:null;
 }
 export function mountDownloads(app:FastifyInstance,files:Transfers,sessionOwner:(req:FastifyRequest)=>Promise<string|null>){
-  for(const kind of ['model','artifact'] as const){
+  for(const kind of ['version','artifact'] as const){
     app.get('/download/'+kind+'/:id',async(req,reply)=>{
       const owner=await sessionOwner(req);
       const p=params.safeParse(req.params);
@@ -30,7 +30,7 @@ export function mountDownloads(app:FastifyInstance,files:Transfers,sessionOwner:
       }
       if(!p.success)return reply.code(404).send({error:'NOT_FOUND'});
       try{
-        const f=kind==='model'?await files.modelBytes(owner,p.data.id):await files.artifactBytes(owner,p.data.id);
+        const f=kind==='version'?await files.modelBytes(owner,p.data.id):await files.artifactBytes(owner,p.data.id);
         return reply.header('Cache-Control','private, no-store').header('X-Content-Type-Options','nosniff')
           .header('Content-Disposition','attachment; filename="'+f.name+'"').type(f.mediaType).send(f.data);
       }catch(e){

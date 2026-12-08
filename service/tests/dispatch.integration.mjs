@@ -146,13 +146,17 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
     const data=f.data,meta=f.meta;
     assert.equal(sha256(data),meta.sha256);
     assert.equal(data.length,meta.bytes);
+    assert.equal(meta.modelId,model.modelId);assert.equal(meta.versionId,model.versionId);
+    assert.equal(meta.jobId,j.id);assert.equal(meta.versionNumber,1);assert.equal(meta.sourceSha256,model.sourceSha256);
+    const got=(await tool(who,'lego_get_artifact',{artifactId:id})).data;
+    assert.equal(got.modelId,model.modelId);assert.equal(got.versionId,model.versionId);assert.equal(got.jobId,j.id);
     const original=baseline.artifacts.find(x=>x.file===f.name);
     if(f.name!=='instructions.pdf')assert.equal(meta.sha256,original.sha256);
     else assert.ok(data.toString('ascii',0,5)==='%PDF-');
     const d=await http('/download/artifact/'+id,{headers:{cookie:who.cookie}});assert.equal(d.status,200);assert.deepEqual(d.bytes,data);
     assert.equal((await http('/download/artifact/'+id,{headers:{cookie:other.cookie}})).status,404);
     assert.equal((await http('/download/artifact/'+id)).status,401);
-    if(f.name==='instructions.pdf'){const p=await tool(who,'lego_get_instructions_pdf',{artifactId:id});assert.equal(p.error,false);assert.equal(p.data.sha256,meta.sha256);}
+    if(f.name==='instructions.pdf'){const p=await tool(who,'lego_get_instructions_pdf',{artifactId:id});assert.equal(p.error,false);assert.equal(p.data.sha256,meta.sha256);assert.equal(p.data.versionId,model.versionId);assert.equal(p.data.jobId,j.id);}
     if(f.name==='model.png'){const p=await tool(who,'lego_get_render_image',{artifactId:id});assert.equal(p.error,false);assert.deepEqual(Buffer.from(p.content[1].data,'base64'),data);}
     await writeFile(join(outDir,f.name),data);
     output.push({file:f.name,sha256:meta.sha256,bytes:data.length});
@@ -163,6 +167,9 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   const second=await tool(who,'lego_upload_version',{modelId:model.modelId,comment:'second',text:source.toString('utf8')});
   assert.equal(second.error,false,JSON.stringify(second));assert.equal(second.data.versionNumber,2);
   assert.equal(j.versionId,model.versionId);assert.equal(completed.versionId,model.versionId);
+  assert.equal(j.modelId,model.modelId);assert.equal(j.jobId,j.id);assert.equal(j.versionNumber,1);
+  assert.equal(completed.modelId,model.modelId);assert.equal(completed.sourceSha256,model.sourceSha256);
+  assert.equal((await tool(who,'lego_queue_instructions',{...request,versionId:second.data.versionId})).data.code,'JOB_CONFLICT');
   const stepRequest={versionId:second.data.versionId,view:'iso',width:640,height:480,step:2,idempotencyKey:'actual-step',confirmCost:true};
   const k=(await tool(who,'lego_queue_render',stepRequest)).data;
   assert.equal((await dispatcher.once()).state,'completed');
@@ -173,6 +180,27 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal(creates,2);assert.equal(terminations,2);assert.equal(running.size,0);
   await writeFile(join(outDir,'step.png'),Buffer.from(img.data,'base64'));
   const listed=await tool(who,'lego_list_artifacts',{jobId:j.id});assert.equal(listed.data.artifacts.length,4);
+  assert.ok(listed.data.artifacts.every(a=>a.versionId===model.versionId&&a.modelId===model.modelId&&a.jobId===j.id&&a.sourceSha256===model.sourceSha256));
+  const secondFiles=await tool(who,'lego_list_artifacts',{versionId:second.data.versionId});assert.equal(secondFiles.data.artifacts.length,2);
+  assert.ok(secondFiles.data.artifacts.every(a=>a.versionId===second.data.versionId&&a.modelId===model.modelId&&a.jobId===k.id&&a.versionNumber===2));
+  assert.deepEqual(new Set(secondFiles.data.artifacts.map(a=>a.fileName)),new Set(['step.png','model.json']));
+  const firstFiles=await tool(who,'lego_list_artifacts',{versionId:model.versionId,limit:1});
+  assert.equal(firstFiles.data.artifacts.length,1);assert.ok(firstFiles.data.nextCursor);
+  const remaining=await tool(who,'lego_list_artifacts',{versionId:model.versionId,cursor:firstFiles.data.nextCursor});
+  assert.equal(remaining.data.artifacts.length,3);
+  assert.deepEqual(new Set([...firstFiles.data.artifacts,...remaining.data.artifacts].map(a=>a.id)),new Set(completed.artifactIds));
+  const jobs1=await tool(who,'lego_list_jobs',{versionId:model.versionId});
+  assert.equal(jobs1.data.jobs.length,1);assert.equal(jobs1.data.jobs[0].jobId,j.id);
+  assert.equal(jobs1.data.jobs[0].modelId,model.modelId);assert.equal(jobs1.data.jobs[0].sourceSha256,model.sourceSha256);
+  const jobs=await tool(who,'lego_list_jobs',{modelId:model.modelId,limit:1});
+  assert.equal(jobs.data.jobs.length,1);assert.ok(jobs.data.nextCursor);
+  const jobsNext=await tool(who,'lego_list_jobs',{modelId:model.modelId,cursor:jobs.data.nextCursor});
+  assert.deepEqual(new Set([...jobs.data.jobs,...jobsNext.data.jobs].map(x=>x.versionId)),new Set([model.versionId,second.data.versionId]));
+  assert.equal((await tool(who,'lego_list_artifacts',{versionId:second.data.versionId,jobId:j.id})).data.code,'INVALID_INPUT');
+  assert.equal((await tool(who,'lego_list_jobs',{versionId:model.versionId,modelId:model.modelId})).data.code,'INVALID_INPUT');
+  for(const [name,args] of [['lego_list_jobs',{modelId:model.modelId}],['lego_list_jobs',{versionId:model.versionId}],['lego_list_artifacts',{versionId:model.versionId}],['lego_list_artifacts',{jobId:j.id}]]){
+    assert.equal((await tool(other,name,args)).data.code,'NOT_FOUND');
+  }
   const page=await http('/portal',{headers:{cookie:who.cookie}});assert.equal(page.status,200);assert.match(page.bytes.toString(),/Actual dispatcher fixture/);
   const csrf=page.bytes.toString().match(/name="csrf" value="([^"]+)"/)[1];
   assert.equal((await http('/portal',{headers:{cookie:other.cookie}})).bytes.toString().includes('Actual dispatcher fixture'),false);
@@ -198,6 +226,12 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal(creates,2);
   assert.equal((await tool(who,'lego_delete_version',{versionId:model.versionId,confirmDelete:true})).data.deleted,true);
   assert.equal((await tool(who,'lego_get_version',{versionId:model.versionId})).data.code,'NOT_FOUND');
+  assert.equal((await tool(who,'lego_list_artifacts',{versionId:model.versionId})).data.code,'NOT_FOUND');
+  assert.equal((await tool(who,'lego_list_artifacts',{jobId:j.id})).data.artifacts.length,0);
+  assert.equal((await tool(who,'lego_list_artifacts',{versionId:second.data.versionId})).data.artifacts.length,2);
+  const receipt=(await tool(who,'lego_get_job',{jobId:j.id})).data;
+  assert.equal(receipt.versionDeleted,true);assert.equal(receipt.modelId,model.modelId);
+  assert.equal(receipt.versionId,model.versionId);assert.deepEqual(receipt.artifactIds,[]);
   assert.equal((await tool(who,'lego_get_model',{modelId:model.modelId})).data.latestVersionId,second.data.versionId);
   assert.equal((await tool(who,'lego_delete_version',{versionId:second.data.versionId,confirmDelete:true})).data.code,'JOB_CONFLICT');
   assert.equal((await tool(who,'lego_delete_model',{modelId:model.modelId,confirmDelete:true})).data.deleted,true);

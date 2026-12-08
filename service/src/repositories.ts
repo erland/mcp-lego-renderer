@@ -139,6 +139,13 @@ export class Repositories {
       const p=libraryPage(rows,cursor,limit,'id');return {versions:p.items,nextCursor:p.nextCursor};
     });
   }
+  // Internal modelId is the version UUID until the portal conversion. Derive
+  // public provenance from the immutable, owner-bound FK even for tombstones.
+  private async jobProvenance(c:PoolClient,owner:string,j:any){
+    const v=(await c.query('SELECT model_id AS "logicalModelId",version_number AS "versionNumber",deleted_at IS NOT NULL AS "versionDeleted" FROM lego.model_versions WHERE owner_id=$1 AND id=$2',[owner,j.modelId])).rows[0];
+    if(!v)throw new RepoError('NOT_FOUND');
+    return {...j,...v};
+  }
   async reserveJob(owner:string,input:unknown,dispatchRelease?:Release,admission?:{accountRevision:string|null;dailyLimit:number;verifyAccount?:()=>Promise<string>}) {
     const j=parse(jobInput,input);
     const release=dispatchRelease===undefined?null:parse(releaseSchema,dispatchRelease);
@@ -149,7 +156,7 @@ export class Repositories {
       const old=(await c.query('SELECT '+jobCols+',request_sha256,dispatch_authorized,account_revision FROM lego.jobs WHERE owner_id=$1 AND idempotency_key=$2',[owner,j.idempotencyKey])).rows[0];
       if(!old)return null;
       if(old.request_sha256!==fingerprint||old.dispatch_authorized!==!!release||admission&&!old.account_revision)throw new RepoError('JOB_CONFLICT');
-      const {request_sha256,dispatch_authorized,account_revision,...safe}=old;return safe;
+      const {request_sha256,dispatch_authorized,account_revision,...safe}=old;return this.jobProvenance(c,owner,safe);
     };
     // Existing receipts remain readable after account loss; never hold a DB
     // transaction or owner lock while making the metadata-only provider RPC.
@@ -181,7 +188,8 @@ export class Repositories {
         if(p.step!==null&&p.step>s.steps)throw new RepoError('INVALID_INPUT');
       }
       try {
-        return (await c.query('INSERT INTO lego.jobs(id,owner_id,version_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release,account_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release,accountRevision])).rows[0];
+        const row=(await c.query('INSERT INTO lego.jobs(id,owner_id,version_id,source_sha256,kind,options,idempotency_key,request_sha256,dispatch_authorized,release,account_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING '+jobCols,[randomUUID(),owner,j.modelId,m.source_sha256,j.kind,j.options,j.idempotencyKey,fingerprint,!!release,release,accountRevision])).rows[0];
+        return this.jobProvenance(c,owner,row);
       }catch(e){return conflict(e);}
     });
   }
@@ -191,7 +199,7 @@ export class Repositories {
       const j=(await c.query('SELECT '+jobCols+' FROM lego.jobs WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0];
       if(!j)return null;
       const a=await c.query('SELECT id FROM lego.artifacts WHERE owner_id=$1 AND job_id=$2 ORDER BY id',[owner,id]);
-      return {...j,artifactIds:a.rows.map(r=>r.id)};
+      return this.jobProvenance(c,owner,{...j,artifactIds:a.rows.map(r=>r.id)});
     });
   }
   async recordArtifact(owner:string,input:unknown) {
@@ -204,6 +212,6 @@ export class Repositories {
   }
   async getArtifact(owner:string,id:string) {
     parse(uuid,id);
-    return owned(this.pool,owner,async c=>(await c.query('SELECT '+artifactCols+' FROM lego.artifacts WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0]??null);
+    return owned(this.pool,owner,async c=>(await c.query('SELECT a.id,a.job_id AS "jobId",a.file_name AS "fileName",a.media_type AS "mediaType",a.bytes,a.sha256,a.provenance,a.created_at AS "createdAt",j.version_id AS "versionId",v.model_id AS "modelId",v.version_number AS "versionNumber",j.source_sha256 AS "sourceSha256" FROM lego.artifacts a JOIN lego.jobs j ON a.owner_id=j.owner_id AND a.job_id=j.id JOIN lego.model_versions v ON j.owner_id=v.owner_id AND j.version_id=v.id AND j.source_sha256=v.source_sha256 WHERE a.owner_id=$1 AND a.id=$2',[owner,id])).rows[0]??null);
   }
 }

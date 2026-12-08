@@ -73,19 +73,26 @@ export class Lifecycle{
       return {versions:r.versions,sourceBytes:Number(r.source),artifactBytes:Number(r.artifacts)};
     });
   }
-  async listJobs(owner:string,cursor?:string,limit=20){
-    checked(cursorSchema,cursor);checked(limitSchema,limit);
+  async listJobs(owner:string,cursor?:string,limit=20,modelId?:string,versionId?:string){
+    checked(cursorSchema,cursor);checked(limitSchema,limit);checked(cursorSchema,modelId);checked(cursorSchema,versionId);
+    if(modelId&&versionId)throw new RepoError('INVALID_INPUT');
     return owned(this.pool,owner,async c=>{
-      const rows=(await c.query('SELECT j.id,j.version_id AS "modelId",j.kind,j.status,j.phase,j.safe_error AS "safeError",j.cancel_requested AS "cancelRequested",j.created_at AS "createdAt",j.started_at AS "startedAt",j.finished_at AS "finishedAt",m.deleted_at IS NOT NULL AS "modelDeleted" FROM lego.jobs j JOIN lego.model_versions m ON m.owner_id=j.owner_id AND m.id=j.version_id WHERE j.owner_id=$1 AND ($2::uuid IS NULL OR j.id>$2::uuid) ORDER BY j.id LIMIT $3',[owner,cursor??null,limit+1])).rows;
+      if(modelId&&!(await c.query('SELECT id FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,modelId])).rowCount)throw new RepoError('NOT_FOUND');
+      if(versionId&&!(await c.query('SELECT id FROM lego.model_versions WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,versionId])).rowCount)throw new RepoError('NOT_FOUND');
+      // Keep internal modelId=versionId and modelDeleted for the old portal;
+      // the MCP boundary maps modelId to the logical group, versionDeleted to the tombstone.
+      const rows=(await c.query('SELECT j.id,j.version_id AS "modelId",v.model_id AS "logicalModelId",v.version_number AS "versionNumber",j.kind,j.options,j.source_sha256 AS "sourceSha256",j.status,j.phase,j.safe_error AS "safeError",j.cancel_requested AS "cancelRequested",j.created_at AS "createdAt",j.started_at AS "startedAt",j.finished_at AS "finishedAt",v.deleted_at IS NOT NULL AS "modelDeleted",v.deleted_at IS NOT NULL AS "versionDeleted" FROM lego.jobs j JOIN lego.model_versions v ON v.owner_id=j.owner_id AND v.id=j.version_id AND v.source_sha256=j.source_sha256 WHERE j.owner_id=$1 AND ($2::uuid IS NULL OR j.id>$2::uuid) AND ($4::uuid IS NULL OR v.model_id=$4) AND ($5::uuid IS NULL OR j.version_id=$5) ORDER BY j.id LIMIT $3',[owner,cursor??null,limit+1,modelId??null,versionId??null])).rows;
       return {jobs:rows.slice(0,limit),nextCursor:rows.length>limit?rows[limit-1].id:null};
     });
   }
-  async listArtifacts(owner:string,cursor?:string,limit=20,jobId?:string){
-    checked(cursorSchema,cursor);checked(limitSchema,limit);checked(cursorSchema,jobId);
+  async listArtifacts(owner:string,cursor?:string,limit=20,jobId?:string,versionId?:string){
+    checked(cursorSchema,cursor);checked(limitSchema,limit);checked(cursorSchema,jobId);checked(cursorSchema,versionId);
+    if(jobId&&versionId)throw new RepoError('INVALID_INPUT');
     return owned(this.pool,owner,async c=>{
       if(jobId&&!(await c.query('SELECT id FROM lego.jobs WHERE owner_id=$1 AND id=$2',[owner,jobId])).rowCount)throw new RepoError('NOT_FOUND');
-      const rows=(await c.query('SELECT id,job_id AS "jobId",file_name AS "fileName",media_type AS "mediaType",bytes,sha256,stored,created_at AS "createdAt" FROM lego.artifacts WHERE owner_id=$1 AND ($2::uuid IS NULL OR id>$2::uuid) AND ($4::uuid IS NULL OR job_id=$4) ORDER BY id LIMIT $3',[owner,cursor??null,limit+1,jobId??null])).rows;
-      const artifacts=rows.slice(0,limit).map(({stored,...a})=>({...a,downloadPath:stored?this.files.origin+'/download/artifact/'+a.id:null}));
+      if(versionId&&!(await c.query('SELECT id FROM lego.model_versions WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,versionId])).rowCount)throw new RepoError('NOT_FOUND');
+      const rows=(await c.query('SELECT a.id,a.job_id AS "jobId",j.version_id AS "versionId",v.model_id AS "modelId",v.version_number AS "versionNumber",j.source_sha256 AS "sourceSha256",a.file_name AS "fileName",a.media_type AS "mediaType",a.bytes,a.sha256,a.stored,a.provenance,a.created_at AS "createdAt" FROM lego.artifacts a JOIN lego.jobs j ON a.owner_id=j.owner_id AND a.job_id=j.id JOIN lego.model_versions v ON v.owner_id=j.owner_id AND v.id=j.version_id AND v.source_sha256=j.source_sha256 WHERE a.owner_id=$1 AND ($2::uuid IS NULL OR a.id>$2::uuid) AND ($4::uuid IS NULL OR a.job_id=$4) AND ($5::uuid IS NULL OR j.version_id=$5) ORDER BY a.id LIMIT $3',[owner,cursor??null,limit+1,jobId??null,versionId??null])).rows;
+      const artifacts=rows.slice(0,limit).map(({stored,...a})=>({...a,availability:stored?'private_download':'metadata_only',downloadPath:stored?this.files.origin+'/download/artifact/'+a.id:null}));
       return {artifacts,nextCursor:rows.length>limit?rows[limit-1].id:null};
     });
   }

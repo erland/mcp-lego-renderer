@@ -35,7 +35,7 @@ const registerSchema=z.object({redirect_uris:z.array(z.string().max(2048)).min(1
 const verifierPattern=/^[A-Za-z0-9._~-]{43,128}$/;
 // Fixed route names only. Never log req.url, query, headers, body, session,
 // identity, upstream error messages or any credentials.
-const diagnosticRoutes=new Set(['/','/download/model/:id','/download/artifact/:id','/download/signed','/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
+const diagnosticRoutes=new Set(['/','/download/version/:id','/download/artifact/:id','/download/signed','/healthz','/readyz','/.well-known/oauth-protected-resource/mcp',
   '/.well-known/oauth-protected-resource','/.well-known/oauth-authorization-server','/jwks',
   '/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent',
   '/token','/revoke','/settings','/settings/logout','/settings/modal',
@@ -279,7 +279,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
       const [m,j,a,quota,preferences]=await Promise.all([repo.listModels(b.owner,cursors.data.modelCursor),lifecycle.listJobs(b.owner,cursors.data.jobCursor),lifecycle.listArtifacts(b.owner,cursors.data.artifactCursor),lifecycle.quota(b.owner),settings.get(b.owner)]);
       const c=hidden('csrf',csrf(b.token)),cost='<label><input type="checkbox" name="confirmCost" value="yes" required> I explicitly request this job and accept possible charges on my Modal account.</label>';
       const enqueue=(modelId:string,action:string,controls:string)=>form(action,c+hidden('modelId',modelId)+hidden('idempotencyKey',randomUUID())+controls+cost+' <button>Queue job</button>');
-      const models=m.models.map(x=>'<li><strong>'+escape(x.name)+'</strong> ('+escape(x.id)+') '+link('/download/model/'+x.id,'Original MPD')+
+      const models=m.models.map(x=>'<li><strong>'+escape(x.name)+'</strong> ('+escape(x.id)+') '+link('/download/version/'+x.id,'Original MPD')+
         (lifecycle.admissionEnabled?enqueue(x.id,'render','<label>View <select name="view">'+['iso','front','side','top'].map(v=>'<option value="'+v+'"'+(v===preferences.view?' selected':'')+'>'+v+'</option>').join('')+'</select></label> <label>Width <input name="width" type="number" min="128" max="2048" required value="'+escape(preferences.width)+'"></label> <label>Height <input name="height" type="number" min="128" max="2048" required value="'+escape(preferences.height)+'"></label> <label>Step (optional, iso only) <input name="step" type="number" min="1" max="200"></label>')+enqueue(x.id,'instructions','<p>A4 building instructions</p>'):'')+
         form('delete-model',c+hidden('id',x.id)+'<label><input type="checkbox" required name="confirmDelete" value="yes"> Delete model and all results</label> <button>Delete</button>')+'</li>').join('');
       const jobs=j.jobs.map(x=>'<li>'+escape(x.id)+' · '+escape(x.kind)+' · '+escape(x.status)+' / '+escape(x.phase)+(x.safeError?' · '+escape(x.safeError):'')+(x.cancelRequested?' · Cancellation requested':'')+

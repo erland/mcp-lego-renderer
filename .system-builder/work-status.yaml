@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001C
-in_progress: null
+in_progress: CHANGE-001C
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1188,9 +1188,13 @@ verification:
     scope: logical model and version MCP operations, explicit versionId job input
     baseline_main: 85399cf56efea7ffff68ed40e0d6d163cb613fcd
     baseline_tree: 68ceeaa56a111f1792e7c0ba39bd025d333fa7f7
-    c2: PENDING
-    signed_download_contract: PENDING_C2
-    job_artifact_provenance_filters: PENDING_C2
+    c2: PENDING_CI
+    c2_base_main: a7fa2aa2dd7f09702cea15b68ab4417359c43b2f
+    c2_base_tree: 4211c9305b011b2bb063f542508abdbb30c54aa3
+    c2_base_main_run_ids: [47990009825, 47990009864, 47990009881, 47990009931, 47990010019]
+    c2_scope: exact job and artifact provenance, owner-scoped filters, download version route and v2 capability
+    signed_download_contract: IMPLEMENTED_PENDING_CI
+    job_artifact_provenance_filters: IMPLEMENTED_PENDING_CI
     internal_portal_bridge: TEMPORARY_NO_RELEASE
     actual_reset_authorized: false
     live_release_authorized: false
@@ -1199,7 +1203,7 @@ verification:
     evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001C
-  reason: C1 verified COMPLETE in PR 44. After green latest checks and merge, implement C2 job/artifact provenance and filtering, version download route and signed capability v2. Parent C remains IN_PROGRESS. No interim release. F2 remains blocked.
+  reason: C2 implemented; verify full CI and actual MCP/HTTP/DB/worker results, then complete C2 and parent C before D. No interim release. F2 remains blocked.
 execution:
   next_action: CHANGE-001C
 steps:
