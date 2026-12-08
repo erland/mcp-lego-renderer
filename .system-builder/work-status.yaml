@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-001E
-in_progress: CHANGE-001E
+selected_step: CHANGE-001F
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -50,6 +50,7 @@ completed_steps:
 - CHANGE-001B
 - CHANGE-001C
 - CHANGE-001D
+- CHANGE-001E
 verification:
   planning_handoff:
     status: PASS
@@ -1252,16 +1253,33 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
   change001e:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_pr: 48
+    verified_head_sha: 386305ce6cffbafadb39d97772761eba5baf32d5
+    verified_ci_revision: 8964a8cc4dfd74038863e6157f9b314d1865a435
+    verified_tree_sha: c587f80392ebcd87765955bc085d53b001be64a9
+    pr_run_ids: [48003521507, 48003521513, 48003521560, 48003521575, 48003521577]
+    service_tests: PASS_68
+    role_profiles: PASS_5
+    webkit: PASS
+    mcp_transfer: PASS_7
+    dispatch_portal: PASS_2
+    compose_legacy_reset_and_rollback: PASS
+    security_and_source: PASS
+    responsive_detail: PASS_320_390_768_1280
+    visual_review: PASS_WITH_PREVIEW_PENDING_F
+    visual_artifact_id: 16141987425
+    visual_artifact_sha256: 84f8c16478d165cd0d2fc9a4d8be999faebb8ecdabc5f16148506a6607f9a7ad
+    visual_artifact_revision: 8964a8cc4dfd74038863e6157f9b314d1865a435
     scope: exact-version selector, latest retained files per type, bounded grouped history, upload rename and deletion
     baseline_main: d3b55a796ffa31274205d33cd62d9b929e2f55ce
     baseline_tree: b30d41871842cfcc1ac3fcc3689df2be6a184a10
     baseline_pr: 47
     baseline_main_run_ids: [47995337719, 47995337804, 47995337891, 47995337927, 47995337956]
-    version_detail: IMPLEMENTED_PENDING_CI
-    latest_per_type: IMPLEMENTED_PENDING_CI
-    history_and_management: IMPLEMENTED_PENDING_CI
-    ac014: PENDING_CI
+    version_detail: PASS
+    latest_per_type: PASS
+    history_and_management: PASS
+    ac014: PASS_TECHNICAL_CI_SCOPE_G_FINAL
     previews: PENDING_F
     storage_ux: PENDING_F
     actual_reset_authorized: false
@@ -1270,10 +1288,10 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
 next:
-  recommended: CHANGE-001E
-  reason: Verify E full CI and actual WebKit/worker version-history fixtures, then complete E before F. No interim release. F2 remains blocked.
+  recommended: CHANGE-001F
+  reason: E verified COMPLETE in PR 48. After green latest checks and merge, implement authenticated verified previews, bounded escaped text views and model/version storage UX. G final acceptance remains. No interim release. F2 remains blocked.
 execution:
-  next_action: CHANGE-001E
+  next_action: CHANGE-001F
 steps:
   DEV-001:
     status: COMPLETE
@@ -1492,7 +1510,7 @@ steps:
     dependencies:
     - CHANGE-001C
   CHANGE-001E:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001D
   CHANGE-001F:
