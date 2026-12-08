@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-001D
-in_progress: CHANGE-001D
+selected_step: CHANGE-001E
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -49,6 +49,7 @@ completed_steps:
 - CHANGE-001A
 - CHANGE-001B
 - CHANGE-001C
+- CHANGE-001D
 verification:
   planning_handoff:
     status: PASS
@@ -1219,14 +1220,30 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
   change001d:
-    status: PENDING_CI
+    status: COMPLETE
+    verified_pr: 47
+    verified_head_sha: 1d6c5a033968d82ae9302cd2f15f4d465b1363cb
+    verified_ci_revision: a0fdd84d0217e6f2ec73b0d1e901e32d97334b43
+    verified_tree_sha: a1e8617fd5fc7e5573cab3bba9498a3a7a1c57a0
+    pr_run_ids: [47993504667, 47993504668, 47993504669, 47993504677, 47993504702]
+    service_tests: PASS_67
+    role_profiles: PASS_5
+    webkit: PASS
+    mcp_transfer: PASS_7
+    dispatch_portal: PASS_2
+    compose_legacy_reset_and_rollback: PASS
+    security_and_source: PASS
+    visual_review: PASS_WITH_NONBLOCKING_MOBILE_DENSITY_OBSERVATION
+    visual_artifact_id: 16138133138
+    visual_artifact_sha256: f01b5a593601a0198d169b11e1f8b6043cae46c1e8931b49b301cd48f7b98d61
+    visual_artifact_revision: a0fdd84d0217e6f2ec73b0d1e901e32d97334b43
     scope: server-rendered logical model library, bounded search/sort/pagination, cards/list, initial detail and separate jobs
     baseline_main: b1399dd579f284073122b179abf8bd4c9571f1e4
     baseline_tree: 15fe5e52c926025e93ede06e316f3a6b16120ad9
     baseline_pr: 46
     baseline_pr_run_ids: [47991961310, 47991961316, 47991961335, 47991961349, 47991961360]
-    library_ui: IMPLEMENTED_PENDING_CI
-    ac014_library_scope: PENDING_CI
+    library_ui: PASS
+    ac014_library_scope: PASS
     version_selector_and_result_history: PENDING_E
     previews: PENDING_F
     actual_reset_authorized: false
@@ -1235,10 +1252,10 @@ verification:
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
 next:
-  recommended: CHANGE-001D
-  reason: Verify D full CI including actual WebKit library and worker version-bound detail/Jobs tests; then complete D before E. Full AC-014 after E and G. No interim release. F2 remains blocked.
+  recommended: CHANGE-001E
+  reason: D verified COMPLETE in PR 47. After green latest checks and merge, implement version selector, version management and latest-per-type/job-grouped result history. Full AC-014 after E/G. Review mobile density in remaining UX work. No interim release. F2 remains blocked.
 execution:
-  next_action: CHANGE-001D
+  next_action: CHANGE-001E
 steps:
   DEV-001:
     status: COMPLETE
@@ -1453,7 +1470,7 @@ steps:
     dependencies:
     - CHANGE-001B
   CHANGE-001D:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001C
   CHANGE-001E:
