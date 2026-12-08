@@ -42,6 +42,10 @@ assert s["mcp"]["environment"]["LEGO_MAX_DAILY_JOBS"]=="10"
 assert all("LEGO_MAX_DAILY_JOBS" not in s[n]["environment"] for n in ("migrate","job-worker"))
 assert s["mcp"]["environment"]["LEGO_MODAL_APP"]==s["job-worker"]["environment"]["LEGO_MODAL_APP"]
 assert not s["migrate"].get("volumes")
+assert s["migrate"]["environment"]["LEGO_ALLOW_LEGACY_RESET"]=="0"
+assert s["migrate"]["environment"]["LEGO_ENABLE_JOB_ADMISSION"]=="0"
+assert s["migrate"]["environment"]["LEGO_ENABLE_MODAL_DISPATCH"]=="0"
+assert all("LEGO_ALLOW_LEGACY_RESET" not in s[n]["environment"] for n in ("mcp","job-worker"))
 for name,svc in s.items():
     assert svc["user"]=="10001:10001" and svc["platform"]=="linux/amd64"
     assert svc["read_only"] is True and svc["init"] is True
@@ -70,4 +74,6 @@ for value in 1 50 1000 ""; do
   LEGO_MAX_DAILY_JOBS="$value" dc --profile dispatch config --format json |
     python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["mcp"]["environment"]["LEGO_MAX_DAILY_JOBS"]==(sys.argv[1] or "10")' "$value"
 done
-echo 'Compose config, named shared volume, storage defaults, migration gate, image version, hardening and disabled dispatch: PASS'
+LEGO_ALLOW_LEGACY_RESET=1 LEGO_ENABLE_JOB_ADMISSION=1 LEGO_ENABLE_MODAL_DISPATCH=1 dc --profile dispatch config --format json |
+  python3 -c 'import json,sys; e=json.load(sys.stdin)["services"]["migrate"]["environment"]; assert all(e[k]=="1" for k in ("LEGO_ALLOW_LEGACY_RESET","LEGO_ENABLE_JOB_ADMISSION","LEGO_ENABLE_MODAL_DISPATCH"))'
+echo 'Compose config, named shared volume, storage defaults, migration gate, image version, hardening, reset opt-in and disabled dispatch: PASS'

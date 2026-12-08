@@ -5,6 +5,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 import {databaseUrls,resolveBinding,validateBinding,type RoleBinding} from '../db-roles.js';
+import {resetLegacyRows} from '../legacy-reset.js';
 
 export const CONFIRM='confirmed_offline_backup_verified_all_compute_stopped';
 const migrations=fileURLToPath(new URL('../../migrations/',import.meta.url));
@@ -29,24 +30,7 @@ export async function resetLegacyDomain(pool:Pool,b:RoleBinding,expectedDatabase
     if(!binding?.matches)throw Error('RESET_BINDING_MISMATCH');
     const history=(await c.query('SELECT name,sha256 FROM lego.schema_history ORDER BY name')).rows;
     if(JSON.stringify(history)!==JSON.stringify(expected))throw Error('RESET_HISTORY_MISMATCH');
-    // Reject a connected API/worker/operator rather than terminate sessions.
-    // Requires a dedicated, externally quiesced database; no protection
-    // against reconnect after this check is claimed.
-    const peers=(await c.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()")).rows[0].n;
-    if(peers!==0)throw Error('RESET_OTHER_CONNECTIONS');
-    const tables=(await c.query("SELECT relrowsecurity,relforcerowsecurity,relowner=(SELECT oid FROM pg_roles WHERE rolname=current_user) AS owned FROM pg_class WHERE oid=ANY(ARRAY['lego.models'::regclass,'lego.jobs'::regclass,'lego.artifacts'::regclass])")).rows;
-    if(tables.length!==3||tables.some(x=>!x.owned||!x.relrowsecurity||!x.relforcerowsecurity))throw Error('RESET_ROLE_OR_RLS_MISMATCH');
-    await c.query('LOCK TABLE lego.models,lego.jobs,lego.artifacts IN ACCESS EXCLUSIVE MODE NOWAIT');
-    // Only the actual DDL owner can make this temporary change. Exclusive lock
-    // plus transaction prevents another session seeing weakened policy.
-    for(const table of ['lego.models','lego.jobs','lego.artifacts'])await c.query('ALTER TABLE '+table+' NO FORCE ROW LEVEL SECURITY');
-    if((await c.query("SELECT EXISTS(SELECT 1 FROM lego.jobs WHERE status IN ('queued','running','needs_recovery')) AS active")).rows[0].active)throw Error('RESET_ACTIVE_JOBS');
-    const counts={
-      artifacts:(await c.query('DELETE FROM lego.artifacts')).rowCount,
-      jobs:(await c.query('DELETE FROM lego.jobs')).rowCount,
-      models:(await c.query('DELETE FROM lego.models')).rowCount
-    };
-    for(const table of ['lego.models','lego.jobs','lego.artifacts'])await c.query('ALTER TABLE '+table+' FORCE ROW LEVEL SECURITY');
+    const counts=await resetLegacyRows(c);
     await c.query('COMMIT');
     return {status:'ok',...counts,filesystemChanged:false};
   }catch(e){try{await c.query('ROLLBACK');}catch{destroy=true;}throw e;}

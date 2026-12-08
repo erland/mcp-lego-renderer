@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { Pool } from 'pg';
 import {fixtureBinding,validateBinding,roles,quoteRole,type RoleBinding} from './db-roles.js';
+import {resetLegacyRows,type LegacyResetOptions,type ResetCounts} from './legacy-reset.js';
 
 // Preserve the original migration files and their raw SHA-256 checksums.
 // Resolve historical GRANT/TO placeholders against authenticated identities.
@@ -16,12 +17,16 @@ function bindSql(sql:string,b:RoleBinding){
   }
   return bound;
 }
-export async function migrate(admin: Pool, dir = fileURLToPath(new URL('../migrations/',import.meta.url)), binding?:RoleBinding) {
+export async function migrate(admin: Pool, dir?:string, binding?:RoleBinding) {
+  return (await migrateWithReport(admin,dir,binding)).files;
+}
+export async function migrateWithReport(admin: Pool, dir = fileURLToPath(new URL('../migrations/',import.meta.url)), binding?:RoleBinding, legacyReset?:LegacyResetOptions) {
   const b=binding??await fixtureBinding(admin);
   const names=(await readdir(dir)).filter(n=>/^[0-9]{3}_[a-z0-9_]+\.sql$/.test(n)).sort();
   if (!names.length) throw new Error('No migrations');
   const db=await admin.connect();
   let destroy=false;
+  let reset:ResetCounts|undefined;
   try {
     await db.query('BEGIN');
     await db.query('SELECT pg_advisory_xact_lock(17439001,5001)');
@@ -51,12 +56,20 @@ export async function migrate(admin: Pool, dir = fileURLToPath(new URL('../migra
       if(i<prior.length) {
         if(prior[i].sha256!==hash) throw new Error('Migration checksum drift: '+name);
       } else {
+        // Only a database entering this transaction on the exact historical
+        // eight-migration prefix may opt into destructive cutover. Prior
+        // checksums and binding have already been checked in this transaction.
+        // Never run against a fresh, partial-prefix or already-v2 database.
+        if(legacyReset&&prior.length===8&&i===8&&name==='009_model_versions.sql'&&names.slice(0,8).every((n,j)=>n.startsWith(String(j+1).padStart(3,'0')+'_'))){
+          const counts=await resetLegacyRows(db,legacyReset);
+          if(counts.models||counts.jobs||counts.artifacts)reset=counts;
+        }
         await db.query(bindSql(sql,b));
         await db.query('INSERT INTO lego.schema_history(name,sha256) VALUES($1,$2)',[name,hash]);
       }
     }
     await db.query('COMMIT');
-    return names;
+    return {files:names,...(reset?{legacyReset:reset}:{})};
   } catch(e) {
     try { await db.query('ROLLBACK'); } catch {destroy=true;}
     throw e;

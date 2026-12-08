@@ -203,9 +203,23 @@ legacy_run lego_legacy_rollback -v "$legacy_rollback_volume:/private" -e LEGO_RE
 if legacy_run lego_legacy_reset migrate > "$out/legacy-migration-refused.log" 2>&1; then echo 'Nonempty legacy migration unexpectedly succeeded' >&2; exit 1; fi
 grep -q 'legacy model domain is not empty' "$out/legacy-migration-refused.log"
 if legacy_run lego_legacy_reset migrate dist/ops/reset-legacy-domain.js lego_legacy_reset wrong-confirmation; then exit 1; fi
-legacy_run lego_legacy_reset migrate dist/ops/reset-legacy-domain.js lego_legacy_reset confirmed_offline_backup_verified_all_compute_stopped | tee "$out/legacy-reset.log"
-legacy_run lego_legacy_reset migrate
+# H: same deployed migrate service/command, explicit opt-in via Compose interpolation.
+if LEGO_ALLOW_LEGACY_RESET=1 legacy_run lego_legacy_reset -e LEGO_ENABLE_JOB_ADMISSION=1 migrate > "$out/legacy-enabled-refused.log" 2>&1; then exit 1; fi
+grep -q 'legacy reset requires' "$out/legacy-enabled-refused.log"
+LEGO_ALLOW_LEGACY_RESET=1 legacy_run lego_legacy_reset migrate | tee "$out/legacy-reset.log"
+python3 - "$out/legacy-reset.log" <<'PY'
+import json,sys
+r=json.load(open(sys.argv[1])); assert r["status"]=="ok" and len(r["files"])==9
+assert r["legacyReset"]=={"models":1,"jobs":1,"artifacts":1}
+PY
 legacy_run lego_legacy_reset -v "$legacy_reset_volume:/private" -e LEGO_RESET_FIXTURE_MODE=after-reset migrate --input-type=module < deploy/legacy-reset-fixture.mjs | tee "$out/legacy-after-reset.log"
+# Repeat with flag still set: the newly uploaded v2 fixture must survive.
+LEGO_ALLOW_LEGACY_RESET=1 legacy_run lego_legacy_reset migrate | tee "$out/legacy-reset-repeat.log"
+python3 - "$out/legacy-reset-repeat.log" <<'PY'
+import json,sys
+r=json.load(open(sys.argv[1])); assert r["status"]=="ok" and "legacyReset" not in r
+PY
+legacy_run lego_legacy_reset -v "$legacy_reset_volume:/private" -e LEGO_RESET_FIXTURE_MODE=after-repeat migrate --input-type=module < deploy/legacy-reset-fixture.mjs | tee "$out/legacy-after-repeat.log"
 # The independently restored v1 backup must still be readable after the v2 reset.
 legacy_run lego_legacy_rollback -v "$legacy_rollback_volume:/private" -e LEGO_RESET_FIXTURE_MODE=restored migrate --input-type=module < deploy/legacy-reset-fixture.mjs | tee "$out/legacy-rollback-after-reset.log"
 # Fresh single-login split configuration, literal Compose dotenv password; no provisioning by the app.
@@ -239,4 +253,4 @@ dc rm -sf mcp migrate
 dc up -d --wait --wait-timeout 90 mcp
 dc exec -T mcp node dist/ops/health.js
 dc run --rm --no-deps -T job-worker --input-type=module < deploy/check-volume-smoke.mjs
-printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"apiDbTerminationRecovery":true,"disabledDispatcher":true,"privateSharedStorage":true,"namedVolume":true,"storageMigration":true,"restartPersistence":true,"databaseAndFileRestore":true,"legacyResetAndRollback":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"
+printf '%s\n' '{"status":"PASS","migrationGate":true,"singleLoginInstallRestart":true,"threeLoginInstallRestart":true,"splitThreeLogin":true,"splitLiteralPassword":true,"mixedConfigurationRejected":true,"nonSuperuserMigration":true,"readiness":true,"apiDbTerminationRecovery":true,"disabledDispatcher":true,"privateSharedStorage":true,"namedVolume":true,"storageMigration":true,"restartPersistence":true,"databaseAndFileRestore":true,"legacyResetAndRollback":true,"automaticLegacyReset":true,"legacyResetRepeatPreservesV2":true,"restoreFenceNoReplay":true,"wrongClaimRejected":true,"liveModal":false}' > "$out/compose-report.json"
