@@ -1,6 +1,6 @@
 # LEGO MCP service
 
-**Current candidate (CHANGE-001 v2; G technical acceptance pending):** private logical models and immutable versions, verified source upload/download, explicit versionId for rendering, owner-scoped job/artifact provenance, model-centric portal with previews, manual retention within quotas and reference-aware orphan GC. See [current MCP contract](../docs/interface-contract.md), [installation](../docs/installation.md), [operations](../docs/operations.md), and [v2 cutover plan](../docs/imp-001f-live-plan.md). Migration 009 fails closed on nonempty legacy data; explicit offline reset only after separate authorization and verified backup/restore. Do not deploy until the applicable technical/live gates and owner approvals pass.
+**Current candidate (CHANGE-001 v2; G technical acceptance verified in PR #50):** private logical models and immutable versions, verified source upload/download, explicit versionId for rendering, owner-scoped job/artifact provenance, model-centric portal with previews, manual retention within quotas and reference-aware orphan GC. See [current MCP contract](../docs/interface-contract.md), [installation](../docs/installation.md), [operations](../docs/operations.md), and [v2 cutover plan](../docs/imp-001f-live-plan.md). Migration 009 fails closed on nonempty legacy data; explicit offline reset only after separate authorization and verified backup/restore. Do not deploy until the applicable technical/live gates and owner approvals pass.
 
 ## Historical DEV-005–011 development record
 
