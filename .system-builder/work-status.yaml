@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001F
-in_progress: null
+in_progress: CHANGE-001F
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1287,9 +1287,25 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  change001f:
+    status: PENDING_CI
+    scope: session-bound verified previews, lazy exact-version images, bounded escaped text and model/version storage UX
+    baseline_main: ac074692c61c7de370cb57b59ed8aa107b1c796b
+    baseline_tree: 64356cd376d3b2961763cee53463d8f8fc19cd2d
+    baseline_pr: 48
+    baseline_main_run_ids: [48009901087, 48009901157, 48009901196, 48009901200, 48009901221]
+    preview_routes: IMPLEMENTED_PENDING_CI
+    storage_ux: IMPLEMENTED_PENDING_CI
+    ac015: PENDING_CI
+    ac016_storage_scope: PENDING_CI
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001F
-  reason: E verified COMPLETE in PR 48. After green latest checks and merge, implement authenticated verified previews, bounded escaped text views and model/version storage UX. G final acceptance remains. No interim release. F2 remains blocked.
+  reason: Verify full CI including worker byte-exact inline previews and real WebKit image/text/ownership/viewport tests; then complete F before G. No interim release. F2 remains blocked.
 execution:
   next_action: CHANGE-001F
 steps:
@@ -1514,7 +1530,7 @@ steps:
     dependencies:
     - CHANGE-001D
   CHANGE-001F:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-001E
   CHANGE-001G:
