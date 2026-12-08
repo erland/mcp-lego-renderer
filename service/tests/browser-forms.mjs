@@ -334,9 +334,24 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
         if(r.right<=viewport+1&&r.left>=-1)return [];
         return [{tag:el.tagName,cls:typeof el.className==='string'?el.className:'',left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width)}];
       }).slice(0,30);
-      return {viewport,scrollWidth,offenders};
+      const closed=Array.from(document.querySelectorAll('details:not([open]) > :not(summary)'));
+      const closedWithLayout=closed.filter(el=>el.getClientRects().length!==0).map(el=>el.tagName);
+      const innerOverflow=Array.from(document.querySelectorAll('body,body *')).filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+1).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'',client:el.clientWidth,scroll:el.scrollWidth})).slice(0,30);
+      const isolation={};
+      if(scrollWidth>viewport){
+        // Diagnostic only, restores the exact layout before returning.
+        for(const selector of ['details:not([open])','.version-select','.detail-grid','.latest-files','details.upload','details.manage','header','footer']){
+          const nodes=Array.from(document.querySelectorAll(selector));
+          const previous=nodes.map(el=>el.getAttribute('style'));
+          nodes.forEach(el=>el.style.setProperty('display','none','important'));
+          isolation[selector]=document.documentElement.scrollWidth;
+          nodes.forEach((el,i)=>previous[i]===null?el.removeAttribute('style'):el.setAttribute('style',previous[i]));
+        }
+      }
+      return {viewport,scrollWidth,offenders,innerOverflow,closedWithLayout,isolation};
     });
     if(layout.scrollWidth>layout.viewport)await page.screenshot({path:'output/model-version-overflow-'+width+'-'+stage+'.png',fullPage:true});
+    assert.deepEqual(layout.closedWithLayout,[],'Closed disclosure contributes layout: '+JSON.stringify(layout));
     assert.ok(layout.scrollWidth<=layout.viewport,'Version detail overflow '+stage+': '+JSON.stringify(layout));
   }
   for(const [width,height] of [[320,740],[390,844],[768,1024],[1280,800]]){
