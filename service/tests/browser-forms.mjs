@@ -262,7 +262,9 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   await page.waitForURL(origin+modelPath);
   assert.match(await page.locator('body').innerText(),/Version 2 \(latest\)/);
   assert.equal(await page.getByRole('link',{name:'Original MPD'}).getAttribute('href'),'/download/version/'+second.versionId);
-  await page.goto(origin+modelPath+'?version='+path.split('/').pop());
+  await page.getByLabel('Version',{exact:true}).selectOption(path.split('/').pop());
+  await page.getByRole('button',{name:'View version',exact:true}).click();
+  await page.waitForURL(origin+modelPath+'?version='+path.split('/').pop());
   assert.match(await page.locator('body').innerText(),/Version 1 \(historical\)/);
   assert.equal(await page.getByRole('link',{name:'Original MPD'}).getAttribute('href'),path);
   assert.equal((await page.goto(origin+modelPath+'?version='+special.versionId)).status(),404);
@@ -298,10 +300,82 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     assert.equal(await foreignPage.locator('.library-item').count(),0);
   }finally{loginSubject=subject;await other.close();}
   await page.goto(origin+modelPath);
+  assert.match(await page.locator('section[aria-label="Generation history"]').innerText(),/No generation jobs/);
+  assert.equal(await page.locator('.latest-files [data-file="instructions.pdf"] a').count(),0);
+  await page.locator('details.upload summary').click();
+  await page.locator('form[action="/portal/upload-version"] input[name=comment]').fill('Third <b>literal</b>');
+  await page.locator('form[action="/portal/upload-version"] textarea').fill(sentSource);
+  await submit('/portal/upload-version',page.getByRole('button',{name:'Validate and save new version'}));
+  const third=new URL(page.url()).searchParams.get('version');
+  assert.ok(third);assert.notEqual(third,second.versionId);
+  assert.match(await page.locator('body').innerText(),/Version 3 \(latest\)/);
+  assert.match(await page.locator('.metadata').innerText(),/Third <b>literal<\/b>/);
+  assert.equal(await page.locator('.metadata b').count(),0);
   await page.locator('details.manage summary').click();
-  await page.locator('input[name=confirmDelete]').check();
+  const rename=page.locator('form[action="/portal/rename-model"]');
+  await rename.locator('input[name=name]').fill('Renamed browser fixture');
+  await rename.locator('input[name=description]').fill('Updated private description');
+  await submit('/portal/rename-model',page.getByRole('button',{name:'Save model details'}));
+  assert.equal(new URL(page.url()).searchParams.get('version'),third);
+  assert.equal(await page.getByRole('heading',{name:'Renamed browser fixture',exact:true}).count(),1);
+  assert.match(await page.locator('body').innerText(),/Updated private description/);
+  await page.setViewportSize({width:1280,height:800});
+  await page.screenshot({path:'output/model-version-desktop.png',fullPage:false});
+  // Keep the actual no-horizontal-scroll assertion. Capture the fixture
+  // before asserting and report geometric diagnostics (no text or values).
+  async function checkDetailWidth(width,height,stage){
+    await page.setViewportSize({width,height});
+    const layout=await page.evaluate(()=>{
+      const viewport=document.documentElement.clientWidth;
+      const scrollWidth=document.documentElement.scrollWidth;
+      const offenders=Array.from(document.querySelectorAll('body *')).flatMap(el=>{
+        const r=el.getBoundingClientRect();
+        if(!r.width||!r.height)return [];
+        if(r.right<=viewport+1&&r.left>=-1)return [];
+        return [{tag:el.tagName,cls:typeof el.className==='string'?el.className:'',left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width)}];
+      }).slice(0,30);
+      const closed=Array.from(document.querySelectorAll('details:not([open]) > :not(summary)'));
+      const closedWithLayout=closed.filter(el=>el.getClientRects().length!==0).map(el=>el.tagName);
+      const innerOverflow=Array.from(document.querySelectorAll('body,body *')).filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+1).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'',client:el.clientWidth,scroll:el.scrollWidth})).slice(0,30);
+      const isolation={};
+      if(scrollWidth>viewport){
+        // Diagnostic only, restores the exact layout before returning.
+        for(const selector of ['details:not([open])','.version-select','.detail-grid','.latest-files','details.upload','details.manage','header','footer']){
+          const nodes=Array.from(document.querySelectorAll(selector));
+          const previous=nodes.map(el=>el.getAttribute('style'));
+          nodes.forEach(el=>el.style.setProperty('display','none','important'));
+          isolation[selector]=document.documentElement.scrollWidth;
+          nodes.forEach((el,i)=>previous[i]===null?el.removeAttribute('style'):el.setAttribute('style',previous[i]));
+        }
+      }
+      return {viewport,scrollWidth,offenders,innerOverflow,closedWithLayout,isolation};
+    });
+    if(layout.scrollWidth>layout.viewport)await page.screenshot({path:'output/model-version-overflow-'+width+'-'+stage+'.png',fullPage:true});
+    assert.deepEqual(layout.closedWithLayout,[],'Closed disclosure contributes layout: '+JSON.stringify(layout));
+    assert.ok(layout.scrollWidth<=layout.viewport,'Version detail overflow '+stage+': '+JSON.stringify(layout));
+  }
+  for(const [width,height] of [[320,740],[390,844],[768,1024],[1280,800]]){
+    await checkDetailWidth(width,height,'closed');
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:'output/model-version-mobile.png',fullPage:false});
+  await page.locator('details.upload summary').click();
+  await checkDetailWidth(390,844,'upload-open');
+  await page.locator('details.upload summary').click();
+  await page.locator('details.manage summary').click();
+  await checkDetailWidth(390,844,'manage-open');
+  await page.locator('form[action="/portal/delete-version"] input[name=confirmDelete]').check();
+  await submit('/portal/delete-version',page.getByRole('button',{name:'Delete version',exact:true}));
+  assert.equal(new URL(page.url()).search,'');
+  assert.match(await page.locator('body').innerText(),/Version 2 \(latest\)/);
+  assert.equal((await context.request.get(origin+modelPath+'?version='+third)).status(),404);
+  assert.equal((await lifecycle.quota(owner)).versions,24);
+  assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
+  assert.equal(checks,3);
+  await page.locator('details.manage summary').click();
+  await page.locator('form[action="/portal/delete-model"] input[name=confirmDelete]').check();
   await submit('/portal/delete-model',page.getByRole('button',{name:'Delete',exact:true}));
-  assert.doesNotMatch(await page.locator('body').innerText(),/Browser fixture/);
+  assert.doesNotMatch(await page.locator('body').innerText(),/Renamed browser fixture/);
   assert.equal((await lifecycle.quota(owner)).models,22);
   assert.equal((await lifecycle.quota(owner)).versions,22);
   assert.equal((await context.request.get(origin+modelPath)).status(),404);

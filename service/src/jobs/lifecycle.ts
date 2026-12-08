@@ -96,6 +96,26 @@ export class Lifecycle{
       return {artifacts,nextCursor:rows.length>limit?rows[limit-1].id:null};
     });
   }
+  // Portal projection: exact live version and original hash, independently
+  // select latest retained completed files and bounded newest-first history.
+  // No file reads or rendering; download/preview verifies actual bytes.
+  async versionHistory(owner:string,modelId:string,versionId:string,cursor?:string,limit=20){
+    checked(uuid,modelId);checked(uuid,versionId);checked(cursorSchema,cursor);checked(limitSchema,limit);
+    return owned(this.pool,owner,async c=>{
+      const v=(await c.query('SELECT source_sha256 FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND id=$3 AND deleted_at IS NULL',[owner,modelId,versionId])).rows[0];
+      if(!v)throw new RepoError('NOT_FOUND');
+      const args=[owner,versionId,v.source_sha256];
+      const fields='a.id,a.job_id AS "jobId",a.file_name AS "fileName",a.bytes,a.media_type AS "mediaType",a.sha256,a.stored,a.created_at AS "createdAt",j.kind,j.options';
+      const join=' FROM lego.artifacts a JOIN lego.jobs j ON a.owner_id=j.owner_id AND a.job_id=j.id WHERE a.owner_id=$1 AND j.version_id=$2 AND j.source_sha256=$3';
+      const toFile=({stored,...a}:any)=>({...a,downloadPath:stored?this.files.origin+'/download/artifact/'+a.id:null});
+      const latest=(await c.query('SELECT DISTINCT ON (a.file_name) '+fields+join+" AND a.stored AND j.status='completed' ORDER BY a.file_name,a.created_at DESC,a.id DESC",args)).rows.map(toFile);
+      if(cursor&&!(await c.query('SELECT id FROM lego.jobs WHERE owner_id=$1 AND version_id=$2 AND source_sha256=$3 AND id=$4',[...args,cursor])).rowCount)throw new RepoError('NOT_FOUND');
+      const jobs=(await c.query('SELECT j.id,j.kind,j.options,j.status,j.phase,j.safe_error AS "safeError",j.cancel_requested AS "cancelRequested",j.created_at AS "createdAt",j.finished_at AS "finishedAt" FROM lego.jobs j WHERE j.owner_id=$1 AND j.version_id=$2 AND j.source_sha256=$3 AND ($4::uuid IS NULL OR (j.created_at,j.id)<(SELECT x.created_at,x.id FROM lego.jobs x WHERE x.owner_id=$1 AND x.version_id=$2 AND x.id=$4)) ORDER BY j.created_at DESC,j.id DESC LIMIT $5',[...args,cursor??null,limit+1])).rows;
+      const visible=jobs.slice(0,limit);
+      const artifacts=visible.length?(await c.query('SELECT '+fields+join+' AND a.job_id=ANY($4::uuid[]) ORDER BY a.job_id,a.file_name',[...args,visible.map(j=>j.id)])).rows.map(toFile):[];
+      return {latest,jobs:visible.map(j=>({...j,artifacts:artifacts.filter(a=>a.jobId===j.id)})),nextCursor:jobs.length>limit?visible[limit-1].id:null};
+    });
+  }
   async pdf(owner:string,id:string){
     checked(uuid,id);const a=await this.files.artifactInfo(owner,id);
     if(!a||a.mediaType!=='application/pdf'||!a.downloadPath)return null;
@@ -113,15 +133,14 @@ export class Lifecycle{
   private async scrubModel(c:PoolClient,owner:string,id:string){
     await c.query("UPDATE lego.models SET name='[deleted]',description=NULL,deleted_at=now(),updated_at=now() WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL",[owner,id]);
   }
-  private async deleteVersionRows(c:PoolClient,owner:string,id:string,allowLast:boolean){
+  private async deleteVersionRows(c:PoolClient,owner:string,id:string){
     const v=(await c.query('SELECT model_id,deleted_at FROM lego.model_versions WHERE owner_id=$1 AND id=$2',[owner,id])).rows[0];
     if(!v)return null;
     if(v.deleted_at)return {deleted:true,alreadyDeleted:true};
     const n=(await c.query('SELECT count(*)::int AS n FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND deleted_at IS NULL',[owner,v.model_id])).rows[0].n;
-    if(n===1&&!allowLast)throw new RepoError('JOB_CONFLICT');
+    if(n===1)throw new RepoError('JOB_CONFLICT');
     await this.scrubVersion(c,owner,id);
-    if(n===1)await this.scrubModel(c,owner,v.model_id);
-    else await c.query('UPDATE lego.models SET updated_at=now() WHERE owner_id=$1 AND id=$2',[owner,v.model_id]);
+    await c.query('UPDATE lego.models SET updated_at=now() WHERE owner_id=$1 AND id=$2',[owner,v.model_id]);
     return {deleted:true,alreadyDeleted:false};
   }
   private async gc(owner:string){
@@ -143,7 +162,7 @@ export class Lifecycle{
     checked(uuid,versionId);
     return this.afterDelete(owner,await owned(this.pool,owner,async c=>{
       await ownerLock(c,owner);
-      return this.deleteVersionRows(c,owner,versionId,false);
+      return this.deleteVersionRows(c,owner,versionId);
     }));
   }
   async deleteLogicalModel(owner:string,modelId:string){
@@ -158,15 +177,6 @@ export class Lifecycle{
       for(const version of versions)await this.scrubVersion(c,owner,version.id);
       await this.scrubModel(c,owner,modelId);
       return {deleted:true,alreadyDeleted:false};
-    }));
-  }
-  // Temporary v1 adapter: existing API/portal addresses one upload by version
-  // ID, and must never implicitly delete other versions. Remove in C.
-  async deleteModel(owner:string,id:string){
-    checked(uuid,id);
-    return this.afterDelete(owner,await owned(this.pool,owner,async c=>{
-      await ownerLock(c,owner);
-      return this.deleteVersionRows(c,owner,id,true);
     }));
   }
   async deleteArtifact(owner:string,id:string){

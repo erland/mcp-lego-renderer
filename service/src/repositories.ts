@@ -44,6 +44,10 @@ const jobInput=z.discriminatedUnion('kind',[
 const fileTypes={'model.png':'image/png','step.png':'image/png','instructions.pdf':'application/pdf','bom.csv':'text/csv','model.json':'application/json'} as const;
 const artifactInput=z.strictObject({jobId:uuid,fileName:z.enum(['model.png','step.png','instructions.pdf','bom.csv','model.json']),mediaType:z.string(),bytes:z.number().int().min(1).max(33554432),sha256:sha,provenance:z.strictObject({rendererSourceSha256:sha,ldrawSha256:sha,manifestVersion:z.literal(1)})}).refine(a=>fileTypes[a.fileName]===a.mediaType);
 const modelCols='id,name,model_id AS "logicalModelId",version_number AS "versionNumber",comment,source_sha256 AS "sourceSha256",source_bytes AS "sourceBytes",validation_status AS "validationStatus",created_at AS "createdAt"';
+// Logical model name is authoritative; the legacy version-table name is
+// retained solely for the existing immutable schema and tombstone constraint.
+const versionReadCols='v.id,m.name,v.model_id AS "logicalModelId",v.version_number AS "versionNumber",v.comment,v.source_sha256 AS "sourceSha256",v.source_bytes AS "sourceBytes",v.validation_status AS "validationStatus",v.created_at AS "createdAt"';
+const versionReadJoin=' FROM lego.model_versions v JOIN lego.models m ON m.owner_id=v.owner_id AND m.id=v.model_id WHERE v.owner_id=$1 AND v.deleted_at IS NULL AND m.deleted_at IS NULL';
 const jobCols='id,version_id AS "modelId",source_sha256 AS "sourceSha256",kind,options,status,phase,safe_error AS "safeError",cancel_requested AS "cancelRequested",started_at AS "startedAt",finished_at AS "finishedAt",created_at AS "createdAt"';
 const artifactCols='id,job_id AS "jobId",file_name AS "fileName",media_type AS "mediaType",bytes,sha256,provenance,created_at AS "createdAt"';
 function conflict(e:unknown):never {
@@ -96,12 +100,12 @@ export class Repositories {
   }
   async getModel(owner:string,id:string) {
     parse(uuid,id);
-    return owned(this.pool,owner,async c=>(await c.query('SELECT '+modelCols+' FROM lego.model_versions WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,id])).rows[0]??null);
+    return owned(this.pool,owner,async c=>(await c.query('SELECT '+versionReadCols+versionReadJoin+' AND v.id=$2',[owner,id])).rows[0]??null);
   }
   async listModels(owner:string,cursor?:string,limit=20) {
     if(cursor!==undefined)parse(uuid,cursor);parse(z.number().int().min(1).max(100),limit);
     return owned(this.pool,owner,async c=>{
-      const r=await c.query('SELECT '+modelCols+' FROM lego.model_versions WHERE owner_id=$1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR id>$2::uuid) ORDER BY id LIMIT $3',[owner,cursor??null,limit+1]);
+      const r=await c.query('SELECT '+versionReadCols+versionReadJoin+' AND ($2::uuid IS NULL OR v.id>$2::uuid) ORDER BY v.id LIMIT $3',[owner,cursor??null,limit+1]);
       return {models:r.rows.slice(0,limit),nextCursor:r.rows.length>limit?r.rows[limit-1].id:null};
     });
   }
@@ -134,7 +138,7 @@ export class Repositories {
     parse(uuid,modelId);if(cursor!==undefined)parse(uuid,cursor);parse(libraryLimit,limit);
     return owned(this.pool,owner,async c=>{
       if(!(await c.query('SELECT id FROM lego.models WHERE owner_id=$1 AND id=$2 AND deleted_at IS NULL',[owner,modelId])).rowCount)throw new RepoError('NOT_FOUND');
-      const rows=(await c.query('SELECT '+modelCols+',source_stored AS "sourceStored",validation_summary AS validation FROM lego.model_versions WHERE owner_id=$1 AND model_id=$2 AND deleted_at IS NULL ORDER BY version_number DESC LIMIT 101',[owner,modelId])).rows;
+      const rows=(await c.query('SELECT '+versionReadCols+',v.source_stored AS "sourceStored",v.validation_summary AS validation'+versionReadJoin+' AND v.model_id=$2 ORDER BY v.version_number DESC LIMIT 101',[owner,modelId])).rows;
       if(rows.length>100)throw new RepoError('RESOURCE_LIMIT');
       const p=libraryPage(rows,cursor,limit,'id');return {versions:p.items,nextCursor:p.nextCursor};
     });

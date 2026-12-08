@@ -40,7 +40,7 @@ const diagnosticRoutes=new Set(['/','/download/version/:id','/download/artifact/
   '/register','/authorize','/settings/login','/auth/google/callback','/oauth/consent',
   '/token','/revoke','/settings','/settings/logout','/settings/modal',
   '/settings/modal/connect','/settings/modal/test','/settings/modal/disconnect',
-  '/portal','/portal/models/:id','/portal/jobs','/portal/upload','/portal/render','/portal/instructions','/portal/cancel',
+  '/portal','/portal/models/:id','/portal/jobs','/portal/upload','/portal/upload-version','/portal/rename-model','/portal/delete-version','/portal/render','/portal/instructions','/portal/cancel',
   '/portal/delete-model','/portal/delete-artifact','/mcp']);
 const routeLabel=(req:FastifyRequest)=>diagnosticRoutes.has(req.routeOptions.url??'')?req.routeOptions.url:'other';
 const methodLabel=(req:FastifyRequest)=>['GET','POST','DELETE','HEAD','OPTIONS'].includes(req.method)?req.method:'other';
@@ -275,7 +275,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
     const date=(value:unknown)=>{
       const d=new Date(String(value));return Number.isFinite(d.getTime())?d.toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown';
     };
-    const mib=(n:number)=>(n/(1024*1024)).toFixed(1)+' MiB';
+    const size=(n:number)=>n<1024?n+' B':n<1024*1024?(n/1024).toFixed(1)+' KiB':(n/(1024*1024)).toFixed(1)+' MiB';
     const modelPath=(modelId:string,versionId?:string)=>'/portal/models/'+modelId+(versionId?'?version='+versionId:'');
     const status=(value:unknown)=>({queued:'Queued',running:'Running',completed:'Completed',failed:'Failed',cancelled:'Cancelled',needs_recovery:'Needs recovery',valid:'Ready',pending:'Pending validation',invalid:'Invalid'} as Record<string,string>)[String(value)]??'Not generated';
     const statusLabel=(value:unknown)=>'<span class="status-text">'+escape(status(value))+'</span>';
@@ -291,9 +291,9 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
         const [m,quota]=await Promise.all([repo.listLibraryModels(b.owner,query,sort,cursor),lifecycle.quota(b.owner)]);
         const c=hidden('csrf',csrf(b.token));
         const metric=(label:string,value:string)=>'<div><dt>'+escape(label)+'</dt><dd>'+escape(value)+'</dd></div>';
-        const summary='<dl class="summary-grid">'+metric('Models',String(quota.models))+metric('Versions',quota.versions+' / '+quota.limits.versions)+metric('Storage used',mib(quota.physicalBytes)+' / '+mib(quota.limits.physicalBytes))+metric('Active jobs',quota.activeJobs+' / '+quota.limits.activeJobs)+'</dl>';
+        const summary='<dl class="summary-grid">'+metric('Models',String(quota.models))+metric('Versions',quota.versions+' / '+quota.limits.versions)+metric('Storage used',size(quota.physicalBytes)+' / '+size(quota.limits.physicalBytes))+metric('Active jobs',quota.activeJobs+' / '+quota.limits.activeJobs)+'</dl>';
         const upload='<details class="upload"'+(quota.models===0?' open':'')+'><summary>Upload model</summary><p class="hint">Paste an MPD or LDR original (up to 12,000 characters). This creates version 1 without rendering.</p>'+
-          form('upload',c+'<label class="full">Name <input name="name" maxlength="120" required></label><label class="full">Description (optional) <input name="description" maxlength="1000"></label><label class="full">Version comment (optional) <input name="comment" maxlength="1000"></label><label class="full">MPD/LDR text <textarea name="text" rows="8" cols="60" maxlength="12000" required></textarea></label><button>Validate and save (no rendering)</button>')+'</details>';
+          form('upload',c+'<label class="full">Name <input name="name" maxlength="120" required></label><label class="full">Description (optional) <input name="description" maxlength="1000"></label><label class="full">Version comment (optional) <input name="comment" maxlength="1000"></label><label class="full">MPD/LDR text <textarea name="text" rows="8" cols="20" maxlength="12000" required></textarea></label><button>Validate and save (no rendering)</button>')+'</details>';
         const toolbar='<form class="library-toolbar" method="get" action="/portal">'+hidden('view',view)+'<label class="search">Search models <input type="search" name="query" maxlength="120" value="'+escape(query)+'" placeholder="Search by name"></label><label>Sort by <select name="sort"><option value="recent"'+(sort==='recent'?' selected':'')+'>Recent activity</option><option value="name"'+(sort==='name'?' selected':'')+'>Name (A–Z)</option></select></label><button>Apply</button></form>';
         const toggle='<div class="view-toggle" aria-label="Library layout">'+['cards','list'].map(v=>'<a href="'+escape(url({view:v}))+'" aria-current="'+(view===v?'true':'false')+'">'+(v==='cards'?'Cards':'List')+'</a>').join('')+'</div>';
         const models=m.models.map(x=>'<li><a class="library-item" href="'+escape(modelPath(x.modelId))+'"><div class="placeholder" aria-hidden="true">Preview not yet available</div><div class="model-content"><strong class="model-title">'+escape(x.name)+'</strong><p>Version '+escape(x.latestVersionNumber)+' · '+escape(x.versionCount)+' version(s)</p><p class="hint">'+counts(x.latestValidation)+'</p><p><span class="hint">Latest version: </span>'+statusLabel(x.latestJobStatus??x.latestValidationStatus)+'</p><p class="hint">Activity: '+escape(date(x.activityAt))+'</p></div></a></li>').join('');
@@ -301,22 +301,38 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
         return reply.type('text/html').send(page(reply,'My models',summary+'<p class="hint">Originals and results are kept until you explicitly delete them. No rendering starts on upload or navigation.</p>'+upload+toolbar+toggle+results,'models'));
       }catch(e){if(e instanceof RepoError&&e.code==='NOT_FOUND')return reply.code(404).type('text/html').send(page(reply,'Page no longer available','<p>The library changed. '+link(url(),'Return to the first page')+'.</p>','models'));throw e;}
     });
-    // Minimal version-bound detail in D; E adds version selector and grouped
-    // file history. Never use a logical model ID as a source/job version ID.
+    // All details, latest files and history are scoped to an exact live version.
     app.get('/portal/models/:id',async(req,reply)=>{
       const b=await browser(req);if(!b)return reply.redirect('/settings',303);
-      const id=z.string().uuid().safeParse(fields(req.params).id),q=z.strictObject({version:z.string().uuid().optional()}).safeParse(fields(req.query));
+      const id=z.string().uuid().safeParse(fields(req.params).id),q=z.strictObject({version:z.string().uuid().optional(),historyCursor:z.string().uuid().optional()}).safeParse(fields(req.query));
       if(!id.success||!q.success)return error(reply,400,'invalid_request');
       const m=await repo.getLibraryModel(b.owner,id.data);
       const v=m?await files.modelInfo(b.owner,q.data.version??m.latestVersionId):null;
       if(!m||!v||v.logicalModelId!==m.modelId)return reply.code(404).type('text/html').send(page(reply,'Model not found','<p>NOT_FOUND</p><p>'+link('/portal','Back to models')+'</p>','models'));
+      let versions,history;
+      try{
+        [versions,history]=await Promise.all([repo.listVersions(b.owner,m.modelId,undefined,100),lifecycle.versionHistory(b.owner,m.modelId,v.id,q.data.historyCursor)]);
+      }catch(e){
+        if(e instanceof RepoError&&e.code==='NOT_FOUND')return reply.code(404).type('text/html').send(page(reply,'Version or history no longer available','<p>'+link(modelPath(m.modelId),'Return to latest version')+'</p>','models'));
+        throw e;
+      }
       const c=hidden('csrf',csrf(b.token)),preferences=await settings.get(b.owner);
+      const selected=hidden('versionId',v.id);
+      const selection='<form class="version-select" method="get" action="'+escape(modelPath(m.modelId))+'"><div class="version-field"><label for="selected-version">Version</label><select id="selected-version" name="version">'+versions.versions.map(x=>'<option value="'+escape(x.id)+'"'+(x.id===v.id?' selected':'')+'>Version '+escape(x.versionNumber)+(x.id===m.latestVersionId?' (latest)':'')+'</option>').join('')+'</select></div><button>View version</button></form>';
+      const uploadVersion='<details class="upload"><summary>Upload new version</summary><p class="hint">A new immutable version of this model. No rendering starts. Check the version list before retrying an uncertain upload.</p>'+form('upload-version',c+hidden('modelId',m.modelId)+'<label class="full">Version comment (optional) <input name="comment" maxlength="1000"></label><label class="full">MPD/LDR text <textarea name="text" rows="8" cols="20" maxlength="12000" required></textarea></label><button>Validate and save new version</button>')+'</details>';
+      const options=(j:any)=>j.kind==='instructions'?'A4 instructions':(Array.isArray(j.options?.views)?j.options.views.join(', '):'Render')+' · '+j.options?.width+' × '+j.options?.height+(j.options?.step?' · Step '+j.options.step:'');
+      const file=(a:any)=>'<p class="file-meta"><strong>'+escape(a.fileName)+'</strong> · '+escape(size(a.bytes))+' · '+escape(date(a.createdAt))+'</p><p class="hint">'+escape(options(a))+' · Job '+escape(a.jobId)+'</p><p>'+(a.downloadPath?link('/download/artifact/'+a.id,'Download'):'Metadata only — file unavailable')+'</p>';
+      const latestTypes=[['model.png','Model image'],['step.png','Step image'],['instructions.pdf','Building instructions'],['bom.csv','Parts list'],['model.json','Model metadata']];
+      const latest='<section aria-label="Latest files"><h2>Latest files — version '+escape(v.versionNumber)+'</h2><p class="hint">Most recent stored file of each type from a completed job in this version. Files may come from different jobs. Downloads verify the original bytes.</p><ul class="latest-files"><li data-file="original"><strong>Original MPD/LDR</strong><p>'+escape(size(v.sourceBytes))+' · '+escape(date(v.createdAt))+'</p><p>'+(v.downloadPath?link('/download/version/'+v.id,'Original MPD'):'Original unavailable')+'</p></li>'+latestTypes.map(([name,label])=>{const a=history.latest.find(x=>x.fileName===name);return '<li data-file="'+name+'"><strong>'+label+'</strong>'+(a?file(a):'<p class="hint">No available completed file</p>')+'</li>';}).join('')+'</ul></section>';
+      const historyRows=history.jobs.map(j=>'<li class="history-job" data-job="'+escape(j.id)+'"><details><summary>'+escape(j.kind)+' · '+statusLabel(j.status)+' · '+escape(date(j.createdAt))+'</summary><p>'+escape(options(j))+' · '+escape(j.phase)+'</p><p class="hint">Job '+escape(j.id)+(j.safeError?' · '+escape(j.safeError):'')+(j.cancelRequested?' · Cancellation requested':'')+'</p>'+(j.artifacts.length?'<ul>'+j.artifacts.map((a:any)=>'<li>'+file(a)+(!['queued','running','needs_recovery'].includes(j.status)?form('delete-artifact',c+selected+hidden('id',a.id)+'<label><input type="checkbox" name="confirmDelete" value="yes" required> Delete result</label><button>Delete result</button>'):'')+'</li>').join('')+'</ul>':'<p class="hint">No retained files for this job.</p>')+(['queued','running','needs_recovery'].includes(j.status)?form('cancel',c+selected+hidden('id',j.id)+'<button>Request cancellation</button>'):'')+'</details></li>').join('');
+      const historyUrl=modelPath(m.modelId,v.id);
+      const historySection='<section aria-label="Generation history"><h2>Generation history — version '+escape(v.versionNumber)+'</h2>'+(historyRows?'<ul class="history-list">'+historyRows+'</ul>'+pagination(historyUrl,history.nextCursor?historyUrl+'&historyCursor='+history.nextCursor:null):'<p class="empty-state">No generation jobs for this version.</p>')+'</section>';
       const cost='<label><input type="checkbox" name="confirmCost" value="yes" required> I explicitly request this job and accept possible charges on my Modal account.</label>';
       const enqueue=(action:string,controls:string)=>form(action,c+hidden('versionId',v.id)+hidden('idempotencyKey',randomUUID())+controls+cost+' <button>Queue job</button>');
       const controls=lifecycle.admissionEnabled?enqueue('render','<label>View <select name="view">'+['iso','front','side','top'].map(x=>'<option value="'+x+'"'+(x===preferences.view?' selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Width <input name="width" type="number" min="128" max="2048" required value="'+escape(preferences.width)+'"></label><label>Height <input name="height" type="number" min="128" max="2048" required value="'+escape(preferences.height)+'"></label><label>Step (optional, iso only) <input name="step" type="number" min="1" max="200"></label>')+enqueue('instructions','<p>A4 building instructions</p>'):'<p class="notice">Job admission is disabled.</p>';
       const details='<div class="detail-grid"><div class="placeholder">Preview not yet available</div><dl class="metadata"><dt>Selected version</dt><dd>Version '+escape(v.versionNumber)+(v.id===m.latestVersionId?' (latest)':' (historical)')+'</dd><dt>Created</dt><dd>'+escape(date(v.createdAt))+'</dd><dt>Original</dt><dd>'+escape(v.sourceBytes)+' bytes · '+counts(v.validation)+'</dd><dt>SHA-256</dt><dd>'+escape(v.sourceSha256)+'</dd><dt>Validation</dt><dd>'+statusLabel(v.validationStatus)+'</dd><dt>Comment</dt><dd>'+escape(v.comment??'None')+'</dd></dl></div>';
-      const manage='<details class="manage"><summary>Manage model</summary>'+form('delete-model',c+hidden('id',m.modelId)+'<label><input type="checkbox" required name="confirmDelete" value="yes"> Delete this entire model, all '+escape(m.versionCount)+' version(s) and all results</label><button>Delete</button>')+'</details>';
-      return reply.type('text/html').send(page(reply,m.name,'<p class="breadcrumb">'+link('/portal','Models')+' / '+escape(m.name)+'</p>'+(m.description?'<p>'+escape(m.description)+'</p>':'')+details+'<p>'+(v.downloadPath?link('/download/version/'+v.id,'Original MPD'):'Original unavailable')+' · '+link('/portal/jobs','Jobs and results')+'</p><h2>Generate for version '+escape(v.versionNumber)+'</h2>'+controls+manage,'models'));
+      const manage='<details class="manage"><summary>Manage model</summary>'+form('rename-model',c+hidden('modelId',m.modelId)+selected+'<label>Name <input name="name" maxlength="120" value="'+escape(m.name)+'" required></label><label class="full">Description <input name="description" maxlength="1000" value="'+escape(m.description??'')+'"></label><button>Save model details</button>')+(m.versionCount>1?form('delete-version',c+hidden('id',v.id)+'<label><input type="checkbox" required name="confirmDelete" value="yes"> Delete version '+escape(v.versionNumber)+' and its results</label><button>Delete version</button>'):'<p class="hint">The last version can only be removed by deleting the entire model.</p>')+form('delete-model',c+hidden('id',m.modelId)+'<label><input type="checkbox" required name="confirmDelete" value="yes"> Delete this entire model, all '+escape(m.versionCount)+' version(s) and all results</label><button>Delete</button>')+'</details>';
+      return reply.type('text/html').send(page(reply,m.name,'<p class="breadcrumb">'+link('/portal','Models')+' / '+escape(m.name)+'</p>'+(m.description?'<p>'+escape(m.description)+'</p>':'')+selection+details+latest+'<h2>Generate for version '+escape(v.versionNumber)+'</h2>'+controls+uploadVersion+historySection+manage,'models'));
     });
     app.get('/portal/jobs',async(req,reply)=>{
       const b=await browser(req);if(!b)return reply.redirect('/settings',303);
@@ -330,22 +346,45 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
       const next=(key:string,cursor:string|null)=>cursor?'<p>'+link('/portal/jobs?'+key+'='+cursor,'Next page')+'</p>':'';
       return reply.type('text/html').send(page(reply,'Jobs','<p>Job admission: '+(quota.admissionEnabled?'enabled':'disabled')+'. Jobs in last 24h: '+quota.jobsLast24h+' / '+quota.limits.jobsPer24h+'.</p><h2>Job history</h2>'+(jobs?'<ul class="job-list">'+jobs+'</ul>':'<p class="empty-state">No jobs yet.</p>')+next('jobCursor',j.nextCursor)+'<h2>Results</h2>'+(artifacts?'<ul class="job-list">'+artifacts+'</ul>':'<p class="empty-state">No results yet.</p>')+next('artifactCursor',a.nextCursor),'jobs'));
     });
-    for(const action of ['upload','render','instructions','cancel','delete-model','delete-artifact'] as const){
+    for(const action of ['upload','upload-version','rename-model','delete-version','render','instructions','cancel','delete-model','delete-artifact'] as const){
       app.post('/portal/'+action,async(req,reply)=>{
         const b=await browser(req),q=fields(req.body);
         if(req.headers.origin!==config.origin)return denied(req,reply,req.headers.origin===undefined?'origin_missing':req.headers.origin==='null'?'origin_null':'origin_mismatch');
     if(!b)return denied(req,reply,'session');
     if(!csrfOK(b.token,q.csrf))return denied(req,reply,'csrf');
         if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return error(reply,400,'invalid_request');
-        const keys=action==='upload'?['name','description','comment','text']:action==='render'?['versionId','idempotencyKey','view','width','height','step','confirmCost']:action==='instructions'?['versionId','idempotencyKey','confirmCost']:action==='cancel'?['id']:['id','confirmDelete'];
+        const keys=action==='upload'?['name','description','comment','text']:action==='upload-version'?['modelId','comment','text']:action==='rename-model'?['modelId','versionId','name','description']:action==='render'?['versionId','idempotencyKey','view','width','height','step','confirmCost']:action==='instructions'?['versionId','idempotencyKey','confirmCost']:action==='cancel'?['id','versionId']:action==='delete-artifact'?['id','versionId','confirmDelete']:['id','confirmDelete'];
         if(Object.keys(q).some(k=>k!=='csrf'&&!keys.includes(k)))return error(reply,400,'invalid_request');
         try{
-          let result;
+          let result,returnTo:string|undefined;
+          // Validate detail action context against the actual owned object.
+          if((action==='cancel'||action==='delete-artifact')&&q.versionId!==undefined){
+            const v=await repo.getModel(b.owner,scalar(q.versionId));
+            const target=action==='cancel'?await repo.getJob(b.owner,scalar(q.id)):await repo.getArtifact(b.owner,scalar(q.id));
+            if(!v||!target||(action==='cancel'?target.modelId:target.versionId)!==v.id)return error(reply,404,'NOT_FOUND');
+            returnTo=modelPath(v.logicalModelId,v.id);
+          }
           if(action==='upload'){
             if(typeof q.text!=='string'||q.text.length>12000)return error(reply,400,'invalid_request');
             result=await files.upload(b.owner,{name:q.name,description:q.description,comment:q.comment,text:q.text});
           }
-          else if(action==='render'||action==='instructions'){
+          else if(action==='upload-version'){
+            if(typeof q.text!=='string'||q.text.length>12000)return error(reply,400,'invalid_request');
+            result=await files.uploadVersion(b.owner,{modelId:q.modelId,comment:q.comment,text:q.text});
+            returnTo=modelPath(result.logicalModelId,result.versionId);
+          }else if(action==='rename-model'){
+            const v=await repo.getModel(b.owner,scalar(q.versionId));
+            if(!v||v.logicalModelId!==q.modelId)return error(reply,404,'NOT_FOUND');
+            if(typeof q.name!=='string'||(q.description!==undefined&&typeof q.description!=='string'))return error(reply,400,'invalid_request');
+            result=await repo.renameLibraryModel(b.owner,scalar(q.modelId),q.name,q.description as string|undefined);
+            returnTo=modelPath(v.logicalModelId,v.id);
+          }else if(action==='delete-version'){
+            if(q.confirmDelete!=='yes')return error(reply,400,'explicit_delete_confirmation_required');
+            const v=await repo.getModel(b.owner,scalar(q.id));
+            if(!v)return error(reply,404,'NOT_FOUND');
+            result=await lifecycle.deleteVersion(b.owner,v.id);
+            returnTo=modelPath(v.logicalModelId);
+          }else if(action==='render'||action==='instructions'){
             if(q.confirmCost!=='yes')return error(reply,400,'explicit_cost_confirmation_required');
             const common={modelId:q.versionId,idempotencyKey:q.idempotencyKey,confirmCost:true};
             if(action==='render'){
@@ -358,6 +397,7 @@ export function oauthApp(config:Config,store:AuthStore,tokens:Tokens,provider:Go
             result=action==='delete-model'?await lifecycle.deleteLogicalModel(b.owner,scalar(q.id)):await lifecycle.deleteArtifact(b.owner,scalar(q.id));
           }
           if(result===null)return error(reply,404,'NOT_FOUND');
+          if(returnTo)return reply.redirect(returnTo,303);
           if(action==='upload')return reply.redirect(modelPath(result.logicalModelId),303);
           if(action==='render'||action==='instructions')return reply.redirect(modelPath(result.logicalModelId,result.modelId),303);
           return reply.redirect(action==='cancel'||action==='delete-artifact'?'/portal/jobs':'/portal',303);
