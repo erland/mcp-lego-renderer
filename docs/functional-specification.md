@@ -36,7 +36,7 @@ Ta emot redan konstruerade LEGO-modeller (LDraw), förvalta ett privat versionsh
 | FR-022 | Must | Modellbibliotek med sökning över hela biblioteket, sortering, kort/lista, versionsväljare, senaste tillgängliga filer inom vald version och jobbgrupperad historik. |
 | FR-023 | Should | Visa lagrad helmodell-PNG, öppna verifierad PNG/PDF, avgränsad läsbar CSV/JSON/originaltext och verifierad nedladdning. |
 | FR-024 | Must | Behåll modeller, versioner och resultat tills explicit radering; behåll kvoter och orphan/staging-GC. Visa modell-/versionsantal och logiska/fysiska bytes. |
-| FR-025 | Must | Kontrollerad inkompatibel upgrade med explicit offline-reset av modell-/jobb-/artefaktdomän, bevarad auth/settings/Modal/rollbindning, fail-closed migrering och backup/restore. Ingen automatisk produktionsrensning. |
+| FR-025 | Must | Kontrollerad inkompatibel upgrade med explicit godkänd offline-reset av modell-/jobb-/artefaktdomän, bevarad auth/settings/Modal/rollbindning, fail-closed migrering och backup/restore. H tillåter uttryckligt opt-in till automatisk engångsreset i migrationstransaktionen precis före 009; default av, inga aktiva/osäkra jobb eller andra DB-klienter, aldrig reset av v2. |
 
 ## Regler
 - Utan användbar STEP/ROTSTEP-sekvens (flera verkliga steg) kan modellen renderas, men ingen flerstegsinstruktion får presenteras som komplett. Returnera `BUILD_SEQUENCE_REQUIRED`. En uttryckligt avsedd enstegsmodell kan senare stödjas efter särskild produktregel.

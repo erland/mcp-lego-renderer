@@ -34,6 +34,7 @@ Källa: compose.yaml, deploy/env.example och service/src/main.ts. Följ installa
 | MODAL_CREDENTIAL_ENCRYPTION_KEY | openssl rand -base64 32 | Ja |
 | LEGO_NATIVE_ALLOWED_HOSTS | initialt tom, exakta verifierade filhostar senare | Nej |
 | LEGO_TLS_PROXY_READY | 0 tills HTTPS-proxy verifierad, därefter 1 | Nej |
+| LEGO_ALLOW_LEGACY_RESET | 0 (default), 1 endast uttryckligt godkänd engångsreset precis före migration 009 på exakt 001–008; kräver båda enable-flaggor 0, offline/backup/providerkontroll | Nej |
 | LEGO_ENABLE_JOB_ADMISSION | 0 initialt | Nej |
 | LEGO_MAX_DAILY_JOBS | Valfri jobbkvot per ägare under rullande 24 timmar; standard 10, heltal 1–1000 | Nej |
 | LEGO_ENABLE_MODAL_DISPATCH | 0 initialt | Nej |

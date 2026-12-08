@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {mkdtemp,cp,readdir,rm} from 'node:fs/promises';
+import {mkdtemp,cp,readdir,rm,appendFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import pg from 'pg';
 import {databaseUrls,dispatchDatabaseUrl,resolveBinding,quoteRole,assertSameEndpoint,assertRls} from '../dist/db-roles.js';
-import {migrate} from '../dist/migrations.js';
+import {migrate,migrateWithReport} from '../dist/migrations.js';
 import {resetLegacyDomain,CONFIRM} from '../dist/ops/reset-legacy-domain.js';
 import {assertRuntimeRole,Repositories,owned} from '../dist/repositories.js';
 import {assertAuthRole} from '../dist/auth/store.js';
@@ -27,7 +27,7 @@ function urlFor(role,db){
 function runCli(env){
   // The legacy CI step sets MIGRATION_DATABASE_URL for its separate fixture CLI.
   // Never inherit another profile's credentials into a production-config test.
-  const clean=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('DB_')&&!['DATABASE_URL','MIGRATION_DATABASE_URL','DISPATCH_DATABASE_URL'].includes(key)));
+  const clean=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('DB_')&&!['DATABASE_URL','MIGRATION_DATABASE_URL','DISPATCH_DATABASE_URL','LEGO_ALLOW_LEGACY_RESET','LEGO_ENABLE_JOB_ADMISSION','LEGO_ENABLE_MODAL_DISPATCH'].includes(key)));
   return execFileSync(process.execPath,['dist/migrate-cli.js'],{env:{...clean,NODE_ENV:'production',...env},encoding:'utf8',stdio:['ignore','pipe','pipe']});
 }
 test('DB URL defaults and endpoint rejection',()=>{
@@ -105,6 +105,7 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     // The DDL owner is not a superuser in any of these profiles. The new
     // migration must see legacy rows even with FORCE RLS and no owner context.
     assert.throws(()=>runCli(split),e=>e.status===1&&String(e.stderr).includes('legacy model domain is not empty')&&!String(e.stderr).includes(passwordFor(rt)));
+    assert.throws(()=>runCli({...split,LEGO_ALLOW_LEGACY_RESET:'1'}),e=>e.status===1&&String(e.stderr).includes('legacy model domain is not empty'));
     assert.deepEqual((await m.query('SELECT name,sha256,applied_at FROM lego.schema_history ORDER BY name')).rows,before);
     assert.equal((await owned(api,owner,c=>c.query('SELECT name FROM lego.models WHERE id=$1',[model]))).rows[0].name,'prior version');
     assert.equal((await m.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='lego.models'::regclass")).rows[0].relforcerowsecurity,true);
@@ -126,14 +127,38 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     await assert.rejects(resetLegacyDomain(m,b,db,'wrong-confirmation'),/RESET_CONFIRMATION_REQUIRED/);
     await assert.rejects(resetLegacyDomain(m,b,db+'-wrong',CONFIRM),/RESET_DATABASE_MISMATCH/);
     await assert.rejects(resetLegacyDomain(m,b,db,CONFIRM),/RESET_OTHER_CONNECTIONS/);
+    const allow={admissionDisabled:true,dispatchDisabled:true};
+    await assert.rejects(migrateWithReport(m,undefined,b,allow),/RESET_OTHER_CONNECTIONS/);
+    assert.throws(()=>runCli({...split,LEGO_ALLOW_LEGACY_RESET:'true'}),e=>e.status===1&&String(e.stderr).includes('must be 0 or 1'));
     // Close other pools without destroying test DB. Reconnect below via fresh pools.
     await Promise.all([api.end(),dispatch.end()]);pools.splice(pools.indexOf(api),1);pools.splice(pools.indexOf(dispatch),1);
     await assert.rejects(resetLegacyDomain(m,b,db,CONFIRM),/RESET_ACTIVE_JOBS/);
+    for(const status of ['queued','running','needs_recovery']){
+      await owned(m,owner,c=>c.query('UPDATE lego.jobs SET status=$2 WHERE id=$1',[jobId,status]));
+      await assert.rejects(migrateWithReport(m,undefined,b,allow),/RESET_ACTIVE_JOBS/);
+    }
+    await assert.rejects(migrateWithReport(m,undefined,b,{...allow,admissionDisabled:false}),/RESET_RUNTIME_ENABLED/);
+    await assert.rejects(migrateWithReport(m,undefined,b,{...allow,dispatchDisabled:false}),/RESET_RUNTIME_ENABLED/);
     assert.deepEqual((await m.query('SELECT * FROM lego.schema_history ORDER BY name')).rows,savedHistory);
     assert.equal((await m.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='lego.jobs'::regclass")).rows[0].relforcerowsecurity,true);
     await owned(m,owner,c=>c.query("UPDATE lego.jobs SET status='cancelled',phase='terminal',cancel_requested=true WHERE id=$1",[jobId]));
-    assert.deepEqual(await resetLegacyDomain(m,b,db,CONFIRM),{status:'ok',models:1,jobs:1,artifacts:1,filesystemChanged:false});
+    // Inject a late failure after 009 DDL: deletion and DDL must both roll back.
+    await cp(new URL('../migrations/'+all[8],import.meta.url),join(temp,all[8]));
+    await appendFile(join(temp,all[8]),"\nSELECT 1/0;\n");
+    await assert.rejects(migrateWithReport(m,temp,b,allow),e=>e.code==='22012');
     assert.deepEqual((await m.query('SELECT * FROM lego.schema_history ORDER BY name')).rows,savedHistory);
+    assert.equal((await owned(m,owner,c=>c.query('SELECT id FROM lego.models WHERE id=$1',[model]))).rowCount,1);
+    assert.equal((await owned(m,owner,c=>c.query('SELECT id FROM lego.jobs WHERE id=$1',[jobId]))).rowCount,1);
+    assert.equal((await owned(m,owner,c=>c.query('SELECT id FROM lego.artifacts WHERE id=$1',[artifactId]))).rowCount,1);
+    assert.equal((await m.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='lego.models'::regclass")).rows[0].relforcerowsecurity,true);
+    // Keep the manual success regression on one profile; automatic on four.
+    if(profile==='one'){
+      assert.deepEqual(await resetLegacyDomain(m,b,db,CONFIRM),{status:'ok',models:1,jobs:1,artifacts:1,filesystemChanged:false});
+      assert.deepEqual((await m.query('SELECT * FROM lego.schema_history ORDER BY name')).rows,savedHistory);
+    }else{
+      assert.deepEqual(await migrateWithReport(m,undefined,b,allow),{files:all,legacyReset:{models:1,jobs:1,artifacts:1}});
+      assert.deepEqual((await m.query('SELECT * FROM lego.schema_history ORDER BY name')).rows.slice(0,8),savedHistory);
+    }
     assert.deepEqual((await m.query('SELECT * FROM lego_config.role_binding')).rows,savedBinding);
     assert.deepEqual((await m.query('SELECT * FROM lego_auth.identities WHERE owner_id=$1',[owner])).rows,savedAuth);
     assert.deepEqual((await owned(m,owner,c=>c.query('SELECT * FROM lego_modal.accounts WHERE owner_id=$1',[owner]))).rows,savedModal);
@@ -152,6 +177,7 @@ for(const profile of ['one','two','three','migration-shared','dispatch-migration
     const v=await repo.createModel(owner,{name:'new version',sourceSha256:'a'.repeat(64),sourceBytes:100,validationStatus:'valid'});
     assert.equal(v.versionNumber,1);
     await owned(m,owner,c=>c.query("UPDATE lego.model_versions SET source_stored=true,validation_summary='{}'::jsonb WHERE owner_id=$1 AND id=$2",[owner,v.id]));
+    assert.deepEqual(JSON.parse(runCli({...env,LEGO_ALLOW_LEGACY_RESET:'1'})),{status:'ok',files:all});
     assert.equal((await repo.getModel(owner,v.id)).name,'new version');
     assert.equal(await repo.getModel(other,v.id),null);
     const job=await repo.reserveJob(owner,{modelId:v.id,kind:'render',idempotencyKey:'flex',options:{views:['iso'],width:640,height:480}},release);

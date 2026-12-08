@@ -14,7 +14,7 @@ const mode=process.env.LEGO_RESET_FIXTURE_MODE;
 const urls=databaseUrls(process.env);
 const dbName=decodeURIComponent(new URL(urls.migration).pathname.slice(1));
 assert.ok(['lego_legacy_reset','lego_legacy_rollback'].includes(dbName));
-assert.ok(['seed','after-reset','restored'].includes(mode));
+assert.ok(['seed','after-reset','after-repeat','restored'].includes(mode));
 const owner='55555555-5555-4555-8555-555555555555',model='66666666-6666-4666-8666-666666666666',job='77777777-7777-4777-8777-777777777777',artifact='88888888-8888-4888-8888-888888888888';
 const source=Buffer.from('0 legacy reset fixture\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat\n'),result=Buffer.from('{"legacy":true}');
 const revision='99999999-9999-4999-8999-999999999999';
@@ -42,7 +42,13 @@ try{
   assert.deepEqual((await admin.query('SELECT issuer,subject FROM lego_auth.identities WHERE owner_id=$1',[owner])).rows,[{issuer:'fixture',subject:'legacy-reset'}]);
   assert.deepEqual((await owned(admin,owner,c=>c.query('SELECT revision,status FROM lego_modal.accounts WHERE owner_id=$1',[owner]))).rows,[{revision,status:'disconnected'}]);
   assert.deepEqual((await owned(db,owner,c=>c.query('SELECT width,height,view FROM lego.settings WHERE owner_id=$1',[owner]))).rows,[{width:640,height:480,view:'front'}]);
-  if(mode==='after-reset'){
+  if(mode==='after-repeat'){
+    const repo=new Repositories(db),files=new Transfers(db,repo,storage,async b=>({sha256:sha256(b),parts:1,steps:1,hasSequence:false}));
+    const rows=(await owned(db,owner,c=>c.query('SELECT id,source_sha256,version_number FROM lego.model_versions'))).rows;
+    assert.equal(rows.length,1);assert.equal(rows[0].version_number,1);assert.equal(rows[0].source_sha256,sha256(source));
+    assert.deepEqual((await files.modelBytes(owner,rows[0].id)).data,source);
+    assert.equal((await admin.query('SELECT count(*)::int AS n FROM lego.schema_history')).rows[0].n,9);
+  }else if(mode==='after-reset'){
     assert.equal((await admin.query('SELECT count(*)::int AS n FROM lego.schema_history')).rows[0].n,9);
     const repo=new Repositories(db),files=new Transfers(db,repo,storage,async b=>({sha256:sha256(b),parts:1,steps:1,hasSequence:false}));
     const lifecycle=new Lifecycle(db,repo,storage,files,undefined,null);
