@@ -219,3 +219,45 @@ REPAIR-01 PASS: endast testselektor och status/evidens ändrades i repair-commit
 Visuell evidens: [service artifact 16146807698](https://github.com/erland/mcp-lego-renderer/actions/runs/48014648670/artifacts/16146807698), 430769 bytes; hämtad ZIP SHA-256 34eed116c57b6ebb14d3e185e338d91467d87074943db03e1f383217095b9da0 matchar GitHub metadata; revision.txt = 105767907d2912f792f6ce2b382423dce9349c2f, browser-forms.log PASS. Faktiska model-version-with-image-desktop.png (1280×800) och model-version-with-image-mobile.png (390×844) öppnade och granskade: korrekt centrerad syntetisk test-PNG, tydlig vald version, ingen synlig horisontell klippning i granskade viewportbilder. På mobil ligger snabblänkarna under första viewporten; icke-blockerande observation för G. Skärmbilderna är disponibla fixtures, inte verkliga LEGO-produktionsbilder; kortbildens decode, text/lagringspanel och filhistorik verifierade med automatiska tester, inte separat visuell granskning av alla tillstånd.
 
 Avslutningscommit endast status, dokumenterad evidens, aktuell arkitektur och README. Inga implementation-, test-, dependency- eller CI-policyändringar. F verifierad på ovanstående tree; senaste PR-head behöver gröna kontroller före merge. G återstår för sammanhängande acceptans AC-012–017, dokumentationsavstämning och slutlig kandidat; F2/DEV-012 live och production_readiness fortsatt BLOCKED. Ingen mellanrelease, faktisk produktionsreset, deploy eller Modal.
+
+## CHANGE-001G – samlad teknisk acceptans under verifiering (2026-12-08)
+
+PR #49 mergad till main d50fea9bf93d9fe61e169ecb52bb3af3aa577b11, tree 98e225ef13144afd0d7a104e287f9b7fea165739. Fem avslutande F-PR-workflows PASS (48016291985, 48016291992, 48016292202, 48016292182, 48016291958). Main 48043975290/48043975345/48043975354/48043975363 PASS, worker 48043975288 pågick vid urval; kontrollera före G COMPLETE. Ny G-kandidat utan ändrad produktionsimplementation, migration, dependency, renderer eller CI-policy.
+
+| AC | Förväntad faktisk evidens (PENDING på G-kandidaten) |
+|---|---|
+| AC-012 | version-domain, lifecycle, db-profiles: identitet, samtidighet, immutable bytes, monotonicitet, rollback, owner/FK/roller. |
+| AC-013 | integration, transfer, dispatch, OAuth/native: MCP/HTTP/DB, version/hash, tre inputvägar, scope, SSRF, idempotency, verkliga lokala rendererresultat. |
+| AC-014 | browser-forms, lifecycle/dispatch: bounded library/history, version, senaste filer, tom/queued/failed/needs_recovery, mobil/tablet/desktop, keyboard/dark. Ny WebKit-fixture testar karantänstatus i bibliotek/detalj/jobs, bibehållen bild och 409 på båda delete-operationer; fixture är icke dispatch-authorized, återställs endast som testdata till terminal failed. |
+| AC-015 | transfer/dispatch, signed-download, browser: exakta workerbytes och MIME, escape/bounds, session/owner/hash/revocation/expiry/deletion, CSP, PNG-decode. Native PDF-viewer UI inte separat verifierad; download fallback. |
+| AC-016 | lifecycle/storage-quota/dispatch/version-domain: manual retention över 30/90 dagar, kvoter, dedup/GC, receipts, version/model delete guards. |
+| AC-017 | worker Compose: isolerad DB fresh/legacy prefix/reset/restore/rollback, rollbindningar, fail-closed, bevarad auth/settings/Modal, inga riktiga användardata. |
+| AC-001–011 | Full renderer/PDF/worker, service, transfer/dispatch, release/Compose/source/scan. Live Google/ChatGPT/Coolify/Modal, builder/Studio kvar enligt F2/DEV-012/013. |
+
+F2-plan avstämd till MCP v2, migration 009 och explicit avgränsad offline-reset med separat beslut, nya disponibla fixtures, manual retention och AC-012–017. README/service README, installation, operations, kontrakt, funktion/arkitektur och acceptans uppdaterade utan att ändra krav eller historisk evidens. Ingen skarp release, deploy, reset eller Modal. Full revisionsbunden CI och evidensgranskning krävs.
+
+## CHANGE-001G – verifierad avslutning (2026-12-08)
+
+G COMPLETE för samlad teknisk acceptans AC-012–017 på PR #50 head e5209d00f02c7f483ac6e7672bfcd2173b079b06, faktisk CI-merge bdc129aef19009b8292daae0c7c16e58e7c04e22, identiskt tree bfc076f626da7fc4e644085dd818877cbe3aa7bb; mergeföräldrar d50fea9bf93d9fe61e169ecb52bb3af3aa577b11 och e5209d00f02c7f483ac6e7672bfcd2173b079b06. Fem fulla workflows, samtliga steps success och revisionsbundna FULL_EVIDENCE_V1-markörer. Baseline main fem PASS inklusive 48043975288. Service/worker FULL, reuse=false, historisk rendererjämförelse FULL/PASS.
+
+| Workflow | Run | Job |
+|---|---|---|
+| Service | [48045053982](https://github.com/erland/mcp-lego-renderer/actions/runs/48045053982) | 147403966753 |
+| Release control | [48045053996](https://github.com/erland/mcp-lego-renderer/actions/runs/48045053996) | 147403966182 |
+| PDF | [48045054091](https://github.com/erland/mcp-lego-renderer/actions/runs/48045054091) | 147403966610 |
+| LDView | [48045054489](https://github.com/erland/mcp-lego-renderer/actions/runs/48045054489) | 147403968642 |
+| Worker | [48045053873](https://github.com/erland/mcp-lego-renderer/actions/runs/48045053873) | 147403965745 |
+
+| AC | Teknisk acceptans på G-kandidaten |
+|---|---|
+| AC-012 | PASS: version-domain, fem PostgreSQL-rollprofiler, lifecycle inklusive version/delete/dedup/owner, 68/68 service entries. |
+| AC-013 | PASS: faktisk MCP/OAuth/HTTP/DB, tre inputtransporter, byteintegritet, explicit version, owner/scope/idempotens; transfer 7/7, dispatch 2/2 med offline Docker-renderer och simulerad Modal SDK. |
+| AC-014 | PASS: verklig WebKit 1/1 (8.681 s), inklusive karantänstatus i bibliotek/detalj/jobs, bibehållen exakt PNG, båda native delete-forms 409 och oförändrad kvot/provider-checks. Tidigare responsive/keyboard/dark/history tests kvar. |
+| AC-015 | PASS tekniskt: byte-exakt workeroutput, PNG-decode, session/owner/hash/signed expiry/revocation, escaped text och bounds. Native PDF-viewer UI inte separat verifierad; HTTP inline och download fallback verifierade. |
+| AC-016 | PASS: manual retention över tidigare åldersgränser, group/version/storage/rolling quotas, dedup/orphan cleanup, active/uncertain delete guards och no replay. |
+| AC-017 | PASS isolerad CI: fresh/legacy prefix, faktisk Compose reset/restore/rollback (seed/restored/after-reset/restored), role binding och bevarad auth/settings/Modal. Ingen verklig produktionsreset. |
+| AC-001–011 | Relevanta tekniska regressioner PASS: renderer/PDF, service, worker, Compose, release-control, strict source/notices och image scan NO_HIGH_CRITICAL_REPORTED. Live och builder/Studio gates kvar. |
+
+Visuell evidens: [service artifact 16160638158](https://github.com/erland/mcp-lego-renderer/actions/runs/48045053982/artifacts/16160638158), 429642 bytes, hämtad ZIP SHA-256 0b1001b473fd30c5bf36a0701cf67e2743ddd22ffb9dc609dd7b4fd3471e2d71 matchar GitHub metadata; revision.txt = bdc129aef19009b8292daae0c7c16e58e7c04e22, browser-forms.log PASS. Faktiska model-version-with-image-desktop.png (1280×800) och model-version-with-image-mobile.png (390×844) granskade: korrekt centrerad syntetisk PNG, vald version, ingen synlig horisontell klippning; mobilens snabblänkar ligger fortfarande under första viewporten, icke-blockerande. Bildbevis visar disponibel syntetisk fixture, inte alla UI-tillstånd eller verklig produktion. Karantänscenariot verifieras automatiskt, inte med separat screenshot. Worker artifact 16160459904 rapporterad i loggen; dess bytes har inte hämtats/granskats separat denna avslutning.
+
+Dokumentationsavstämning PASS: krav och arkitektur oförändrade, aktuellt v2-kontrakt/README/installation/operations och F2-plan avstämda, historiska v1-verktyg/TTL ej aktuella. F2/G0 kräver separat ägarbeslut efter merge och grön kandidat; faktisk källåtkomst, residualrisker, release/publicering, backup/reset/restore/deploy och liveacceptans kvar. DEV-012/013 och IMP-001F2 ej slutförda, production_readiness BLOCKED. Avslutningscommit endast status/evidens och dokumentationsstatus, ingen verifieringsrelevant implementation/test/CI-policyändring. Senaste PR-head ska vara grön före merge. Ingen release, deploy, produktionsreset eller Modal.

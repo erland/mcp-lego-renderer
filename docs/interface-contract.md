@@ -1,6 +1,6 @@
 # MCP-kontrakt
 
-MCP v2 för CHANGE-001 är implementerat och tekniskt verifierat i C1/C2, se aktuell v2-sektion nedan. V1-avsnitt är historisk referens; modellidentitet, modellverktyg, retention och download kind ersätts av v2. OAuth-, renderings- och säkerhetskrav kvar. Portalens målbild återstår i D–F, samlad acceptans i G. Ingen mellanrelease eller v1-kompatibilitet krävs.
+MCP v2 för CHANGE-001 är implementerat och tekniskt verifierat i C1/C2, se aktuell v2-sektion nedan. V1-avsnitt är historisk referens; modellidentitet, modellverktyg, retention och download kind ersätts av v2. OAuth-, renderings- och säkerhetskrav kvar. Portalens D–F är implementerade och tekniskt verifierade; G samlad teknisk acceptans verifierad i PR #50. Privat cookie-session /preview/version/:id och /preview/artifact/:id, inga signerade preview-token. Se F och G i change-001-model-library.md. Ingen mellanrelease eller v1-kompatibilitet krävs.
 
 ## V1 – historiskt kontrakt
 Scope-namn: `lego:read`, `lego:write`. Separat OAuth-resurs `/mcp`. Använd serverhärledd ägare, aldrig owner i arguments. Jobbverktyg märks muterande; fetch/status read-only.

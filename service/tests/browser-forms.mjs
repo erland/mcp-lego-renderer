@@ -436,6 +436,36 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   assert.equal(await page.locator('.detail-grid img').count(),0);
   assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
   assert.equal(checks,3);
+  // G: disposable non-dispatch-authorized fixture, no provider/release/compute.
+  const uncertain=await repo.reserveJob(owner,{modelId:second.versionId,kind:'render',idempotencyKey:'browser-recovery-fixture',options:{views:['iso'],width:128,height:128}});
+  await owned(admin,owner,async c=>assert.equal((await c.query("UPDATE lego.jobs SET status='needs_recovery',phase='cleanup' WHERE owner_id=$1 AND id=$2 AND NOT dispatch_authorized",[owner,uncertain.id])).rowCount,1));
+  await page.goto(origin+'/portal?query=Renamed+browser+fixture');
+  assert.match(await page.locator('.library-item .status-text').innerText(),/Needs recovery/);
+  assert.equal(await page.locator('.library-item img').getAttribute('src'),previewUrl);
+  await page.goto(origin+modelPath);
+  const recovery=page.locator('[data-job="'+uncertain.id+'"]');
+  assert.equal(await recovery.count(),1);
+  assert.equal(await recovery.locator('.status-text').innerText(),'Needs recovery');
+  await recovery.locator('summary').click();
+  assert.match(await recovery.innerText(),/No retained files for this job/);
+  assert.equal(await page.locator('.detail-grid img').getAttribute('src'),previewUrl);
+  await page.goto(origin+'/portal/jobs');
+  assert.match(await page.locator('li').filter({hasText:uncertain.id}).innerText(),/Needs recovery/);
+  await page.goto(origin+modelPath);
+  await page.locator('details.manage summary').click();
+  await page.locator('form[action="/portal/delete-version"] input[name=confirmDelete]').check();
+  await submit('/portal/delete-version',page.getByRole('button',{name:'Delete version',exact:true}),409);
+  await page.goto(origin+modelPath);
+  await page.locator('details.manage summary').click();
+  await page.locator('form[action="/portal/delete-model"] input[name=confirmDelete]').check();
+  await submit('/portal/delete-model',page.getByRole('button',{name:'Delete',exact:true}),409);
+  assert.equal((await repo.getJob(owner,uncertain.id)).status,'needs_recovery');
+  assert.equal((await context.request.get(origin+previewUrl)).status(),200);
+  assert.equal((await lifecycle.quota(owner)).versions,24);
+  assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
+  assert.equal(checks,3);
+  // Finish only this artificial fixture; production recovery stays unchanged.
+  await owned(admin,owner,async c=>assert.equal((await c.query("UPDATE lego.jobs SET status='failed',phase='terminal',finished_at=now() WHERE owner_id=$1 AND id=$2 AND status='needs_recovery' AND NOT dispatch_authorized",[owner,uncertain.id])).rowCount,1));
   await page.goto(origin+modelPath);
   await page.locator('details.storage-summary summary').click();
   assert.match(await page.locator('.storage-summary').innerText(),/Selected version \(logical\)/);

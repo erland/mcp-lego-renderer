@@ -2,7 +2,7 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-001G
+selected_step: IMP-001F
 in_progress: null
 completed_steps:
 - DEV-001
@@ -52,6 +52,7 @@ completed_steps:
 - CHANGE-001D
 - CHANGE-001E
 - CHANGE-001F
+- CHANGE-001G
 verification:
   planning_handoff:
     status: PASS
@@ -1326,11 +1327,53 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  change001g:
+    status: COMPLETE
+    verified_pr: 50
+    verified_head_sha: e5209d00f02c7f483ac6e7672bfcd2173b079b06
+    verified_ci_revision: bdc129aef19009b8292daae0c7c16e58e7c04e22
+    verified_tree_sha: bfc076f626da7fc4e644085dd818877cbe3aa7bb
+    pr_run_ids: [48045053982, 48045053996, 48045054091, 48045054489, 48045053873]
+    service_job_id: 147403966753
+    worker_job_id: 147403965745
+    service_tests: PASS_68
+    db_role_profiles: PASS_5
+    webkit: PASS
+    mcp_transfer: PASS_7
+    dispatch_portal: PASS_2
+    compose_reset_restore_rollback: PASS_DISPOSABLE_ONLY
+    renderer_regression: PASS
+    source_and_security: PASS_NO_HIGH_CRITICAL_REPORTED
+    visual_review: PASS_SYNTHETIC_DESKTOP_MOBILE
+    visual_artifact_id: 16160638158
+    visual_artifact_sha256: 0b1001b473fd30c5bf36a0701cf67e2743ddd22ffb9dc609dd7b4fd3471e2d71
+    visual_artifact_revision: bdc129aef19009b8292daae0c7c16e58e7c04e22
+    worker_artifact_id: 16160459904
+    native_pdf_viewer_ui: NOT_VERIFIED_HTTP_INLINE_BYTES_PASS
+    live_acceptance: PENDING_OWNER_AUTHORIZATION
+    scope: final candidate integrated technical acceptance and v2 cutover reconciliation
+    baseline_main: d50fea9bf93d9fe61e169ecb52bb3af3aa577b11
+    baseline_tree: 98e225ef13144afd0d7a104e287f9b7fea165739
+    baseline_pr: 49
+    baseline_pr_run_ids: [48016291985, 48016291992, 48016292202, 48016292182, 48016291958]
+    baseline_main_run_ids: [48043975288, 48043975290, 48043975345, 48043975354, 48043975363]
+    baseline_main_worker_at_selection: IN_PROGRESS
+    baseline_main_final: PASS_5
+    acceptance: [AC-012, AC-013, AC-014, AC-015, AC-016, AC-017]
+    integrated_acceptance: PASS_TECHNICAL_CI
+    recovery_portal: PASS
+    documentation_reconciliation: PASS
+    f2_plan: UPDATED_V2
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
-  recommended: CHANGE-001G
-  reason: F verified COMPLETE in PR 49. After green latest checks and merge, perform G integrated acceptance and documentation reconciliation on the final candidate. No interim release. F2 remains blocked.
+  recommended: IMP-001F
+  reason: CHANGE-001G technical acceptance complete on verified PR 50 candidate. After green completion checks and merge, resume IMP-001F2/G0 release readiness and separate owner authorization. No automatic release, reset, deploy or paid compute.
 execution:
-  next_action: CHANGE-001G
+  next_action: IMP-001F
 steps:
   DEV-001:
     status: COMPLETE
@@ -1557,6 +1600,6 @@ steps:
     dependencies:
     - CHANGE-001E
   CHANGE-001G:
-    status: PENDING
+    status: COMPLETE
     dependencies:
     - CHANGE-001F
