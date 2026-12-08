@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: IMP-001F
-in_progress: null
+selected_step: CHANGE-001H
+in_progress: CHANGE-001H
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1369,11 +1369,21 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  change001h:
+    status: PENDING_CI
+    baseline_main: b25d810c4caa3e055db2994f27f5d63525d73a42
+    scope: explicit opt-in atomic 001-008 to 009 automatic legacy reset
+    owner_decision: legacy model job artifact data need not be preserved
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
-  recommended: IMP-001F
-  reason: CHANGE-001G technical acceptance complete on verified PR 50 candidate. After green completion checks and merge, resume IMP-001F2/G0 release readiness and separate owner authorization. No automatic release, reset, deploy or paid compute.
+  recommended: CHANGE-001H
+  reason: Implement and verify opt-in atomic legacy reset after observed migration refusal. No live reset/release/deploy/compute in PR.
 execution:
-  next_action: IMP-001F
+  next_action: CHANGE-001H
 steps:
   DEV-001:
     status: COMPLETE
@@ -1603,3 +1613,7 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-001F
+  CHANGE-001H:
+    status: IN_PROGRESS
+    dependencies:
+    - CHANGE-001G

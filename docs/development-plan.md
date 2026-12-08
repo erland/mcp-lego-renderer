@@ -145,5 +145,9 @@ C genomförs i två verifierbara delsteg, utan mellanrelease:
 - Beroende: CHANGE-001F.
 - Leverans och done: Full CI på exakt kandidat: renderer/Compose/MCP/PostgreSQL/WebKit, source/scan, isolerad reset/restore, mobil/tangentbord/mörkt läge, kontrakt/docs/README/installation/operations och F2-testplan avstämda, AC-012–017 och gamla relevanta gates. Ingen live-release, deployment, dataradering eller Modal. Efter merge återuppta F2/G0.
 
+### CHANGE-001H – Automatic legacy reset
+- Beroende: CHANGE-001G. Ägarbeslut: gamla LEGO-modelldata behöver inte bevaras; förenkla deployment med opt-in 1, default 0. Ingen verklig produktionsreset i PR.
+- Done: exakt 001–008→009, atomic reset/migrate, oförändrade migrationschecksums, active/uncertain/other-client/rollgrindar, bevarad auth/settings/Modal, normal GC, upprepad deploy bevarar v2. Faktisk PostgreSQL/Compose och regressions-CI. Efter merge ny release och separat operatörskontroll.
+
 ## Efter MVP (separata beslut)
 Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.
