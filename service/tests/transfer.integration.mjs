@@ -283,6 +283,14 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
       assert.equal((await http(preview,{headers:{authorization:'Bearer '+a.token}})).status,401);
       assert.equal((await http(preview,{headers:{accept:'image/png'}})).status,401);
     }
+    const csv=metas.find(x=>x.fileName==='bom.csv');
+    const json=metas.find(x=>x.fileName==='model.json');
+    for(const aMeta of [csv,json]){
+      await admin.query('UPDATE lego.artifacts SET bytes=65537 WHERE owner_id=$1 AND id=$2',[a.owner,aMeta.id]);
+      try{assert.equal((await http('/preview/artifact/'+aMeta.id,{headers:{cookie:a.cookie}})).status,429);}
+      finally{await admin.query('UPDATE lego.artifacts SET bytes=$3 WHERE owner_id=$1 AND id=$2',[a.owner,aMeta.id,aMeta.bytes]);}
+    }
+    assert.equal((await http('/preview/artifact/'+randomUUID(),{headers:{cookie:a.cookie}})).status,404);
     const pdfLink=signedPath((await signed(a,'artifact',pdf.id)).data);
     const modelLink=signedPath((await signed(a,'version',models[0].versionId)).data);
     const pngLink=signedPath((await signed(a,'artifact',png.id)).data);

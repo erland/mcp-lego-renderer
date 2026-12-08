@@ -178,7 +178,7 @@ export class Transfers {
     const text=name==='bom.csv'||name==='model.json';
     if(a.bytes>(text?65536:MAX_ARTIFACT))throw new FileError('RESOURCE_LIMIT');
     const f=await this.artifactBytes(owner,id);
-    if(f.name!==name||f.mediaType!==types[name]||f.data.length>(text?65536:MAX_ARTIFACT))throw new FileError('INTEGRITY_FAILED');
+    if(f.name!==name||f.mediaType!==types[name]||f.data.length>(text?65536:MAX_ARTIFACT)||f.meta.sha256!==a.sha256)throw new FileError('INTEGRITY_FAILED');
     if(name==='instructions.pdf'&&(!f.data.subarray(0,5).equals(Buffer.from('%PDF-'))||!f.data.subarray(-128).toString('latin1').trimEnd().endsWith('%%EOF')))throw new FileError('INTEGRITY_FAILED');
     // artifactBytes already validates all PNG chunk CRCs and dimensions.
     return {...f,format:name.endsWith('.png')?'png' as const:name==='instructions.pdf'?'pdf' as const:name==='bom.csv'?'csv' as const:'json' as const};

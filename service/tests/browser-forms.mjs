@@ -396,22 +396,22 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
     const size=Buffer.alloc(4),tail=Buffer.alloc(4);size.writeUInt32BE(data.length);tail.writeUInt32BE((crc^0xffffffff)>>>0);
     return Buffer.concat([size,payload,tail]);
   };
-  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(64,0);ihdr.writeUInt32BE(48,4);ihdr[8]=8;ihdr[9]=2;
-  const pixels=Buffer.alloc(48*(1+64*3));
-  for(let y=0;y<48;y++)for(let x=0;x<64;x++){const i=y*193+1+x*3;pixels[i]=x<32?230:20;pixels[i+1]=y<24?80:150;pixels[i+2]=190;}
+  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(128,0);ihdr.writeUInt32BE(128,4);ihdr[8]=8;ihdr[9]=2;
+  const pixels=Buffer.alloc(128*(1+128*3));
+  for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=y*385+1+x*3;pixels[i]=x<64?230:20;pixels[i+1]=y<64?80:150;pixels[i+2]=190;}
   const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]);
   const json=Buffer.from(JSON.stringify({literal:'<script>globalThis.previewExecuted=true</script>',wide:'x'.repeat(500)}));
   const resultFiles=new Map([['model.png',png],['model.json',json]]);
-  const previewJob=await repo.reserveJob(owner,{modelId:second.versionId,kind:'render',idempotencyKey:'browser-preview-fixture',options:{views:['iso'],width:64,height:48}});
-  const fixtureManifest={schema_version:1,source_sha256:second.sourceSha256,command:'render',provenance:{renderer_source_sha256:'a'.repeat(64),ldraw_sha256:'b'.repeat(64)},artifacts:[...resultFiles].map(([file,data])=>({id:randomUUID(),file,media_type:file.endsWith('.png')?'image/png':'application/json',bytes:data.length,sha256:sha256(data),...(file.endsWith('.png')?{width:64,height:48}:{})}))};
+  const previewJob=await repo.reserveJob(owner,{modelId:second.versionId,kind:'render',idempotencyKey:'browser-preview-fixture',options:{views:['iso'],width:128,height:128}});
+  const fixtureManifest={schema_version:1,source_sha256:second.sourceSha256,command:'render',provenance:{renderer_source_sha256:'a'.repeat(64),ldraw_sha256:'b'.repeat(64)},artifacts:[...resultFiles].map(([file,data])=>({id:randomUUID(),file,media_type:file.endsWith('.png')?'image/png':'application/json',bytes:data.length,sha256:sha256(data),...(file.endsWith('.png')?{width:128,height:128}:{})}))};
   const [imageId,jsonId]=await files.publishWorkerResult(owner,previewJob.id,fixtureManifest,resultFiles);
-  await owned(admin,owner,c=>c.query("UPDATE lego.jobs SET status='completed',phase='terminal',finished_at=now() WHERE owner_id=$1 AND id=$2",[owner,previewJob.id]));
+  await owned(admin,owner,async c=>assert.equal((await c.query("UPDATE lego.jobs SET status='completed',phase='terminal',finished_at=now() WHERE owner_id=$1 AND id=$2 AND NOT dispatch_authorized",[owner,previewJob.id])).rowCount,1));
   const previewUrl='/preview/artifact/'+imageId;
   await page.goto(origin+modelPath);
   const image=page.locator('.detail-grid img');
   assert.equal(await image.getAttribute('src'),previewUrl);
   await image.scrollIntoViewIfNeeded();
-  await page.waitForFunction(()=>document.querySelector('.detail-grid img')?.naturalWidth===64);
+  await page.waitForFunction(()=>document.querySelector('.detail-grid img')?.naturalWidth===128);
   await checkDetailWidth(390,844,'with-preview');
   await page.screenshot({path:'output/model-version-with-image-mobile.png',fullPage:false});
   await page.setViewportSize({width:1280,height:800});
@@ -428,7 +428,7 @@ test('WebKit submits real consent, settings, Modal and portal forms over HTTPS',
   const cardImage=page.locator('.library-item img');
   assert.equal(await cardImage.getAttribute('src'),previewUrl);
   await cardImage.scrollIntoViewIfNeeded();
-  await page.waitForFunction(()=>document.querySelector('.library-item img')?.naturalWidth===64);
+  await page.waitForFunction(()=>document.querySelector('.library-item img')?.naturalWidth===128);
   await page.goto(origin+modelPath+'?version='+path.split('/').pop());
   assert.equal(await page.locator('.detail-grid img').count(),0);
   assert.equal((await lifecycle.quota(owner)).jobsLast24h,0);
