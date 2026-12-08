@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-001G
-in_progress: null
+in_progress: CHANGE-001G
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1326,9 +1326,28 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  change001g:
+    status: PENDING_CI
+    scope: final candidate integrated technical acceptance and v2 cutover reconciliation
+    baseline_main: d50fea9bf93d9fe61e169ecb52bb3af3aa577b11
+    baseline_tree: 98e225ef13144afd0d7a104e287f9b7fea165739
+    baseline_pr: 49
+    baseline_pr_run_ids: [48016291985, 48016291992, 48016292202, 48016292182, 48016291958]
+    baseline_main_run_ids: [48043975288, 48043975290, 48043975345, 48043975354, 48043975363]
+    baseline_main_worker_at_selection: IN_PROGRESS
+    acceptance: [AC-012, AC-013, AC-014, AC-015, AC-016, AC-017]
+    integrated_acceptance: PENDING_CI
+    recovery_portal: PENDING_CI
+    documentation_reconciliation: PREPARED_PENDING_REVIEW
+    f2_plan: UPDATED_V2_PENDING_G_COMPLETION
+    actual_reset_authorized: false
+    live_release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
+    evidence: docs/change-001-model-library.md
 next:
   recommended: CHANGE-001G
-  reason: F verified COMPLETE in PR 49. After green latest checks and merge, perform G integrated acceptance and documentation reconciliation on the final candidate. No interim release. F2 remains blocked.
+  reason: G candidate adds needs_recovery portal regression and reconciles v2 cutover/current documentation. Require full revision-bound CI and evidence review before completion. F2 remains blocked until merge and separate owner decision.
 execution:
   next_action: CHANGE-001G
 steps:
@@ -1557,6 +1576,6 @@ steps:
     dependencies:
     - CHANGE-001E
   CHANGE-001G:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-001F

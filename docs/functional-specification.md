@@ -61,3 +61,5 @@ NFR-008: responsiv, tangentbordsanvändbar serverrenderad portal med fokusmarker
 
 ## CHANGE-001 – målbild, ej implementerad i A
 Ägarbeslut 2026-12-07: linjär versionshistorik och modellcentrerad portal, inkompatibelt modell-/MCP-kontrakt tillåtet; gamla modeller/resultat får planeras för rensning vid separat godkänd cutover. [Förändringsspecifikation](change-001-model-library.md), [MCP-målkontrakt](interface-contract.md), AC-012–017. Nya krav är styrande målbild från A; v1-implementation fram till B–G. Ingen faktisk radering, kostnadsauktorisation eller liveacceptansdispens.
+
+**Implementationsstatus CHANGE-001G:** B–F verifierade per steg; G samlad teknisk acceptans pågår. V1 är historisk och stöds inte i v2-kandidaten. Krav FR-019–025/NFR-008 och separat liveacceptans kvar oförändrade.

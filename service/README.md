@@ -1,6 +1,10 @@
-# LEGO MCP service (DEV-005–006)
+# LEGO MCP service
 
-Development/test foundation and verified OAuth candidate. Do not deploy publicly before production hardening and live acceptance. No upload, download, queue tool, dispatcher or Modal.
+**Current candidate (CHANGE-001 v2; G technical acceptance pending):** private logical models and immutable versions, verified source upload/download, explicit versionId for rendering, owner-scoped job/artifact provenance, model-centric portal with previews, manual retention within quotas and reference-aware orphan GC. See [current MCP contract](../docs/interface-contract.md), [installation](../docs/installation.md), [operations](../docs/operations.md), and [v2 cutover plan](../docs/imp-001f-live-plan.md). Migration 009 fails closed on nonempty legacy data; explicit offline reset only after separate authorization and verified backup/restore. Do not deploy until the applicable technical/live gates and owner approvals pass.
+
+## Historical DEV-005–011 development record
+
+The sections below preserve historical verification and configuration evolution, not current setup instructions. V1 tools, automatic 30/90-day retention, legacy quota fields, old role/bootstrap and old deployment settings are superseded by the current v2 contract and installation/configuration guides. No production data or secrets in tests.
 
 Node 22.16.0, PostgreSQL 16 test database. Provision a separate database and a restricted LOGIN role named lego_runtime (no superuser, no BYPASSRLS, no CREATEROLE or CREATEDB, no membership of the migration role). Do not use shared Blender Workspace database. Set MIGRATION_DATABASE_URL to migration owner; DATABASE_URL and TEST_DATABASE_URL to runtime user; TEST_MIGRATION_DATABASE_URL to migration user in an isolated disposable test database. See CI workflow for disposable fixture provisioning. Never use live database for tests.
 
