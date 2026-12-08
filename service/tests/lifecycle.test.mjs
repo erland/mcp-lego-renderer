@@ -231,6 +231,42 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     assert.equal((await lifecycle.deleteArtifact(b.owner,protectedOld.id)).deleted,true);
     assert.deepEqual((await files.modelBytes(b.owner,b.id)).data,source);
   });
+  await t.test('E latest retained completed files are independent of newest-first bounded history',async()=>{
+    const a=await setup(),b=await setup();
+    const version=await files.uploadVersion(a.owner,{modelId:a.logicalModelId,text:source.toString()});
+    // Metadata-only test fixtures exercise SQL selection, not actual rendering.
+    // The real worker integration separately checks stored original bytes.
+    const addJob=async(versionId,status,time)=>{
+      const id=randomUUID();
+      await owned(admin,a.owner,c=>c.query("INSERT INTO lego.jobs(id,owner_id,version_id,source_sha256,kind,options,idempotency_key,request_sha256,status,phase,created_at) VALUES($1,$2,$3,$4,'render','{}',$1::text,$4,$5,'terminal',$6)",[id,a.owner,versionId,sha256(source),status,time]));
+      return id;
+    };
+    const addFile=async(jobId,name,media,stored,time,id=randomUUID())=>{
+      await owned(admin,a.owner,c=>c.query("INSERT INTO lego.artifacts(id,owner_id,job_id,file_name,media_type,bytes,sha256,provenance,stored,created_at) VALUES($1,$2,$3,$4,$5,1,$6,'{}',$7,$8)",[id,a.owner,jobId,name,media,sha256(Buffer.from('x')),stored,time]));
+      return id;
+    };
+    const t1='2026-01-01T00:00:00Z',t2='2026-01-02T00:00:00Z',t3='2026-01-03T00:00:00Z';
+    const old=await addJob(a.id,'completed',t1),newer=await addJob(a.id,'completed',t2),failed=await addJob(a.id,'failed',t3);
+    const original=await addFile(old,'model.png','image/png',true,t1);
+    const newerFile=await addFile(newer,'model.png','image/png',true,t2);
+    const pdf=await addFile(old,'instructions.pdf','application/pdf',true,t1);
+    await addFile(failed,'model.png','image/png',true,t3);
+    await addFile(newer,'bom.csv','text/csv',false,t2);
+    const other=await addJob(version.versionId,'completed',t3);
+    await addFile(other,'model.png','image/png',true,t3);
+    const first=await lifecycle.versionHistory(a.owner,a.logicalModelId,a.id,undefined,1);
+    assert.deepEqual(first.jobs.map(j=>j.id),[failed]);assert.equal(first.nextCursor,failed);
+    assert.deepEqual(new Set(first.latest.map(f=>f.id)),new Set([newerFile,pdf]));
+    const next=await lifecycle.versionHistory(a.owner,a.logicalModelId,a.id,first.nextCursor,1);
+    assert.deepEqual(next.jobs.map(j=>j.id),[newer]);assert.equal(next.jobs[0].artifacts.length,2);
+    assert.equal(next.jobs[0].artifacts.find(f=>f.fileName==='bom.csv').downloadPath,null);
+    assert.deepEqual(new Set(next.latest.map(f=>f.id)),new Set([newerFile,pdf]));
+    await assert.rejects(lifecycle.versionHistory(a.owner,a.logicalModelId,a.id,other),/NOT_FOUND/);
+    await assert.rejects(lifecycle.versionHistory(b.owner,a.logicalModelId,a.id),/NOT_FOUND/);
+    await owned(admin,a.owner,c=>c.query('DELETE FROM lego.artifacts WHERE owner_id=$1 AND id=$2',[a.owner,newerFile]));
+    const fallback=await lifecycle.versionHistory(a.owner,a.logicalModelId,a.id);
+    assert.deepEqual(new Set(fallback.latest.map(f=>f.id)),new Set([original,pdf]));
+  });
   await t.test('production claim excludes unbound legacy admission',async()=>{
     const a=await setup(),old=await repo.reserveJob(a.owner,{modelId:a.id,kind:'render',options:{views:['iso'],width:1000,height:800},idempotencyKey:'unbound'},release);
     const q=new DispatchQueue(dispatchDb,release,true);
