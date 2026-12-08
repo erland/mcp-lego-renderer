@@ -126,8 +126,20 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     assert.deepEqual(forbidden.data,(await tool(b,'lego_get_version_source',{versionId:randomUUID()})).data);
     const modelId=models[0].versionId;
     await admin.query('UPDATE lego.model_versions SET source_bytes=65537 WHERE owner_id=$1 AND id=$2',[a.owner,modelId]);
-    try{assert.equal((await tool(a,'lego_get_version_source',{versionId:modelId})).data.code,'RESOURCE_LIMIT');}
+    try{
+      assert.equal((await tool(a,'lego_get_version_source',{versionId:modelId})).data.code,'RESOURCE_LIMIT');
+      assert.equal((await http('/preview/version/'+modelId,{headers:{cookie:a.cookie}})).status,429);
+    }
     finally{await admin.query('UPDATE lego.model_versions SET source_bytes=$3 WHERE owner_id=$1 AND id=$2',[a.owner,modelId,source.length]);}
+    const preview='/preview/version/'+models[0].versionId;
+    const viewed=await http(preview,{headers:{cookie:a.cookie,accept:'text/html'}});
+    assert.equal(viewed.status,200);assert.match(viewed.headers['content-type'],/^text\/html/);
+    assert.ok(viewed.bytes.toString().includes('Download complete file'));
+    assert.equal((await http(preview,{headers:{cookie:b.cookie}})).status,404);
+    assert.equal((await http(preview,{headers:{authorization:'Bearer '+a.token}})).status,401);
+    assert.equal((await http(preview,{headers:{accept:'text/html'}})).headers.location,'/settings/login?download='+encodeURIComponent(preview));
+    assert.equal((await http(preview+'?resume=1',{headers:{accept:'text/html'}})).status,401);
+    assert.equal((await http(preview+'?token=bogus',{headers:{cookie:a.cookie}})).status,404);
     const first=await http(path,{headers:{accept:'text/html'}});
     assert.equal(first.status,303);assert.equal(first.headers.location,'/settings/login?download='+encodeURIComponent(path));
     assert.equal((await http(path+'?resume=1',{headers:{accept:'text/html'}})).status,401);
@@ -250,6 +262,26 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
       assert.equal(sha256(r.bytes),m.sha256);assert.match(r.headers['cache-control'],/no-store/);
       assert.equal((await http(path,{headers:{cookie:b.cookie}})).status,404);
       assert.equal((await http(path)).status,401);
+      const preview='/preview/artifact/'+m.id;
+      const view=await http(preview,{headers:{cookie:a.cookie,accept:'text/html'}});
+      assert.equal(view.status,200,m.fileName);
+      assert.match(view.headers['cache-control'],/no-store/);
+      assert.equal(view.headers['x-content-type-options'],'nosniff');
+      assert.match(view.headers['x-robots-tag'],/noindex/);
+      assert.equal(view.headers['referrer-policy'],'no-referrer');
+      assert.match(view.headers['content-security-policy'],/default-src 'none'/);
+      if(m.fileName==='model.png'||m.fileName==='instructions.pdf'){
+        assert.equal(view.headers['content-type'],m.mediaType);
+        assert.match(view.headers['content-disposition'],/^inline;/);
+        assert.deepEqual(view.bytes,artifacts.get(m.fileName));
+      }else{
+        assert.match(view.headers['content-type'],/^text\/html/);
+        assert.match(view.bytes.toString(),m.fileName==='bom.csv'?/<table class="preview-table">/:/<pre class="preview-text">/);
+        assert.match(view.bytes.toString(),/Download complete file/);
+      }
+      assert.equal((await http(preview,{headers:{cookie:b.cookie}})).status,404);
+      assert.equal((await http(preview,{headers:{authorization:'Bearer '+a.token}})).status,401);
+      assert.equal((await http(preview,{headers:{accept:'image/png'}})).status,401);
     }
     const pdfLink=signedPath((await signed(a,'artifact',pdf.id)).data);
     const modelLink=signedPath((await signed(a,'version',models[0].versionId)).data);
@@ -258,15 +290,18 @@ test('DEV-007 actual worker artifacts, PostgreSQL, OAuth bearer MCP and session 
     await chmod(p,0o600);await writeFile(p,bad);await chmod(p,0o400);
     assert.equal((await http('/download/artifact/'+pdf.id,{headers:{cookie:a.cookie}})).status,409);
     assert.equal((await http(pdfLink)).status,404);
+    assert.equal((await http('/preview/artifact/'+pdf.id,{headers:{cookie:a.cookie}})).status,409);
     const original=join(storage.root,a.owner,sha256(source));
     const altered=Buffer.from(source);altered[0]^=1;
     await chmod(original,0o600);await writeFile(original,altered);await chmod(original,0o400);
     assert.equal((await tool(a,'lego_get_version_source',{versionId:models[0].versionId})).data.code,'INTEGRITY_FAILED');
     assert.equal((await http(modelLink)).status,404);
+    assert.equal((await http('/preview/version/'+models[0].versionId,{headers:{cookie:a.cookie}})).status,409);
     const q=join(storage.root,a.owner,png.sha256);await unlink(q);await symlink(p,q);
     assert.equal((await tool(a,'lego_get_render_image',{artifactId:png.id})).data.code,'INTEGRITY_FAILED');
     assert.equal((await http('/download/artifact/'+png.id,{headers:{cookie:a.cookie}})).status,409);
     assert.equal((await http(pngLink)).status,404);
+    assert.equal((await http('/preview/artifact/'+png.id,{headers:{cookie:a.cookie}})).status,409);
   });
   await t.test('policy change invalidates links without resurrection on A -> B -> A',async()=>{
     const metas=await Promise.all(ids.map(id=>files.artifactInfo(a.owner,id)));

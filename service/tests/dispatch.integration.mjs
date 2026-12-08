@@ -222,6 +222,17 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.ok(detailHtml.includes('/download/artifact/'+secondStep.id));
   assert.ok(historicalHtml.includes('/download/artifact/'+pdf.id));
   assert.ok(!historicalHtml.includes('/download/artifact/'+secondStep.id));
+  assert.ok(historicalHtml.includes('src="/preview/artifact/'+firstModel.id+'"'));
+  assert.ok(!detailHtml.includes('src="/preview/artifact/'));
+  assert.ok(detailHtml.includes('/preview/artifact/'+secondStep.id));
+  assert.ok(!detailHtml.includes('/preview/artifact/'+firstModel.id));
+  assert.ok(!detailHtml.includes('/preview/artifact/'+pdf.id));
+  assert.match(historicalHtml,/Storage for this model and version/);
+  const library=await http('/portal',{headers:{cookie:who.cookie}});
+  assert.equal(library.status,200);assert.ok(!library.bytes.toString().includes('src="/preview/artifact/'+firstModel.id+'"'));
+  const picture=await http('/preview/artifact/'+firstModel.id,{headers:{cookie:who.cookie}});
+  assert.equal(picture.status,200);assert.equal(picture.headers['content-type'],'image/png');
+  assert.equal(sha256(picture.bytes),firstModel.sha256);
   assert.match(detailHtml,/<li data-file="instructions.pdf"><strong>Building instructions<\/strong><p class="hint">No available completed file/);
   assert.equal((await http('/portal/models/'+model.modelId+'?version='+second.data.versionId+'&historyCursor='+j.id,{headers:{cookie:who.cookie}})).status,404);
   assert.equal((await post('/portal/delete-artifact',{csrf,id:pdf.id,versionId:second.data.versionId,confirmDelete:'yes'},{cookie:who.cookie,origin})).status,404);
@@ -270,6 +281,8 @@ test('DEV-010 real MCP/portal, offline Docker render through simulated Modal SDK
   assert.equal(creates,2);
   assert.equal((await tool(who,'lego_delete_version',{versionId:model.versionId,confirmDelete:true})).data.deleted,true);
   assert.equal((await tool(who,'lego_get_version',{versionId:model.versionId})).data.code,'NOT_FOUND');
+  assert.equal((await http('/preview/artifact/'+firstModel.id,{headers:{cookie:who.cookie}})).status,404);
+  assert.equal((await http('/preview/version/'+model.versionId,{headers:{cookie:who.cookie}})).status,404);
   assert.equal((await tool(who,'lego_list_artifacts',{versionId:model.versionId})).data.code,'NOT_FOUND');
   assert.equal((await tool(who,'lego_list_artifacts',{jobId:j.id})).data.artifacts.length,0);
   assert.equal((await tool(who,'lego_list_artifacts',{versionId:second.data.versionId})).data.artifacts.length,2);
