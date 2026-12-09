@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002B
-in_progress: CHANGE-002B
+selected_step: CHANGE-002C
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -60,6 +60,7 @@ completed_steps:
 - IMP-003D
 - IMP-003E
 - CHANGE-002A
+- CHANGE-002B
 verification:
   planning_handoff:
     status: PASS
@@ -1497,8 +1498,32 @@ verification:
     rev1_png_hashes_verified: 56
     rev1_independent_pixel_review: PASS
     rev1_visual_review: PASS_FEASIBILITY_THIN_LINES_REQUIRE_PDF_REVIEW
-    next_revision: CHANGE-002B-REV3
-    rev3_status: IMPLEMENTED_PENDING_CI_AND_BORG_VISUAL_REVIEW
+    next_revision: null
+    rev3_status: COMPLETE
+    rev3_verified_head_sha: 7b52118e1704bcb9c965badb6745f54e72d2bae0
+    rev3_ci_run: 48395144409
+    rev3_production_job: 148629386763
+    rev3_service_job: 148629386222
+    rev3_artifact_id: 16330544385
+    rev3_source_sha256: 9bc1810fc47f209f05236dc14aeb92eba4ce9492158118de72fa554093f08df3
+    rev3_source_git_blob: f6d98d86bf40ec8063322ee0368a442f14d51b4b
+    rev3_source_bytes: 2455
+    rev3_source_integrity: PASS_ORIGINAL_LIBRARY_AND_CI
+    rev3_pdf_sha256: a64ef6bbd6d1d07c03fc5fec6307af072c205be7523487413492461e12866400
+    rev3_pdf_pages: 50
+    rev3_parts: 100
+    rev3_events: 47
+    rev3_render_hashes_verified: 63
+    rev3_embedded_model_images_verified: 47
+    rev3_marked_events: 42
+    rev3_all_new_events: 5
+    rev3_fallback_events: 0
+    rev3_unique_renders: 63
+    rev3_render_requests: 150
+    rev3_cold_seconds: 49.508
+    rev3_warm_seconds: 2.949
+    rev3_pdf_bytes: 2414118
+    rev3_visual_review: PASS_WITH_DOCUMENTED_OCCLUSION_LIMITATION
     rev3_evidence: docs/change-002b-rev3-regression.md
     rev3_prior_ci: 48392999514
     rev2_status: COMPLETE
@@ -1524,19 +1549,19 @@ verification:
     rev2_evidence: docs/change-002b-rev2-single-view.md
     previous_candidate_ci: 48377213147
     revision_evidence: docs/change-002b-rev1-edge-colour.md
-    status: IMPLEMENTED_PENDING_CI_AND_VISUAL_REVIEW
+    status: COMPLETE
     baseline_main: edab1a7c72937a9a03a8b6d49efd66317c31a3a7
     baseline_a_run: 48368293805
     baseline_main_ci: 48371859854
-    scope: actual new-part colours and neutral earlier parts with explicit orange fallback
+    scope: one original-colour assembly image per step page with native new-part magenta edges and explicit normal-image fallback
     prior_orange_ci: 48373063031
     prior_orange_ci_result: PASS_SUPERSEDED
-    neutral_colour_policy: prefer_light_grey_dark_for_light_additions
+    prior_neutral_colour_policy: SUPERSEDED_BY_REV2
     production_renderer_changed: true
     original_model_and_event_contract_unchanged: true
-    camera_policy: actual_colours_original_then_opposite_then_explicit_orange_fallback
+    camera_policy: prescribed_event_view_only
     resource_policy: mandatory_renders_first_optional_budget_fallback
-    evidence: docs/change-002b-placement-guides.md
+    evidence: docs/change-002b-rev3-regression.md
     live_release_authorized: false
     paid_retry_authorized: false
   imp003:
@@ -1605,10 +1630,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002B
-  reason: REV3 adds exact borg-100 offline regression and reconciled current-intent docs; full CI and actual PDF review pending. B remains IN_PROGRESS and existing live gates remain.
+  recommended: CHANGE-002C
+  reason: CHANGE-002B REV1-REV3 complete; full CI and borg-100 PDF review PASS with documented occlusion limitation. Merge PR 54 after green latest checks before C. Existing live gates remain.
 execution:
-  next_action: CHANGE-002B
+  next_action: CHANGE-002C
 steps:
   DEV-001:
     status: COMPLETE
@@ -1848,7 +1873,7 @@ steps:
     - CHANGE-001H
     - IMP-003E
   CHANGE-002B:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002A
   CHANGE-002C:

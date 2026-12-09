@@ -25,3 +25,5 @@ REV1 feasibility COMPLETE: faktisk produktions-LDView, full CI 48388943982, ått
 REV2 ersätter den dubbla guide-layouten och neutral/orange metoden med en originalfärgad modellbild med magenta kantmarkering. Tidigare guidebeskrivning och mätningar är historiska. Se [REV2](change-002b-rev2-single-view.md).
 
 REV2 COMPLETE: faktisk 14-sidig enkelbilds-PDF och stiljämförelse visuellt godkända på a38c502, CI 48391209433. Behåll magenta/EdgeThickness=2. Se [REV2 verifiering](change-002b-rev2-single-view.md). Historisk dubbelbildsimplementation ersatt; B IN_PROGRESS till REV3.
+
+REV3 och CHANGE-002B COMPLETE: verklig borg-100 PDF och full CI 48395144409 PASS, 42/42 partiella steg med markering och 0 fallback; dokumenterad partiell skymning i föreskriven vy. Se [slutverifiering](change-002b-rev3-regression.md). Nästa C efter merge; ingen release/deploy/Modal.
