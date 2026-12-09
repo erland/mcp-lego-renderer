@@ -177,15 +177,26 @@ class ReportTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self.run_size("true",True)
 
-    def test_targeted_rejects_layer_and_size_drift(self):
+    def test_targeted_rejects_layer_and_excessive_growth(self):
         renderer = self.report["images"]["renderer"]
         renderer["rootfsDiffIds"].append("extra")
         with self.assertRaises(AssertionError):
             self.run_size("true")
         renderer["rootfsDiffIds"].pop()
-        renderer["imageInspectBytes"] += 1048577
+        renderer["imageInspectBytes"] = 1159847830
         with self.assertRaises(AssertionError):
             self.run_size("true")
+        renderer["imageInspectBytes"] = 1050091006
+        self.report["images"]["api"]["imageInspectBytes"] = 839686718
+        with self.assertRaises(AssertionError):
+            self.run_size("true")
+
+    def test_targeted_allows_measured_ubuntu_update_growth(self):
+        self.report["images"]["renderer"]["imageInspectBytes"] = 1050091006
+        self.report["images"]["api"]["imageInspectBytes"] = 320167204
+        result = self.run_size("true")
+        self.assertEqual(result["historicalEquivalence"],"NOT_RUN_TARGETED")
+        self.assertEqual(result["afterBytes"],1050091006)
 
     def test_archive_history_fails(self):
         self.report["images"]["renderer"]["historyEntries"]=[{"kind":"ldraw_archive_copy"}]

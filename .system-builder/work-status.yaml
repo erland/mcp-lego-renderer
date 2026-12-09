@@ -1439,7 +1439,7 @@ verification:
     status: IN_PROGRESS
     evidence: docs/imp-003-build-simplification.md
     owner_decision: simplify_experimental_project
-    a_b: REPAIR_IMPLEMENTED_PENDING_CI
+    a_b: FUNCTIONAL_PASS_SIZE_GUARD_REPAIR_PENDING_CI
     a_b_candidate: 5e018e69ba668eab6b0fd4d941066d27ef4ac9d8
     a_b_successful_runs: [48355343803, 48355343956, 48355343786, 48355343844]
     a_b_failed_worker_run: 48355344166
@@ -1448,19 +1448,38 @@ verification:
     worker_units: PASS_13_PRIOR_CANDIDATE
     worker_cli: PASS_PRIOR_CANDIDATE
     archive_reference_blob: 14fd07c8089425e4c6c592a1c207b06f1c871087
-    c: IMPLEMENTED_PENDING_CI
+    c: PASS_PUBLISHED_SCAN_AND_OFFLINE_TESTS
     weekly_schedule_utc: '23 6 * * 1'
     weekly_target: latest_stable_published_manifest_or_explicit_tag
-    weekly_live_acceptance: PENDING
+    weekly_live_acceptance: PASS_READ_ONLY_V0_5_18
+    weekly_run: 48357722893
+    weekly_job: 148495455588
+    weekly_artifact: 16311996423
+    weekly_artifact_sha256: 86026c4bfa632e31c083e9aa1e6bcd9e35d13413d0201637de01e4d618d34734
+    published_release: v0.5.18
+    published_high: 7
+    published_critical: 0
+    published_npm_vulnerabilities: 0
+    published_security_status: REVIEW_REQUIRED
+    functional_worker_run: 48357722849
+    functional_worker_job: 148495455374
+    functional_worker_artifact: 16310563032
+    functional_worker_artifact_sha256: beada4a01b1b797d2585fbdaa6ee1b733a137801a8e7efb32a04c5195202751f
+    archive_equivalence: PASS
+    compose: PASS
+    candidate_glibc: 2.39-0ubuntu8.13
+    candidate_dbus: 1.14.10-4ubuntu4.2
+    candidate_full_scan: NOT_RUN_RELEASE_ONLY
+    size_guard_failure: historical_1_MiB_drift_after_current_apt_upgrade
     release_scan: ONE_EXACT_PUBLICATION_CANDIDATE
     weekly_findings: REPORT_AND_FAIL_SCHEDULED_OR_MANUAL
-    d: PENDING
+    d: IMPLEMENTED_PENDING_CI
     release_authorized: false
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
   recommended: IMP-003A
-  reason: Owner prioritizes IMP-003 before CHANGE-002; A/B reference checksum repair and C implemented, full regression and published-image scan acceptance pending. Existing live gates remain.
+  reason: Owner prioritizes IMP-003 before CHANGE-002; C published-image scan PASS; A/B functional tests PASS but historical size drift guard failed. D repairs obsolete byte-size equality, retains structural and historical size ceilings; full candidate CI pending. Existing live gates remain.
 execution:
   next_action: IMP-003A
 steps:
@@ -1730,6 +1749,6 @@ steps:
     dependencies:
     - IMP-003B
   IMP-003D:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-003C

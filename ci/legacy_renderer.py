@@ -9,7 +9,8 @@ import subprocess
 REPO = "erland/mcp-lego-renderer"
 REPO_ID = 1478863774
 # Exact existing regular files, never a directory, glob or extension rule.
-# Health probe is service-only; every actual service/build/security test runs.
+# Health probe is service-only; actual service/build tests still run.
+# Published-image scans and final release scans are separate (IMP-003C).
 ALLOW = frozenset({"README.md", "service/src/ops/health.ts"})
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 LIMIT = 512 * 1024
