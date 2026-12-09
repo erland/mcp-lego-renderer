@@ -1497,8 +1497,27 @@ verification:
     rev1_png_hashes_verified: 56
     rev1_independent_pixel_review: PASS
     rev1_visual_review: PASS_FEASIBILITY_THIN_LINES_REQUIRE_PDF_REVIEW
-    next_revision: CHANGE-002B-REV2
-    rev2_status: IMPLEMENTED_PENDING_CI_AND_PDF_VISUAL_REVIEW
+    next_revision: CHANGE-002B-REV3
+    rev2_status: COMPLETE
+    rev2_verified_head_sha: a38c502f903c7c1bcd39a4428bbdd3c8dec821aa
+    rev2_ci_run: 48391209433
+    rev2_production_job: 148615462877
+    rev2_service_job: 148615463714
+    rev2_artifact_id: 16328128093
+    rev2_pdf_sha256: 6a0e40717c4e177aab52dd7c5607c3c1a99c9dd35fa50e82261a984788a6b860
+    rev2_pdf_pages_reviewed: 14
+    rev2_render_hashes_verified: 22
+    rev2_style_hashes_verified: 4
+    rev2_pdf_visual_review: PASS
+    rev2_marker: '#FF00FF'
+    rev2_edge_thickness: 2
+    rev2_marked_events: 6
+    rev2_marked_pages: 7
+    rev2_unique_renders: 22
+    rev2_render_requests: 41
+    rev2_cold_seconds: 7.225
+    rev2_warm_seconds: 0.518
+    rev2_pdf_bytes: 1066322
     rev2_evidence: docs/change-002b-rev2-single-view.md
     previous_candidate_ci: 48377213147
     revision_evidence: docs/change-002b-rev1-edge-colour.md
@@ -1584,7 +1603,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002B
-  reason: REV2 single-view implementation pending real PDF, style evidence and CI. B remains IN_PROGRESS and existing live gates remain.
+  reason: REV2 COMPLETE on verified single-view candidate; next CHANGE-002B-REV3 final regression/reconciliation. B remains IN_PROGRESS and existing live gates remain.
 execution:
   next_action: CHANGE-002B
 steps:

@@ -23,3 +23,5 @@ Ny kandidat: enhetstest av exakt multiset inklusive coincident duplicate och rot
 REV1 feasibility COMPLETE: faktisk produktions-LDView, full CI 48388943982, åtta fall, 56 PNG-hashar, oberoende pixeljämförelser och faktisk visuell review PASS för teknisk möjlighet. REV2 ersätter dubbelbildens produktionslayout först i nästa steg; tunna linjer behöver PDF-granskning. Se [REV1-resultat](change-002b-rev1-edge-colour.md). B fortsatt IN_PROGRESS.
 
 REV2 ersätter den dubbla guide-layouten och neutral/orange metoden med en originalfärgad modellbild med magenta kantmarkering. Tidigare guidebeskrivning och mätningar är historiska. Se [REV2](change-002b-rev2-single-view.md).
+
+REV2 COMPLETE: faktisk 14-sidig enkelbilds-PDF och stiljämförelse visuellt godkända på a38c502, CI 48391209433. Behåll magenta/EdgeThickness=2. Se [REV2 verifiering](change-002b-rev2-single-view.md). Historisk dubbelbildsimplementation ersatt; B IN_PROGRESS till REV3.
