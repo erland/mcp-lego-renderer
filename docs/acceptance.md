@@ -40,3 +40,5 @@ AC-012–017 tillkommer, relevanta AC-001–011 behålls. Äldre livebevis gäll
 G-kandidatens sammanhängande tekniska acceptans AC-012–017 är verifierad i PR #50; revisionsbunden evidens finns i [change-001-model-library.md](change-001-model-library.md). V2-liveplanen i [imp-001f-live-plan.md](imp-001f-live-plan.md) ersätter den historiska v1-körplanen; ingen livegate godkänns enbart av G.
 
 AC-017 H-tillägg: verklig PostgreSQL/Compose med uttrycklig LEGO_ALLOW_LEGACY_RESET=1, default-refusal, exakt prefix, felaktig flagga, aktiva/osäkra jobb, andra anslutningar, enable-flaggor, atomisk rollback vid sent DDL-fel, auth/settings/Modal och gamla checksums bevarade, orphan-GC, upprepad deploy med flaggan kvar bevarar ny v2-fixture. Ingen live-reset i CI.
+
+DEV-013C teknisk liveevidens: [dev-013c-live-acceptance.md](dev-013c-live-acceptance.md). AC-010 delvis verifierad: riktig builder-MPD, actual PNG och A4-PDF, Studio-jämförelse kvar. För CHANGE-002 gäller dessutom presentationskriterierna i [planen](change-002-instruction-quality.md), utan ändring av tidigare AC.

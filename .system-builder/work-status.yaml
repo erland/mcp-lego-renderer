@@ -1405,6 +1405,27 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  dev013c_live:
+    status: PASS_TECHNICAL_SCOPE
+    evidence: docs/dev-013c-live-acceptance.md
+    builder_release: v1.3.0
+    parts: 100
+    expanded_steps: 47
+    pdf_pages: 50
+    pdf_integrity_and_steps: PASS
+    paid_jobs_completed: 2
+    json_content: PENDING
+    studio_ac010: PENDING
+    deployed_image_digest: NOT_VERIFIED
+    production_readiness: BLOCKED
+    paid_retry_authorized: false
+  change002_plan:
+    status: PENDING_CI
+    evidence: docs/change-002-instruction-quality.md
+    scope: presentation only
+    next_implementation_step: CHANGE-002A
+    live_release_authorized: false
+    paid_retry_authorized: false
 next:
   recommended: IMP-001F
   reason: CHANGE-001H technical acceptance complete on verified PR 51 candidate. After green completion checks and merge, prepare new release and resume F2/G0 with explicit owner opt-in for legacy reset. Offline/backup/provider checks and live acceptance remain. No automatic release/deploy/compute.
@@ -1643,3 +1664,23 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-001G
+  CHANGE-002A:
+    status: PENDING
+    dependencies:
+    - CHANGE-001H
+  CHANGE-002B:
+    status: PENDING
+    dependencies:
+    - CHANGE-002A
+  CHANGE-002C:
+    status: PENDING
+    dependencies:
+    - CHANGE-002B
+  CHANGE-002D:
+    status: PENDING
+    dependencies:
+    - CHANGE-002C
+  CHANGE-002E:
+    status: PENDING
+    dependencies:
+    - CHANGE-002D

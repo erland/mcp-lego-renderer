@@ -151,3 +151,6 @@ C genomförs i två verifierbara delsteg, utan mellanrelease:
 
 ## Efter MVP (separata beslut)
 Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi-view/GLB. LEGO Modellbyggarens interna byggplan och MPD STEP-export utvecklas i dess eget repo. Inga nya tjänster innan faktisk nytta eller blockerare.
+
+## CHANGE-002 – Bygginstruktionernas kvalitet
+Teknisk DEV-013C liveevidens dokumenterad separat. [Plan A–E](change-002-instruction-quality.md) för presentationsförbättring: A baslinje och kontrakt, B framhävning/sikt, C gruppering, D layout/inventory, E regression. Ingen ändring av original/manifest/expanderade steg. Plan pending CI. IMP-001F/DEV-012 kvar som ordinarie prioritet; inga sänkta livegates. Vid ägarens val av PDF-spåret är A nästa separata steg.
