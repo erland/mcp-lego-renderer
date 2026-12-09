@@ -1,3 +1,9 @@
+# Historiskt tredjepartsunderlag
+
+Ägarbeslut 2026-12-09: förenkla experimentprojektet. IMP-003A/B ersätter den datumlåsta snapshotreparationen och avvecklar den specialbyggda automatiska källkods-/licensgrinden. Faktiska tredjepartslicenser, notices i distribuerade komponenter och tidigare publicerade källassets bevaras; ägaren måste manuellt säkerställa tillämpliga distributionsvillkor inklusive motsvarande källåtkomst innan publik release. Ingen ny release eller deploy i denna PR.
+
+Följande är historisk evidens för äldre releaser; tidigare automatiska source-/license-grindar är inte längre aktiva krav.
+
 # Third-party distribution gate
 
 Images contain unmodified official LDraw library with contributor headers and original archive documentation (CC BY 2.0/4.0 and CC0 as identified per part), LDView 4.7 with its distribution licenses, Ubuntu/Debian and Node dependencies. Do not remove copyright notices. Sources: https://www.ldraw.org/docs-main/licenses/legal-info.html ; https://github.com/tcobbs/ldview/tree/v4.7 ; https://github.com/nodejs/node ; https://snapshot.ubuntu.com/ubuntu/20261130T000000Z/ ; https://hub.docker.com/_/node .
@@ -52,3 +58,6 @@ CI 47055774401 on fc01281 reached the public source gate after actual worker, Co
 
 ## Gällande korrigering efter v0.5.3 (2026-12-06)
 Release 47556819927 stoppades före GHCR-inloggning av HTTP 403 vid anonym REST API-kontroll av äldre källrelease. Ta bort teknisk historisk releasekoppling, inte mottagarens källrätt. Lokalt incheckad source-access-baseline.json och source-access-review.md, faktisk aktuell dependency/notice/scan-evidens och versionsbundna länkar utgör tekniskt underlag. Historiska publicerade källassets bevaras för täckta binärer som dokumenterad kompletterande källåtkomst; ingen automatisk kontroll eller hämtning av äldre assets. Ägarens granskning av faktisk fortsatt källåtkomst krävs före publicering och under distribution; ingen ny juridisk bedömning om att enbart upstream-länkar räcker. Läs endast aktuell release via autentiserad GH API; kontrollera public repo, aktuella assets/hash/size och anonym HEAD. Ingen sourceinsamling, nya secrets, taggflytt, publicering eller deploy i reparationen.
+
+## CHANGE-002 säkerhetsreparation 2026-12-09
+Se [verifierings- och reparationsunderlag](../docs/change-002-security-repair.md). Kandidatens nya signerade snapshot och explicita glibc/dbus-pinnar väntar på faktisk bygg-/scan-/källinventering. Tidigare godkända source-fingerprints gäller endast den tidigare dependency-basen; bevara grinden tills ny evidens granskats. Ingen ny release.

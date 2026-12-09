@@ -2,7 +2,7 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: IMP-001F
+selected_step: CHANGE-002A
 in_progress: null
 completed_steps:
 - DEV-001
@@ -54,6 +54,11 @@ completed_steps:
 - CHANGE-001F
 - CHANGE-001G
 - CHANGE-001H
+- IMP-003A
+- IMP-003B
+- IMP-003C
+- IMP-003D
+- IMP-003E
 verification:
   planning_handoff:
     status: PASS
@@ -1405,11 +1410,107 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
     evidence: docs/change-001-model-library.md
+  dev013c_live:
+    status: PASS_TECHNICAL_SCOPE
+    evidence: docs/dev-013c-live-acceptance.md
+    builder_release: v1.3.0
+    parts: 100
+    expanded_steps: 47
+    pdf_pages: 50
+    pdf_integrity_and_steps: PASS
+    paid_jobs_completed: 2
+    json_content: PENDING
+    studio_ac010: PENDING
+    deployed_image_digest: NOT_VERIFIED
+    production_readiness: BLOCKED
+    paid_retry_authorized: false
+  change002_plan:
+    status: COMPLETE_TECHNICAL_PLAN
+    verified_run: 48364855220
+    repair: CHANGE-002-SECURITY-REPAIR-01
+    repair_status: SUPERSEDED_BY_IMP_003_AB
+    failed_worker_run: 48234862917
+    failed_worker_job: 148266932333
+    failed_worker_artifact: 16280067963
+    failed_scan_high: 7
+    failed_scan_critical: 0
+    superseded_snapshot_candidate: 20261209T000000Z
+    repair_evidence: docs/change-002-security-repair.md
+    evidence: docs/change-002-instruction-quality.md
+    scope: presentation only
+    next_implementation_step: CHANGE-002A
+    live_release_authorized: false
+    paid_retry_authorized: false
+  imp003:
+    status: COMPLETE
+    evidence: docs/imp-003-build-simplification.md
+    owner_decision: simplify_experimental_project
+    a_b: PASS_VERIFIED_PRE_E
+    a_b_candidate: 5e018e69ba668eab6b0fd4d941066d27ef4ac9d8
+    a_b_successful_runs: [48355343803, 48355343956, 48355343786, 48355343844]
+    a_b_failed_worker_run: 48355344166
+    a_b_failed_worker_job: 148486880272
+    a_b_failure: stale_reference_dockerfile_blob_after_apt_provenance_change
+    worker_units: PASS_13_PRIOR_CANDIDATE
+    worker_cli: PASS_PRIOR_CANDIDATE
+    archive_reference_blob: 14fd07c8089425e4c6c592a1c207b06f1c871087
+    c: PASS_PUBLISHED_SCAN_AND_OFFLINE_TESTS
+    weekly_schedule_utc: '23 6 * * 1'
+    weekly_target: latest_stable_published_manifest_or_explicit_tag
+    weekly_live_acceptance: PASS_READ_ONLY_V0_5_18
+    weekly_run: 48357722893
+    weekly_job: 148495455588
+    weekly_artifact: 16311996423
+    weekly_artifact_sha256: 86026c4bfa632e31c083e9aa1e6bcd9e35d13413d0201637de01e4d618d34734
+    published_release: v0.5.18
+    published_high: 7
+    published_critical: 0
+    published_npm_vulnerabilities: 0
+    published_security_status: REVIEW_REQUIRED
+    functional_worker_run: 48357722849
+    functional_worker_job: 148495455374
+    functional_worker_artifact: 16310563032
+    functional_worker_artifact_sha256: beada4a01b1b797d2585fbdaa6ee1b733a137801a8e7efb32a04c5195202751f
+    archive_equivalence: PASS
+    compose: PASS
+    candidate_glibc: 2.39-0ubuntu8.13
+    candidate_dbus: 1.14.10-4ubuntu4.2
+    candidate_full_scan: NOT_RUN_WEEKLY_PUBLISHED_ONLY
+    size_guard_failure: historical_1_MiB_drift_after_current_apt_upgrade
+    release_scan: REMOVED_OWNER_DECISION_IMP_003E
+    weekly_findings: REPORT_AND_FAIL_SCHEDULED_OR_MANUAL
+    d: PASS_VERIFIED_PRE_E
+    abcd_verified_head: 3b5f2501137d40fb04d48602c5b042868e0241c5
+    abcd_verified_merge: 66b872387d672b2a04127c5ef55df596c1b0c471
+    abcd_verified_runs: [48359741391, 48359741526, 48359741633, 48359741396, 48359741602, 48359741464]
+    e: PASS
+    e_verified_head: 24fe7aafc59d4fb220d938439401197dbd9bcef9
+    e_verified_merge: 4665c3ba90543a2f35abd6934a7e46f7f0dec98c
+    e_verified_tree: be0fa4f2615db5695db3e45b1fc41a9f84743d43
+    e_ci_run: 48364855220
+    e_ci_production_job: 148520950083
+    e_ci_service_job: 148520950482
+    e_ci_wall_clock_seconds: 263
+    e_production_artifact: 16312973458
+    e_production_artifact_sha256: 4221f17d6e1d8d2a6fe4f4d249002c1a5f6b745f3d0c0e599733baabd6c0bccf
+    e_service_artifact: 16315286054
+    e_service_artifact_sha256: be4a7ba144179640bf1906f6986228e3839cf9985ea7099c80ed86c66c12067a
+    e_artifact_digest_source: GITHUB_ACTIONS_REPORTED
+    e_release_publication: NOT_RUN
+    e_weekly_live_scan: PRIOR_C_VERIFIED_FINAL_SCHEDULE_NOT_RUN
+    e_policy: THREE_WORKFLOWS_NO_SIZE_OR_RELEASE_SCAN_GATE
+    e_release_contract: 4
+    e_release_image_builds: ONE_PER_ROLE
+    e_weekly_schedule: SCHEDULE_OR_MANUAL_ONLY
+    e_branch_protection: NOT_VERIFIABLE_API_403
+    release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
 next:
-  recommended: IMP-001F
-  reason: CHANGE-001H technical acceptance complete on verified PR 51 candidate. After green completion checks and merge, prepare new release and resume F2/G0 with explicit owner opt-in for legacy reset. Offline/backup/provider checks and live acceptance remain. No automatic release/deploy/compute.
+  recommended: CHANGE-002A
+  reason: IMP-003A-E technically complete. Merge PR 52 before next implementation step; release/deploy only after owner decision. Existing live gates remain.
 execution:
-  next_action: IMP-001F
+  next_action: CHANGE-002A
 steps:
   DEV-001:
     status: COMPLETE
@@ -1643,3 +1744,45 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-001G
+  CHANGE-002A:
+    status: PENDING
+    dependencies:
+    - CHANGE-001H
+    - IMP-003E
+  CHANGE-002B:
+    status: PENDING
+    dependencies:
+    - CHANGE-002A
+  CHANGE-002C:
+    status: PENDING
+    dependencies:
+    - CHANGE-002B
+  CHANGE-002D:
+    status: PENDING
+    dependencies:
+    - CHANGE-002C
+  CHANGE-002E:
+    status: PENDING
+    dependencies:
+    - CHANGE-002D
+  IMP-003A:
+    status: COMPLETE
+    dependencies:
+    - CHANGE-001H
+  IMP-003B:
+    status: COMPLETE
+    dependencies:
+    - IMP-003A
+  IMP-003C:
+    status: COMPLETE
+    dependencies:
+    - IMP-003B
+  IMP-003D:
+    status: COMPLETE
+    dependencies:
+    - IMP-003C
+
+  IMP-003E:
+    status: COMPLETE
+    dependencies:
+    - IMP-003D

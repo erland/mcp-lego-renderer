@@ -1,6 +1,6 @@
 # Worker image (DEV-004)
 
-Use CI workflow dev004-worker.yml as reproducible build recipe. APT dependency image must be built first from the verified package metadata. Worker image uses that base and verifies both locked source files during offline build.
+Use `.github/workflows/ci.yml` and the shared `deploy/build-renderer.sh` / `deploy/test-production.sh` as the build and test recipe. APT dependency image must be built first from the verified package metadata. Worker image uses that base and verifies both locked source files during offline build.
 
 Example (trusted controller, input directory contains model.mpd, output parent writable by UID 10001):
 ```sh

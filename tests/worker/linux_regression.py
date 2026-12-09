@@ -9,8 +9,8 @@ import sys
 
 out=Path(sys.argv[1]).resolve();out.mkdir(parents=True,exist_ok=True)
 root=Path(__file__).resolve().parents[2]
-image=sys.argv[2] if len(sys.argv)==3 else "lego-worker:dev004"
-assert len(sys.argv) in (2,3) and image in ("lego-worker:dev004","lego-worker-reference:imp001e")
+image="lego-worker:dev004"
+assert len(sys.argv)==2
 source=root/"pdf-poc/fixtures/instructions.mpd"
 jobs=[]
 def run(name,cmd,src=source,opts=(),code=None):

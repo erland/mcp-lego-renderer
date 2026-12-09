@@ -1,7 +1,0 @@
-**
-!renderer/
-!renderer/**
-!poc/
-!poc/inputs/
-!poc/inputs/ldview-qt5_4.7-ubuntu-24.04.amd64.deb
-!poc/inputs/complete.zip

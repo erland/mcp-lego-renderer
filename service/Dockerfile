@@ -13,11 +13,9 @@ COPY service/migrations ./migrations
 FROM ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS runtime
 USER root
 COPY poc/inputs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && \
-    printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/20261130T000000Z\nSuites: noble noble-updates noble-security noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nCheck-Valid-Until: no\n' > /etc/apt/sources.list.d/snapshot.sources && \
-    printf 'Acquire::Retries "5";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-render-retries && \
+RUN printf 'Acquire::Retries "5";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-render-retries && \
     printf '%s\n' '#!/bin/sh' 'set -eu' 'attempt=1' 'while ! "$@"; do' '  [ "$attempt" -lt 3 ] || exit 1' '  sleep "$((attempt * 15))"' '  attempt=$((attempt + 1))' 'done' > /usr/local/bin/retry-apt && chmod 755 /usr/local/bin/retry-apt && \
-    retry-apt apt-get -o APT::Update::Error-Mode=any update && \
+    retry-apt apt-get -o APT::Update::Error-Mode=any update && DEBIAN_FRONTEND=noninteractive retry-apt apt-get upgrade -y --no-install-recommends && \
     DEBIAN_FRONTEND=noninteractive retry-apt apt-get install -y --no-install-recommends ca-certificates libatomic1 libstdc++6 python3 python3-venv && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb && \
     useradd --uid 10001 --create-home renderer
@@ -64,8 +62,8 @@ COPY --from=build /build/package.json /srv/lego/package.json
 COPY --from=build /build/migrations /srv/lego/migrations
 COPY service/modal_controller.py /srv/lego/modal_controller.py
 COPY service/modal-requirements.txt /srv/lego/modal-requirements.txt
-# Match Blender Workspace's pinned SDK. Ubuntu packages use the existing signed snapshot.
-RUN python3 -m venv /opt/modal && /opt/modal/bin/pip install --no-cache-dir --only-binary=:all: --report /srv/lego/modal-install-report.json -r /srv/lego/modal-requirements.txt && \
+# Match Blender Workspace's pinned SDK. Ubuntu packages use the ordinary signed Ubuntu archives.
+RUN python3 -m venv /opt/modal && /opt/modal/bin/pip install --no-cache-dir --only-binary=:all: -r /srv/lego/modal-requirements.txt && \
     /opt/modal/bin/pip check && /opt/modal/bin/python -c "import modal; from importlib.metadata import version; assert version('modal') == '1.4.1'"
 RUN printf '%s\n' "$RELEASE_REVISION" | grep -Eq '^[a-f0-9]{40}$' && printf '%s\n' "$RELEASE_REVISION" > /srv/lego/revision
 WORKDIR /srv/lego

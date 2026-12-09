@@ -11,7 +11,7 @@ const reference=z.object({tag:z.string(),digest:z.string()});
 const manifest=z.object({
   version:z.string(),revision,releaseScope:z.literal('public-images'),
   platform:z.literal('linux/amd64'),images:z.object({api:reference,dispatcher:reference,renderer:reference}),
-  rendererSourceSha256:hex,ldrawSha256:hex,securityReportSha256:hex,publicSourceIndexSha256:hex
+  rendererSourceSha256:hex,ldrawSha256:hex
 });
 export function parseRelease(raw:unknown,version:string,builtRevision:string):Release{
   const m=manifest.parse(raw);
