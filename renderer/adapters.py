@@ -81,23 +81,26 @@ def instructions(model: Validated, backend, path, max_pages=400):
     W,H=A4
     # Render mandatory content first. Optional guides must never consume the
     # render budget needed by the actual-colour views or the parts inventory.
-    cover=backend.render(model.parts)
-    panels=[]
+    planned=[]
     for e in events:
         groups={}
         for a in e.added:
             k=(a.name,a.color,a.parts);groups[k]=groups.get(k,0)+1
         groups=list(groups.items())
         chunks=[groups[i:i+3] for i in range(0,len(groups),3)]
+        planned.append((e,chunks))
+    # Reject an oversized page plan before doing any renderer work.
+    if 1+sum(len(chunks) for _,chunks in planned)+(len(model.bom)+5)//6>max_pages:
+        raise ModelError('RESOURCE_LIMIT','PDF page budget')
+    cover=backend.render(model.parts)
+    panels=[]
+    for e,chunks in planned:
         assembly=backend.render(e.cumulative,e.view)
         icons=[[(name,col,qty,backend.render(parts, size=PDF_RENDER_SIZE))
                 for (name,col,parts),qty in chunk] for chunk in chunks]
         panels.append((e,assembly,icons))
     inventory=[(col,name,qty,backend.render((Ref(name,col),),size=PDF_RENDER_SIZE))
                for (col,name),qty in model.bom]
-    # At most the existing PDF page budget, before optional render work.
-    if 1+sum(len(chunks) for _,_,chunks in panels)+(len(inventory)+5)//6>max_pages:
-        raise ModelError('RESOURCE_LIMIT','PDF page budget')
     previous={}
     guides=[]
     exhausted=False

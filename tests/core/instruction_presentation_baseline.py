@@ -4,6 +4,7 @@ Only synthetic fixtures; real installed production LDView and ReportLab.
 Timing and byte metrics are observations, never release thresholds.
 """
 from collections import Counter
+from dataclasses import replace
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -53,10 +54,14 @@ class MeasuredLDView(LDView):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.requests = 0
+        self.guide_requests = []
 
-    def render(self, *args, **kwargs):
+    def render(self, parts, *args, **kwargs):
         self.requests += 1
-        return super().render(*args, **kwargs)
+        parts = tuple(parts)
+        if any(p.color in (25,71) for p in parts):
+            self.guide_requests.append((parts, tuple(args[0] if args else kwargs.get("view",DEFAULT_VIEW))))
+        return super().render(parts, *args, **kwargs)
 
 def command(*args):
     return subprocess.check_output(args, text=True)
@@ -141,6 +146,27 @@ def main(out):
     assert cold["pages"]==14 and cold["sha256"]==digest(pdf)
     assert 0<unique<=backend.max_images and unique<=requests
     assert backend.cache_bytes<=backend.max_cache_bytes
+    # Independently identify newly placed refs in the literal fixture, whose
+    # cumulative arrays append in file order. Verify actual renderer requests:
+    # full geometry and transforms preserved, only presentation colours differ.
+    partial=[(e,n) for e,n in zip(model.events,[3,4,1,1,1,1,1,1,6,1]) if n<len(e.cumulative)]
+    guide_requests=list(backend.guide_requests)
+    i=0
+    camera_choices=[]
+    for e,n in partial:
+        neutral=tuple(replace(p,color=71) for p in e.cumulative)
+        orange=tuple(replace(p,color=71 if j<len(e.cumulative)-n else 25)
+                     for j,p in enumerate(e.cumulative))
+        assert guide_requests[i:i+2]==[(neutral,e.view),(orange,e.view)]
+        i+=2
+        alternate=False
+        if guide_requests[i:i+1] and guide_requests[i][0]==neutral and guide_requests[i][1]!=e.view:
+            view=guide_requests[i][1]
+            assert guide_requests[i:i+2]==[(neutral,view),(orange,view)]
+            i+=2
+            alternate=True
+        camera_choices.append("opposite" if alternate else "same")
+    assert i==len(guide_requests)
     # Same backend, identical inputs: observe actual cache hits and byte stability.
     start=monotonic()
     warm=instructions(model,backend,out/"warm.pdf")
@@ -183,6 +209,7 @@ def main(out):
         "pdf_pages":cold["pages"],"pdf_sha256":cold["sha256"],"pdf_bytes":pdf.stat().st_size,
         "pdf_image_placements":placements,
         "placement_guides":7,
+        "partial_event_camera_choices":camera_choices,
         "baseline_a":{"pdf_pages":14,"unique_renders":17,"requests":35,"pdf_bytes":925757},
         "cold":{"seconds":round(cold_seconds,3),"requests":requests,
                 "unique_renders":unique,"cache_hits":requests-unique,

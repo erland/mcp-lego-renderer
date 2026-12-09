@@ -41,6 +41,7 @@ class AdapterTest(unittest.TestCase):
             model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
             with self.assertRaisesRegex(ModelError,'RESOURCE_LIMIT'): instructions(model,backend,p/'test.pdf',max_pages=1)
             self.assertFalse((p/'test.pdf').exists())
+            self.assertEqual(backend.calls,0)
     def test_optional_budget_does_not_discard_mandatory_pdf(self):
         class BudgetBackend(FakeBackend):
             library=Library(Path('/dummy'),frozenset(),frozenset({25,71}))
