@@ -36,3 +36,5 @@ REV3 och B COMPLETE på 7b52118/CI 48395144409: exakt borg-100, 50 A4-sidor, 47 
 Ägarbeslut CHANGE-002B-CLEANUP före C: separera historisk visuell evidens från löpande automatiserad verifiering. Se [CI-förenkling](change-002b-cleanup.md). B:s godkända funktionalitet oförändrad; C väntar på cleanup CI.
 
 CHANGE-002B-CLEANUP COMPLETE på 52433bc/CI 48401685908. Faktiska artefakter jämförda; -76,4% storlek, -14,3% observerad tid i produktionsverifieringssteg, PDF-sidinnehåll oförändrat och fulla regressioner PASS. Se [slutverifiering](change-002b-cleanup.md). C nästa efter merge av PR #55.
+
+CHANGE-002C: exact recursive grouping of equivalent local sequences (not name-only), retained parent installation events, explicit total copies and group ID on each subassembly icon. [Implementation and acceptance](change-002c-grouping.md). Actual CI and visual PDF review pending.

@@ -15,7 +15,7 @@ Ta emot redan konstruerade LEGO-modeller (LDraw), förvalta ett privat versionsh
 | FR-002 | Must | Kontrollera format, referenser, cykler, resursgränser och saknade delar före körning; originalbytes bevaras med SHA-256. |
 | FR-003 | Must | Rendera faktisk modellgeometri i PNG med isometrisk vy; ytterligare standardvyer vid behov. |
 | FR-004 | Must | Tolka befintlig STEP/ROTSTEP och delmodeller; redovisa antal steg och stegvisa deltillskott. |
-| FR-005 | Must | Generera PDF med omslag, byggsteg, delillustrationer per steg och komplett dellista från befintlig byggsekvens. En modellbild per stegsida med bevarade originalfärger och avvikande synliga kantlinjer på nytillkomna fysiska delar när möjligt; normal originalbild med tydlig förklaring om markering inte kan användas. |
+| FR-005 | Must | Generera PDF med omslag, byggsteg, delillustrationer per steg och komplett dellista från befintlig byggsekvens. En modellbild per stegsida med bevarade originalfärger och avvikande synliga kantlinjer på nytillkomna fysiska delar när möjligt; normal originalbild med tydlig förklaring om markering inte kan användas. Exakt likvärdiga delmodellsekvenser får visas gemensamt med totalt byggantal, instruktioner per exemplar och entydiga monteringsreferenser; samtliga ursprungliga instanser och fysiska kvantiteter bevaras. |
 | FR-006 | Must | Returnera verifierad liten PNG som MCP image-content, samt ägarskyddad nedladdningsväg för PNG/PDF/CSV/original. |
 | FR-007 | Must | Autentisera via Google-baserat OAuth enligt verifierat referensmönster; intern utvecklingsauth får aldrig exponeras publikt. |
 | FR-008 | Must | Använd personliga Modal-konton med kryptering och separat autentiserad inställningssida; inga nycklar i MCP. |

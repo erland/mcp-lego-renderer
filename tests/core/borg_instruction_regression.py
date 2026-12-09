@@ -102,6 +102,10 @@ def main(out):
             assert all(p.color==(15 if p.name=="3031.dat" else col) for p in event.cumulative)
         previous[event.instance]=event.cumulative
     assert events[-1].cumulative==model.parts
+    # Independent coverage: tower 3 reuses 2, tower 4 reuses 1.
+    presented=[(e,row) for e,row in zip(events,oracle) if row[0] not in (3,4)]
+    assert len(presented)==31
+    assert sum(2 if row[0] in (1,2) else 1 for _,row in presented)==47
 
     backend=MeasuredLDView(lib,out/"renders")
     pdf=out/"instructions.pdf"
@@ -110,32 +114,32 @@ def main(out):
     cold_seconds=monotonic()-start
     requests=backend.requests
     unique=len(backend.records)
-    assert cold["pages"]==50 and cold["sha256"]==digest(pdf)
+    assert cold["pages"]==34 and cold["sha256"]==digest(pdf)
     assert unique<=backend.max_images and backend.cache_bytes<=backend.max_cache_bytes
     marks=list(backend.mark_requests)
-    assert len(marks)==42, "all partial events must be attempted without budget or rendering failure"
-    assert backend.requests<=1+47+sum(len(row[-1]) for row in oracle)+len(BOM)+42
+    assert len(marks)==28, "all partial events must be attempted without budget or rendering failure"
+    assert backend.requests<=1+31+sum(len(row[-1]) for _,row in presented)+len(BOM)+28
 
     # Check actual PDF layout, not merely returned page count.
-    info=command("pdfinfo","-f","1","-l","50",str(pdf))
-    assert re.search(r"^Pages:\s+50$",info,re.M)
+    info=command("pdfinfo","-f","1","-l","34",str(pdf))
+    assert re.search(r"^Pages:\s+34$",info,re.M)
     sizes=re.findall(r"^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts",info,re.M)
-    assert len(sizes)==50 and all(abs(float(w)-595.276)<0.1 and abs(float(h)-841.89)<0.1 for w,h in sizes)
+    assert len(sizes)==34 and all(abs(float(w)-595.276)<0.1 and abs(float(h)-841.89)<0.1 for w,h in sizes)
     txt=command("pdftotext","-layout",str(pdf),"-")
     pages=[p for p in txt.split("\f") if p.strip()]
-    assert len(pages)==50 and "100 physical parts | 47 steps" in pages[0]
+    assert len(pages)==34 and "100 physical parts | 47 steps" in pages[0]
     counts=Counter()
     for line in command("pdfimages","-list",str(pdf)).splitlines():
         fields=line.split()
         if len(fields)>2 and fields[0].isdigit() and fields[2]=="image":
             counts[int(fields[0])]+=1
-    assert counts[1]==1 and counts[49]==6 and counts[50]==1
+    assert counts[1]==1 and counts[33]==6 and counts[34]==1
     def names(p):
         return re.findall(r"\b[a-z0-9][a-z0-9_.-]*\.(?:dat|ldr|mpd)\b",p)
     def labels(p):
-        return [(int(q),kind) for q,kind in re.findall(r"(\d+)x\s*\|\s*(colour \d+|subassembly)",p)]
+        return [(int(q),kind) for q,kind in re.findall(r"(\d+)x\s*\|\s*(colour \d+|subassembly \d+)",p)]
     inventory=[]
-    for page in (49,50):
+    for page in (33,34):
         text=pages[page-1]
         assert "Parts inventory" in text and "100 physical parts" in text
         ns,ls=names(text),labels(text)
@@ -146,12 +150,14 @@ def main(out):
     rows=[]
     mark_index=0
     selected=[]
-    for page,(event,(i,step,total,n,groups)) in enumerate(zip(events,oracle),2):
+    for page,(event,(i,step,total,n,groups)) in enumerate(presented,2):
         text=pages[page-1]
         title=(f"Subassembly {i}" if i else "Main model")+f" - step {step}"
         assert title in text and f"1/1 | {total} cumulative physical parts" in text
         assert names(text)==[g[0] for g in groups]
-        assert labels(text)==[(g[1],g[2]) for g in groups]
+        expected_labels=[(name,qty,kind if kind!='subassembly' else f'subassembly { {3:1,4:2,5:2,6:1}[step]}') for name,qty,kind in groups]
+        assert labels(text)==[(g[1],g[2]) for g in expected_labels],(page,text)
+        assert ('Build 2 copies total; per copy' in text)==bool(i)
         assert counts[page]==len(groups)+1 and "Placement guide" not in text
         original=backend.cache[sha256(snapshot(event.cumulative)+repr((event.view,PDF_RENDER_SIZE)).encode()).hexdigest()]
         pixels=0
@@ -197,9 +203,10 @@ def main(out):
     (out/"instructions.txt").write_text(txt)
     report={"status":"AUTOMATED_PASS","source_sha256":SOURCE_SHA,
             "parts":100,"events":47,"bom":[[c,n,q] for (c,n),q in sorted(BOM.items())],
-            "pdf_pages":50,"pdf_sha256":digest(pdf),"pdf_bytes":pdf.stat().st_size,
-            "pdf_image_placements":[counts[i] for i in range(1,51)],
-            "embedded_model_images_verified":47,"marker":MARKER,"edge_thickness":EDGE_THICKNESS,
+            "pdf_pages":34,"pdf_sha256":digest(pdf),"pdf_bytes":pdf.stat().st_size,
+            "pdf_image_placements":[counts[i] for i in range(1,35)],
+            "embedded_model_images_verified":31,"presented_events":31,"covered_events":47,
+            "groups":{"1":[1,4],"2":[2,3]},"marker":MARKER,"edge_thickness":EDGE_THICKNESS,
             "marked_steps":sum(r["marker_pixels"]>0 for r in rows),
             "all_new_steps":sum(r["label"]=="All shown parts are new" for r in rows),
             "fallback_steps":[r for r in rows if r["label"].startswith("New-part marking")],
@@ -207,7 +214,7 @@ def main(out):
             "warm":{"seconds":round(warm_seconds,3),"requests":requests,"unique_renders":0,"identical_pdf":True},
             "steps":rows,"renders":backend.records}
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("BORG_REV3 "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
+    print("BORG_CHANGE_002C "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
 
 if __name__=="__main__":
     main(Path(sys.argv[1]).resolve())

@@ -12,6 +12,8 @@ from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
 from .presentation import (highlighted_view, colour_definitions, marked_snapshot,
                            MARKER, MARKERS, EDGE_THICKNESS)
 
+from .grouping import group_subassemblies
+
 PDF_RENDER_SIZE = (1000, 800)
 
 class LDView:
@@ -100,11 +102,12 @@ def instructions(model: Validated, backend, path, max_pages=400):
     W,H=A4
     # Render mandatory content first. Optional guides must never consume the
     # render budget needed by the actual-colour views or the parts inventory.
+    shown,instance_ids,totals,mounts=group_subassemblies(events)
     planned=[]
-    for e in events:
+    for e in shown:
         groups={}
-        for a in e.added:
-            k=(a.name,a.color,a.parts);groups[k]=groups.get(k,0)+1
+        for a,group_id in zip(e.added,mounts[e.instance,e.number]):
+            k=(a.name,a.color,a.parts,group_id);groups[k]=groups.get(k,0)+1
         groups=list(groups.items())
         chunks=[groups[i:i+3] for i in range(0,len(groups),3)]
         planned.append((e,chunks))
@@ -115,8 +118,8 @@ def instructions(model: Validated, backend, path, max_pages=400):
     panels=[]
     for e,chunks in planned:
         assembly=backend.render(e.cumulative,e.view)
-        icons=[[(name,col,qty,backend.render(parts, size=PDF_RENDER_SIZE))
-                for (name,col,parts),qty in chunk] for chunk in chunks]
+        icons=[[(name,col,qty,group_id,backend.render(parts, size=PDF_RENDER_SIZE))
+                for (name,col,parts,group_id),qty in chunk] for chunk in chunks]
         panels.append((e,assembly,icons))
     inventory=[(col,name,qty,backend.render((Ref(name,col),),size=PDF_RENDER_SIZE))
                for (col,name),qty in model.bom]
@@ -166,15 +169,17 @@ def instructions(model: Validated, backend, path, max_pages=400):
                 txt(x,y,remaining[:n],9); remaining=remaining[n:]; y-=12
         page('Building instructions',f'{len(model.parts)} physical parts | {len(events)} steps')
         image(cover,45,100,W-90,H-250);c.showPage()
-        instance_ids={key:i+1 for i,key in enumerate(dict.fromkeys(e.instance for e in events if e.instance))}
         for (e,assembly,chunks),(selected,view_label) in zip(panels,views):
             for k,chunk in enumerate(chunks,1):
                 context='Main model' if not e.instance else 'Subassembly '+str(instance_ids[e.instance])
-                page(context+' - step '+str(e.number),f'Add parts | {k}/{len(chunks)} | {len(e.cumulative)} cumulative physical parts')
-                for j,(name,col,qty,icon) in enumerate(chunk):
+                sub=f'Add parts | {k}/{len(chunks)} | {len(e.cumulative)} cumulative physical parts'
+                if e.instance and totals[instance_ids[e.instance]]>1:
+                    sub+=f' | Build {totals[instance_ids[e.instance]]} copies total; per copy'
+                page(context+' - step '+str(e.number),sub)
+                for j,(name,col,qty,group_id,icon) in enumerate(chunk):
                     x=36+j*174
                     image(icon,x,H-243,150,125)
-                    kind = 'subassembly' if name.endswith(('.ldr','.mpd')) else f'colour {col}'
+                    kind = f'subassembly {group_id}' if group_id is not None else f'colour {col}'
                     txt(x,H-257,f'{qty}x  |  {kind}',11,True);label(name,x,H-271)
                 txt(45,64,view_label,10,True)
                 image(selected,45,84,W-90,H-459)

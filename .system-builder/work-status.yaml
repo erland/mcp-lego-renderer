@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-002C
-in_progress: null
+in_progress: CHANGE-002C
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1600,6 +1600,17 @@ verification:
     evidence: docs/change-002b-cleanup.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change002c:
+    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    baseline_head_sha: f390aa77accefb5d56380e04cebb24461910924b
+    baseline_ci: 48401685908
+    baseline_borg_pages: 50
+    expected_borg_pages: 34
+    baseline_small_pages: 14
+    expected_small_pages: 12
+    evidence: docs/change-002c-grouping.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1667,7 +1678,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002C
-  reason: CHANGE-002B-CLEANUP complete; CI PASS, artifact reduction 76.4%, unchanged PDF page pixels and regression results. Merge PR 55 after green latest checks before C. Existing live gates remain.
+  reason: CHANGE-002C presentation-only grouping implemented; full CI and actual PDF review pending. Existing live gates remain.
 execution:
   next_action: CHANGE-002C
 steps:
@@ -1917,7 +1928,7 @@ steps:
     dependencies:
     - CHANGE-002B
   CHANGE-002C:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-002B-CLEANUP
   CHANGE-002D:
