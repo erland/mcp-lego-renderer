@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: IMP-003E
-in_progress: IMP-003E
+selected_step: CHANGE-002A
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -58,6 +58,7 @@ completed_steps:
 - IMP-003B
 - IMP-003C
 - IMP-003D
+- IMP-003E
 verification:
   planning_handoff:
     status: PASS
@@ -1424,7 +1425,8 @@ verification:
     production_readiness: BLOCKED
     paid_retry_authorized: false
   change002_plan:
-    status: PENDING_CI
+    status: COMPLETE_TECHNICAL_PLAN
+    verified_run: 48364855220
     repair: CHANGE-002-SECURITY-REPAIR-01
     repair_status: SUPERSEDED_BY_IMP_003_AB
     failed_worker_run: 48234862917
@@ -1440,7 +1442,7 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   imp003:
-    status: IN_PROGRESS
+    status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
     owner_decision: simplify_experimental_project
     a_b: PASS_VERIFIED_PRE_E
@@ -1481,7 +1483,21 @@ verification:
     abcd_verified_head: 3b5f2501137d40fb04d48602c5b042868e0241c5
     abcd_verified_merge: 66b872387d672b2a04127c5ef55df596c1b0c471
     abcd_verified_runs: [48359741391, 48359741526, 48359741633, 48359741396, 48359741602, 48359741464]
-    e: IMPLEMENTED_PENDING_CI
+    e: PASS
+    e_verified_head: 24fe7aafc59d4fb220d938439401197dbd9bcef9
+    e_verified_merge: 4665c3ba90543a2f35abd6934a7e46f7f0dec98c
+    e_verified_tree: be0fa4f2615db5695db3e45b1fc41a9f84743d43
+    e_ci_run: 48364855220
+    e_ci_production_job: 148520950083
+    e_ci_service_job: 148520950482
+    e_ci_wall_clock_seconds: 263
+    e_production_artifact: 16312973458
+    e_production_artifact_sha256: 4221f17d6e1d8d2a6fe4f4d249002c1a5f6b745f3d0c0e599733baabd6c0bccf
+    e_service_artifact: 16315286054
+    e_service_artifact_sha256: be4a7ba144179640bf1906f6986228e3839cf9985ea7099c80ed86c66c12067a
+    e_artifact_digest_source: GITHUB_ACTIONS_REPORTED
+    e_release_publication: NOT_RUN
+    e_weekly_live_scan: PRIOR_C_VERIFIED_FINAL_SCHEDULE_NOT_RUN
     e_policy: THREE_WORKFLOWS_NO_SIZE_OR_RELEASE_SCAN_GATE
     e_release_contract: 4
     e_release_image_builds: ONE_PER_ROLE
@@ -1491,10 +1507,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: IMP-003E
-  reason: A-D verified full CI on pre-E candidate. Owner requested final simplification; E implemented pending consolidated CI, then CHANGE-002A. Existing live gates remain.
+  recommended: CHANGE-002A
+  reason: IMP-003A-E technically complete. Merge PR 52 before next implementation step; release/deploy only after owner decision. Existing live gates remain.
 execution:
-  next_action: IMP-003E
+  next_action: CHANGE-002A
 steps:
   DEV-001:
     status: COMPLETE
@@ -1766,7 +1782,7 @@ steps:
     dependencies:
     - IMP-003C
 
-IMP-003E:
-    status: IN_PROGRESS
+  IMP-003E:
+    status: COMPLETE
     dependencies:
     - IMP-003D

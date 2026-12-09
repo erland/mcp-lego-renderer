@@ -15,3 +15,6 @@ Källrevision 01acd40503845fdde98a3c7422885d73a9422054: renderer/adapters.py ins
 
 ## Done-kriterier
 Korrekt steg- och instanstäckning utan semantisk ändring, läsliga A4-sidor utan klippning, tydligt var nya delar ska placeras, ingen felaktig sammanslagning av olika färger/geometri/ROTSTEP, korrekt inventory, bibehållen deterministic output och alla budget-/säkerhetsgrindar. Använd actual artifacts och redovisa osäkerheter. Inget krav på fysisk byggbarhet eller full Studio-paritet. A–E planerade; ingen implementation i detta dokumentationssteg.
+
+## Planacceptans 2026-12-09
+Planen är tekniskt godkänd inom PR #52 efter IMP-003A–E och konsoliderad CI 48364855220. Inga presentationsförbättringar har implementerats ännu. CHANGE-002A är nästa utvecklingssteg efter merge. Tidigare livegrindar kvar. Sårbarhetsskanning sker separat veckovis/manuellt enligt IMP-003E; funktionella säkerhets- och integritetstester kvar.
