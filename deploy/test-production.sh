@@ -11,6 +11,10 @@ docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHON
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/core:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/linux_regression.py /out 2>&1 | tee worker/output/core/integration.log
 test -s worker/output/core/report.json
 test -s worker/output/core/instructions.pdf
+# CHANGE-002A: real presentation characterization using the same production image.
+mkdir -p worker/output/instruction-presentation
+docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/instruction-presentation:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/instruction_presentation_baseline.py /out 2>&1 | tee worker/output/instruction-presentation/integration.log
+test -s worker/output/instruction-presentation/report.json
 python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
 test -s worker/output/cli/report.json
 # Real worker outputs are used by transfer and dispatch integration tests.

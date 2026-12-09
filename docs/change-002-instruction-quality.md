@@ -18,3 +18,6 @@ Korrekt steg- och instanstäckning utan semantisk ändring, läsliga A4-sidor ut
 
 ## Planacceptans 2026-12-09
 Planen är tekniskt godkänd inom PR #52 efter IMP-003A–E och konsoliderad CI 48364855220. Inga presentationsförbättringar har implementerats ännu. CHANGE-002A är nästa utvecklingssteg efter merge. Tidigare livegrindar kvar. Sårbarhetsskanning sker separat veckovis/manuellt enligt IMP-003E; funktionella säkerhets- och integritetstester kvar.
+
+## CHANGE-002A – genomförande
+Se [baslinje och presentationskontrakt](change-002a-presentation-baseline.md). Syntetisk fixture och verklig Linux-karakterisering i befintligt production-jobb, inga nya workflows eller produktionsändringar. Faktiska mätresultat och visuell granskning återstår före COMPLETE.

@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-002A
-in_progress: null
+in_progress: CHANGE-002A
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1441,6 +1441,20 @@ verification:
     next_implementation_step: CHANGE-002A
     live_release_authorized: false
     paid_retry_authorized: false
+  change002a:
+    status: IMPLEMENTED_PENDING_CI_AND_VISUAL_REVIEW
+    baseline_main: ba6b2ff7a3dbd56406acd2579983aa1c585c68d7
+    baseline_main_ci: 48367215997
+    fixture: tests/core/instruction-presentation.mpd
+    test: tests/core/instruction_presentation_baseline.py
+    expected_parts: 14
+    expected_events: 10
+    expected_bom_groups: 9
+    expected_baseline_pdf_pages: 14
+    evidence: docs/change-002a-presentation-baseline.md
+    production_code_unchanged: true
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1508,7 +1522,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002A
-  reason: IMP-003A-E technically complete. Merge PR 52 before next implementation step; release/deploy only after owner decision. Existing live gates remain.
+  reason: PR 52 merged; synthetic presentation characterization and internal contract implemented. Actual Linux evidence and visual review pending. No presentation production code change.
 execution:
   next_action: CHANGE-002A
 steps:
@@ -1745,7 +1759,7 @@ steps:
     dependencies:
     - CHANGE-001G
   CHANGE-002A:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-001H
     - IMP-003E
