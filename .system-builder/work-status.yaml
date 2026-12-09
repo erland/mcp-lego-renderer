@@ -1487,6 +1487,9 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002b:
+    revision: REV1_EXPERIMENT_PENDING_CI_AND_VISUAL_REVIEW
+    previous_candidate_ci: 48377213147
+    revision_evidence: docs/change-002b-rev1-edge-colour.md
     status: IMPLEMENTED_PENDING_CI_AND_VISUAL_REVIEW
     baseline_main: edab1a7c72937a9a03a8b6d49efd66317c31a3a7
     baseline_a_run: 48368293805
@@ -1569,7 +1572,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002B
-  reason: PR 53 merged; CHANGE-002B placement guides implemented pending real Linux and visual acceptance. Existing live gates remain.
+  reason: Owner requests single-view edge highlighting; REV1 experiment pending real production CI and visual review. Existing live gates remain.
 execution:
   next_action: CHANGE-002B
 steps:

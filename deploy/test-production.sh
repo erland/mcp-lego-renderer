@@ -15,6 +15,11 @@ test -s worker/output/core/instructions.pdf
 mkdir -p worker/output/instruction-presentation
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/instruction-presentation:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/instruction_presentation_baseline.py /out 2>&1 | tee worker/output/instruction-presentation/integration.log
 test -s worker/output/instruction-presentation/report.json
+# CHANGE-002B-REV1: feasibility only; no production renderer changes.
+mkdir -p worker/output/edge-colour-rev1
+docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/edge-colour-rev1:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/edge_colour_rev1.py /out 2>&1 | tee worker/output/edge-colour-rev1/integration.log
+test -s worker/output/edge-colour-rev1/report.json
+test -s worker/output/edge-colour-rev1/comparison.png
 python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
 test -s worker/output/cli/report.json
 # Real worker outputs are used by transfer and dispatch integration tests.

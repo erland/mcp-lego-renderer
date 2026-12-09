@@ -169,3 +169,5 @@ E tekniskt COMPLETE: konsoliderad CI 48364855220, service och production PASS p�
 CHANGE-002A: [baslinje och presentationskontrakt](change-002a-presentation-baseline.md) COMPLETE efter full CI 48368293805 och faktisk PDF/PNG-integritet samt visuell review av samtliga 14 sidor. 14 delar, 10 events, 17 unika renders, kall 5.166 s / varm 0.353 s. B n채sta efter merge av PR #53; ingen B-implementation 채nnu.
 
 CHANGE-002B: [placeringsguider](change-002b-placement-guides.md) reviderade till riktiga nya f채rger och gr책 tidigare delar, orange endast reserv. Ny verklig CI och visuell review 책terst책r. CHANGE-002C v채ntar.
+
+CHANGE-002B-REV1 (owner decision): test custom LDraw EDGE on new physical refs in the existing production LDView image; preserve VALUE and all material attributes, compare actual PNGs with and without edges. Existing PDF stays unchanged until feasibility and visual acceptance. See [REV1 experiment](change-002b-rev1-edge-colour.md). REV2 implementation and REV3 regression only after REV1 review; no release/deploy/Modal.
