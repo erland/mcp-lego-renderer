@@ -34,3 +34,5 @@ REV3: original DEV-013C borg-100 builder export reused as a regression fixture w
 REV3 och B COMPLETE på 7b52118/CI 48395144409: exakt borg-100, 50 A4-sidor, 47 inbäddade modellbilder pixelverifierade, 42 markerade events/0 fallback, visuell review PASS med dokumenterad siktbegränsning. Se [slutverifiering](change-002b-rev3-regression.md). C nästa efter merge; befintliga livegrindar kvar.
 
 Ägarbeslut CHANGE-002B-CLEANUP före C: separera historisk visuell evidens från löpande automatiserad verifiering. Se [CI-förenkling](change-002b-cleanup.md). B:s godkända funktionalitet oförändrad; C väntar på cleanup CI.
+
+CHANGE-002B-CLEANUP COMPLETE på 52433bc/CI 48401685908. Faktiska artefakter jämförda; -76,4% storlek, -14,3% observerad tid i produktionsverifieringssteg, PDF-sidinnehåll oförändrat och fulla regressioner PASS. Se [slutverifiering](change-002b-cleanup.md). C nästa efter merge av PR #55.

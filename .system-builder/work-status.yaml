@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002B-CLEANUP
-in_progress: CHANGE-002B-CLEANUP
+selected_step: CHANGE-002C
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -61,6 +61,7 @@ completed_steps:
 - IMP-003E
 - CHANGE-002A
 - CHANGE-002B
+- CHANGE-002B-CLEANUP
 verification:
   planning_handoff:
     status: PASS
@@ -1565,7 +1566,34 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002b_cleanup:
-    status: IMPLEMENTED_PENDING_CI
+    status: COMPLETE
+    verified_head_sha: 52433bc1baeec723a87c9d7b38b3a15de5dd4d67
+    ci_run: 48401685908
+    production_job: 148652826576
+    service_job: 148652827091
+    production_artifact_id: 16334150803
+    comparison_main_run: 48400809375
+    comparison_main_artifact_id: 16334456005
+    comparison_main_artifact_bytes: 20768987
+    production_artifact_bytes: 4899381
+    production_artifact_reduction_pct: 76.41
+    baseline_production_test_seconds: 265.886
+    production_test_seconds: 227.945
+    production_test_reduction_pct: 14.27
+    baseline_production_log_seconds: 324.886
+    production_log_seconds: 283.480
+    pdf_byte_identical: 4
+    pdf_page_pixel_and_text_identical: 7
+    png_byte_identical: 16
+    pdf_cross_job_byte_determinism: NOT_GUARANTEED_REPORTLAB_IMAGE_OBJECT_NAMES
+    small_borg_render_records_identical: 85
+    borg_embedded_model_images_verified: 47
+    borg_marked_events: 42
+    borg_fallback_events: 0
+    selected_style_material_cases: 3
+    selected_style_material_renders: 6
+    artifact_crc: PASS
+    cli_manifest_hashes: PASS
     baseline_head_sha: 62b5e528ed67cd2cd08da843021935bfecde33e5
     baseline_ci: 48395144409
     baseline_artifact_bytes: 20769110
@@ -1638,10 +1666,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002B-CLEANUP
-  reason: Owner requests removal of one-off visual experiments before C; CI and measurement pending. Existing live gates remain.
+  recommended: CHANGE-002C
+  reason: CHANGE-002B-CLEANUP complete; CI PASS, artifact reduction 76.4%, unchanged PDF page pixels and regression results. Merge PR 55 after green latest checks before C. Existing live gates remain.
 execution:
-  next_action: CHANGE-002B-CLEANUP
+  next_action: CHANGE-002C
 steps:
   DEV-001:
     status: COMPLETE
@@ -1885,7 +1913,7 @@ steps:
     dependencies:
     - CHANGE-002A
   CHANGE-002B-CLEANUP:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002B
   CHANGE-002C:
