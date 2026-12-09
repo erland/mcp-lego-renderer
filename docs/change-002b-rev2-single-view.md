@@ -32,3 +32,5 @@ Alla fyra stilbilder visuellt jämförda och exakta markeringspixelantal oberoen
 | PDF bytes | 925757 | 1159684 | 1066322 |
 
 REV2 vs tidigare dubbelbild: 12% färre unika renderingar, 12.8% färre anrop, 9.4% lägre observerad kall tid, 5.3% lägre varm tid, 8.1% mindre PDF. Enstaka CI-observationer, inte statistisk benchmark. Internt original för robust fallback bevaras; ej A:s renderantal. Kall cache 876492 bytes, varm 41 cacheträffar och 0 nya renders, identisk PDF. Inga nya beroenden eller ändrade resursgränser. REV2 godkänd inom avgränsad offlinefixture; B fortsatt IN_PROGRESS till REV3. Nästa: slutlig regression/reconciliation för B, inklusive praktisk läsbarhet/markeringsbegränsning på mer representativa modeller om befintliga offlinefixtures tillåter det, och status/kontrakt. Ingen release, deploy, Modal eller merge; DEV-012/IMP-001F/AC-010 kvar. Detta är dokumentations-/statuscommit, produktionskod oförändrad.
+
+REV3 adds larger exact borg-100 regression (no new renderer logic), retaining chosen magenta/EdgeThickness=2. See [REV3](change-002b-rev3-regression.md). REV2 evidence remains bound to a38c502.

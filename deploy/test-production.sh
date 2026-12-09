@@ -20,6 +20,11 @@ mkdir -p worker/output/edge-colour-rev1
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/edge-colour-rev1:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/edge_colour_rev1.py /out 2>&1 | tee worker/output/edge-colour-rev1/integration.log
 test -s worker/output/edge-colour-rev1/report.json
 test -s worker/output/edge-colour-rev1/comparison.png
+# CHANGE-002B-REV3: exact DEV-013C builder export, same offline production image.
+mkdir -p worker/output/borg-regression
+docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/borg-regression:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/borg_instruction_regression.py /out 2>&1 | tee worker/output/borg-regression/integration.log
+test -s worker/output/borg-regression/report.json
+test -s worker/output/borg-regression/instructions.pdf
 python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
 test -s worker/output/cli/report.json
 # Real worker outputs are used by transfer and dispatch integration tests.

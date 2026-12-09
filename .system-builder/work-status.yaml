@@ -1498,6 +1498,9 @@ verification:
     rev1_independent_pixel_review: PASS
     rev1_visual_review: PASS_FEASIBILITY_THIN_LINES_REQUIRE_PDF_REVIEW
     next_revision: CHANGE-002B-REV3
+    rev3_status: IMPLEMENTED_PENDING_CI_AND_BORG_VISUAL_REVIEW
+    rev3_evidence: docs/change-002b-rev3-regression.md
+    rev3_prior_ci: 48392999514
     rev2_status: COMPLETE
     rev2_verified_head_sha: a38c502f903c7c1bcd39a4428bbdd3c8dec821aa
     rev2_ci_run: 48391209433
@@ -1603,7 +1606,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002B
-  reason: REV2 COMPLETE on verified single-view candidate; next CHANGE-002B-REV3 final regression/reconciliation. B remains IN_PROGRESS and existing live gates remain.
+  reason: REV3 adds exact borg-100 offline regression and reconciled current-intent docs; full CI and actual PDF review pending. B remains IN_PROGRESS and existing live gates remain.
 execution:
   next_action: CHANGE-002B
 steps:

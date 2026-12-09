@@ -28,3 +28,5 @@ Se [placeringsguider](change-002b-placement-guides.md). Ägarrevidering: nya del
 Ägarbeslut REV2: ersätt dubbla modellbilder med en enda stor originalfärgad modellbild med markerade kanter på nya fysiska delar. Normal vy vid utebliven markering; samma ROTSTEP, oförändrade steg/BOM/ikoner. Se [REV2](change-002b-rev2-single-view.md). Tidigare neutral/orange metod ersätts. B fortsatt IN_PROGRESS.
 
 REV2 COMPLETE med faktisk CI 48391209433, PDF/PNG-hashar och visuell review av 14 sidor; magenta/EdgeThickness=2 vald. Se [verifierat resultat](change-002b-rev2-single-view.md). REV3 avslutar B:s regression och dokumentationsavstämning före C; befintliga livegrindar kvar.
+
+REV3: original DEV-013C borg-100 builder export reused as a regression fixture with exact source SHA-256 gate, real offline production PDF/PNG, independent step/BOM/image-placement checks and visible-response/fallback accounting. No further production implementation. See [REV3](change-002b-rev3-regression.md). B IN_PROGRESS pending CI and review.
