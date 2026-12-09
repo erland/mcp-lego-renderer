@@ -50,8 +50,6 @@ fi
 exit 2
 SH
 chmod 700 "$work/bin/docker"
-bash deploy/publish-images.sh --preflight
-test "$(grep -c '^push ' "$FAKE_LOG" || true)" = 0
 bash deploy/publish-images.sh
 python3 - "$out/release-manifest.json" <<'PY'
 import json,sys
@@ -64,6 +62,7 @@ assert all("@sha256:" in x["digest"] for x in m["images"].values())
 assert all(x["tag"].endswith(":"+m["version"]) for x in m["images"].values())
 PY
 test "$(grep -c '^push ' "$FAKE_LOG")" = 3
+test "$(grep -c '^tag sha256:' "$FAKE_LOG")" = 3
 for mode in existing denied mismatch; do
   : > "$FAKE_LOG"
   if FAKE_MODE="$mode" bash deploy/publish-images.sh; then exit 1; fi

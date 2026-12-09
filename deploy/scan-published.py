@@ -157,11 +157,9 @@ def scan_published(requested=""):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", default=os.environ.get("SECURITY_RELEASE_TAG", ""))
-    parser.add_argument("--report-only", action="store_true",
-                        help="Acceptance test: findings reported, scanner errors still fail")
     args = parser.parse_args()
     count = scan_published(args.tag)
-    if count and not args.report_only:
+    if count:
         raise SystemExit("Published release contains HIGH/CRITICAL findings; review required")
 
 

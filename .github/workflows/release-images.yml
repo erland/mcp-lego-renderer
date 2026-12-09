@@ -138,10 +138,6 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - name: Verify that all three version tags are unused
-        env:
-          RELEASE_PROJECT_ROOT: ${{ github.workspace }}/source
-        run: bash release-control/deploy/publish-images.sh --preflight
       - name: Publish versioned images and verify remote digests
         env:
           RELEASE_PROJECT_ROOT: ${{ github.workspace }}/source

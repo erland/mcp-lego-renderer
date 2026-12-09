@@ -17,6 +17,7 @@ assert json.load(open(sys.argv[1]))["status"]=="PASS"
 PY
 declare -A local_image=([api]=lego-api:dev011 [dispatcher]=lego-dispatch:dev011 [renderer]=lego-worker:dev004)
 # Refuse to publish a different local image than the one tested.
+declare -A tested_id
 test -s "$out/tested-images.tsv"
 test "$(wc -l < "$out/tested-images.tsv")" = 3
 for role in api dispatcher renderer; do
@@ -24,6 +25,7 @@ for role in api dispatcher renderer; do
   actual="$(docker image inspect "$local_name" --format '{{.Id}}')"
   [[ "$actual" =~ ^sha256:[a-f0-9]{64}$ ]]
   grep -Fxq "$(printf '%s\t%s' "$local_name" "$actual")" "$out/tested-images.tsv" || { echo "Untested image: $role" >&2; exit 1; }
+  tested_id[$role]="$actual"
 done
 # Check all version tags before writing production data. Existing release tags cannot be overwritten.
 # Unknown package/manifest is expected for a first publication; other registry errors fail closed.
@@ -36,15 +38,11 @@ for role in api dispatcher renderer; do
     echo "Could not establish that release tag is unused: $role" >&2; exit 1;
   }
 done
-if [[ "${1:-}" = --preflight ]]; then
-  echo 'All image IDs tested; version tags unused'
-  exit 0
-fi
 [[ "$#" = 0 ]]
 : > "$out/release-images.tsv"
 for role in api dispatcher renderer; do
   image="$repo-$role:$tag"
-  docker tag "${local_image[$role]}" "$image"
+  docker tag "${tested_id[$role]}" "$image"
   docker push "$image" | tee "$out/push-$role.log"
   digest="$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$out/push-$role.log" | tail -1)"
   [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
@@ -52,7 +50,7 @@ for role in api dispatcher renderer; do
   # both by version tag and by the immutable returned digest.
   for ref in "$image" "$repo-$role@$digest"; do
     docker manifest inspect --verbose "$ref" > "$out/remote-$role.json"
-    python3 - "$out/remote-$role.json" "$digest" "$(docker image inspect "${local_image[$role]}" --format '{{.Id}}')" <<'PY'
+    python3 - "$out/remote-$role.json" "$digest" "${tested_id[$role]}" <<'PY'
 import json,sys
 m=json.load(open(sys.argv[1]))
 assert m["Descriptor"]["digest"]==sys.argv[2], "Registry digest mismatch"
