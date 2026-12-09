@@ -1498,6 +1498,8 @@ verification:
     rev1_independent_pixel_review: PASS
     rev1_visual_review: PASS_FEASIBILITY_THIN_LINES_REQUIRE_PDF_REVIEW
     next_revision: CHANGE-002B-REV2
+    rev2_status: IMPLEMENTED_PENDING_CI_AND_PDF_VISUAL_REVIEW
+    rev2_evidence: docs/change-002b-rev2-single-view.md
     previous_candidate_ci: 48377213147
     revision_evidence: docs/change-002b-rev1-edge-colour.md
     status: IMPLEMENTED_PENDING_CI_AND_VISUAL_REVIEW
@@ -1582,7 +1584,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002B
-  reason: REV1 feasibility COMPLETE on verified candidate; next CHANGE-002B-REV2 single-view implementation. B remains IN_PROGRESS and existing live gates remain.
+  reason: REV2 single-view implementation pending real PDF, style evidence and CI. B remains IN_PROGRESS and existing live gates remain.
 execution:
   next_action: CHANGE-002B
 steps:

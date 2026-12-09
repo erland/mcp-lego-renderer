@@ -1,4 +1,4 @@
-"""CHANGE-002B: verify real PDF placement guides against the A baseline.
+"""CHANGE-002B-REV2: verify single-view PDF and actual edge styles.
 
 Only synthetic fixtures; real installed production LDView and ReportLab.
 Timing and byte metrics are observations, never release thresholds.
@@ -17,6 +17,7 @@ from time import monotonic
 from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, euler, snapshot
+from renderer.presentation import marker_response, MARKER, EDGE_THICKNESS
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,14 +55,18 @@ class MeasuredLDView(LDView):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.requests = 0
-        self.guide_requests = []
+        self.mark_requests = []
 
     def render(self, parts, *args, **kwargs):
         self.requests += 1
         parts = tuple(parts)
-        if any(p.color in (25,71,72) for p in parts):
-            self.guide_requests.append((parts, tuple(args[0] if args else kwargs.get("view",DEFAULT_VIEW))))
         return super().render(parts, *args, **kwargs)
+
+    def render_marked(self,parts,indices,view,*args,**kwargs):
+        self.requests += 1
+        result = super().render_marked(parts,indices,view,*args,**kwargs)
+        self.mark_requests.append((tuple(parts),tuple(indices),tuple(view),result))
+        return result
 
 def command(*args):
     return subprocess.check_output(args, text=True)
@@ -94,17 +99,10 @@ def validate_pdf(path):
         assert title in p and f"{chunk} | {cumulative} cumulative physical parts" in p, (page,p)
         assert names(p)==[g[0] for g in groups], (page,names(p),groups)
         assert labels(p)==[(g[1],g[2]) for g in groups], (page,labels(p),groups)
-        # First local steps are all-new. The others in this synthetic
-        # fixture must produce a visible actual schematic guide.
         all_new=page in (2,5,7,9)
-        assert counts[page]==len(groups)+(1 if all_new else 2), (page,counts)
-        if all_new:
-            assert "All shown parts are new" in p
-        else:
-            assert all(s in p for s in ("Actual colours","Placement guide","New parts: actual colours",
-                                        "Earlier parts: grey tint","Earlier parts are greyed")), (page,p)
-            assert "orange marker only" not in p
-            assert "Same view" in p or "Opposite view" in p
+        assert counts[page]==len(groups)+1, (page,counts)
+        assert ("All shown parts are new" if all_new else "New parts: magenta edges") in p, (page,p)
+        assert "Placement guide" not in p and "Earlier parts are greyed" not in p
     rows = []
     for page,expected in [(13,6),(14,3)]:
         p=pages[page-1]
@@ -147,30 +145,16 @@ def main(out):
     assert cold["pages"]==14 and cold["sha256"]==digest(pdf)
     assert 0<unique<=backend.max_images and unique<=requests
     assert backend.cache_bytes<=backend.max_cache_bytes
-    # Independently identify newly placed refs in the literal fixture, whose
-    # cumulative arrays append in file order. Verify actual renderer requests:
-    # full geometry and transforms preserved, only presentation colours differ.
+    # The independent fixture appends physical placements in file order.
     partial=[(e,n) for e,n in zip(model.events,[3,4,1,1,1,1,1,1,6,1]) if n<len(e.cumulative)]
-    guide_requests=list(backend.guide_requests)
-    i=0
-    camera_choices=[]
-    for e,n in partial:
-        # Literal fixture: root step 2 includes white, all local second
-        # steps add white, parent mount includes white, last root step
-        # adds grey 7. All prefer dark grey for previously placed refs.
-        neutral=tuple(replace(p,color=72) for p in e.cumulative)
-        actual=tuple(replace(p,color=72) if j<len(e.cumulative)-n else p
-                     for j,p in enumerate(e.cumulative))
-        assert guide_requests[i:i+2]==[(neutral,e.view),(actual,e.view)]
-        i+=2
-        alternate=False
-        if guide_requests[i:i+1] and guide_requests[i][0]==neutral and guide_requests[i][1]!=e.view:
-            view=guide_requests[i][1]
-            assert guide_requests[i:i+2]==[(neutral,view),(actual,view)]
-            i+=2
-            alternate=True
-        camera_choices.append("opposite" if alternate else "same")
-    assert i==len(guide_requests)
+    assert len(backend.mark_requests)==len(partial)==6
+    marker_pixels=[]
+    for (event,n),(parts,indices,view,marked) in zip(partial,backend.mark_requests):
+        assert (parts,indices,view)==(event.cumulative,tuple(range(len(parts)-n,len(parts))),event.view)
+        original=backend.cache[sha256(snapshot(parts)+repr((view,PDF_RENDER_SIZE)).encode()).hexdigest()]
+        pixels=marker_response(original,marked)
+        assert pixels>0
+        marker_pixels.append(pixels)
     # Same backend, identical inputs: observe actual cache hits and byte stability.
     start=monotonic()
     warm=instructions(model,backend,out/"warm.pdf")
@@ -212,10 +196,12 @@ def main(out):
         "bom":[[c,n,q] for (c,n),q in sorted(BOM.items())],
         "pdf_pages":cold["pages"],"pdf_sha256":cold["sha256"],"pdf_bytes":pdf.stat().st_size,
         "pdf_image_placements":placements,
-        "placement_guides":7,
-        "actual_colour_guides":7,
-        "orange_fallback_guides":0,
-        "partial_event_camera_choices":camera_choices,
+        "single_model_view_per_page":True,
+        "marked_step_pages":7,
+        "marked_events":6,
+        "marker_pixels":marker_pixels,
+        "marker":MARKER,
+        "edge_thickness":EDGE_THICKNESS,
         "baseline_a":{"pdf_pages":14,"unique_renders":17,"requests":35,"pdf_bytes":925757},
         "baseline_b_orange":{"run":48373063031,"pdf_pages":14,"unique_renders":25,
                              "requests":47,"pdf_bytes":1185402},
@@ -228,8 +214,30 @@ def main(out):
                    "max_pages":400,"page_limit_no_partial":True,"image_limit_no_partial":True},
         "renders":backend.records,
     }
+    # Real style evaluation, separate from production measurements.
+    event,n=partial[-1]
+    style_backend=LDView(lib,out/"style-renders")
+    original=style_backend.render(event.cumulative,event.view)
+    indices=tuple(range(len(event.cumulative)-n,len(event.cumulative)))
+    from PIL import ImageDraw
+    sheet=Image.new("RGB",(1000,800),"white")
+    draw=ImageDraw.Draw(sheet)
+    styles=[]
+    for i,(marker,thickness) in enumerate([(MARKER,0),(MARKER,2),("#FFD700",2),("#00C8E8",2)]):
+        marked=style_backend.render_marked(event.cumulative,indices,event.view,marker=marker,thickness=thickness)
+        pixels=marker_response(original,marked,marker)
+        assert pixels>0,(marker,thickness)
+        styles.append({"marker":marker,"thickness":thickness,"marker_pixels":pixels,"sha256":digest(marked)})
+        shutil.copyfile(marked,out/f"style-{i}.png")
+        with Image.open(marked) as im:
+            im.thumbnail((500,370))
+            x=(i%2)*500;y=(i//2)*400
+            draw.text((x+10,y+5),f"{marker} | EdgeThickness={thickness} | {pixels} pixels",fill="black")
+            sheet.paste(im,(x+(500-im.width)//2,y+25))
+    sheet.save(out/"style-comparison.png")
+    report["style_evaluation"]=styles
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("INSTRUCTION_PRESENTATION_B "+json.dumps({k:v for k,v in report.items()
+    print("INSTRUCTION_PRESENTATION_REV2 "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))
 
 if __name__=="__main__":

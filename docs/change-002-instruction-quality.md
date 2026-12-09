@@ -24,3 +24,5 @@ Se [baslinje och presentationskontrakt](change-002a-presentation-baseline.md). S
 
 ## CHANGE-002B – genomförande
 Se [placeringsguider](change-002b-placement-guides.md). Ägarrevidering: nya delar i riktiga färger, tidigare delar i vald neutral grå, begränsad motsatt vy och orange endast explicit reserv; obligatoriska bilder först. Ingen osäker halo/transparent pipeline. C/D ännu inte implementerade. CI och visuell review pending.
+
+Ägarbeslut REV2: ersätt dubbla modellbilder med en enda stor originalfärgad modellbild med markerade kanter på nya fysiska delar. Normal vy vid utebliven markering; samma ROTSTEP, oförändrade steg/BOM/ikoner. Se [REV2](change-002b-rev2-single-view.md). Tidigare neutral/orange metod ersätts. B fortsatt IN_PROGRESS.

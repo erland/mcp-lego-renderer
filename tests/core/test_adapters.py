@@ -45,10 +45,8 @@ class AdapterTest(unittest.TestCase):
     def test_optional_budget_does_not_discard_mandatory_pdf(self):
         class BudgetBackend(FakeBackend):
             library=Library(Path('/dummy'),frozenset(),frozenset({25,71,72}))
-            def render(self,parts,*args,**kwargs):
-                if any(p.color in (25,71,72) for p in parts):
-                    raise ModelError('RESOURCE_LIMIT','optional guide budget')
-                return super().render(parts,*args,**kwargs)
+            def render_marked(self,*args,**kwargs):
+                raise ModelError('RESOURCE_LIMIT','optional marking budget')
         with TemporaryDirectory() as d:
             p=Path(d);backend=BudgetBackend(p/'fake.png')
             model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
