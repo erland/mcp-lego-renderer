@@ -1,23 +1,26 @@
-"""Optional PDF placement guides. Never modify model geometry or original colours.
+"""Optional PDF placement guides, using validated physical Ref objects only.
 
-Only typed, validated physical Ref objects enter the renderer. The guide is a
-schematic second image, not the actual-colour view or a new build step.
+The default guide retains the resolved colours of new parts. Only the earlier
+parts are recoloured. Orange is an explicitly labelled last-resort schematic.
 """
 from collections import Counter
 from dataclasses import replace
 from .core import ModelError, mul
 
-GUIDE_OLD = 71  # official light bluish gray
-GUIDE_NEW = 25  # official orange
+GUIDE_LIGHT = 71  # official light bluish gray
+GUIDE_DARK = 72   # official dark bluish gray
+GUIDE_ORANGE = 25
 OPPOSITE = (-1.,0.,0.,0.,1.,0.,0.,0.,-1.)  # 180 degrees about model Y
 
 
-def placement_variants(event, previous):
-    """Same local instance and exact full placements, including multiplicity.
+def placement_variants(event, previous, colors):
+    """Return neutral, actual-new-colour and optional orange copies.
 
-    Return neutral and highlighted copies only for a valid partial addition.
-    Original Ref objects are immutable; icon-local Added.parts is not used as
-    placed geometry. Coincident repeated parts remain distinct multiset entries.
+    Match full immutable Ref placements with multiplicity within the same
+    instance. Never use icon-local Added.parts as installed coordinates.
+    Choose a darker neutral for light grey/white additions when available;
+    prefer a neutral code not present among the new parts. This heuristic
+    does not claim perceptual contrast for every material or fixed colour.
     """
     before = Counter(previous)
     current = Counter(event.cumulative)
@@ -28,21 +31,28 @@ def placement_variants(event, previous):
         return None
     if not before or not added:
         return None
-    neutral, highlighted = [], []
+    new_colors = {p.color for p in added}
+    preferred = (GUIDE_DARK, GUIDE_LIGHT) if new_colors & {7, 15, GUIDE_LIGHT} else (GUIDE_LIGHT, GUIDE_DARK)
+    available = [c for c in preferred if c in colors]
+    if not available:
+        return None
+    grey = next((c for c in available if c not in new_colors), available[0])
+    neutral, actual, orange = [], [], []
     for part in event.cumulative:
         is_old = before[part] > 0
         if is_old:
             before[part] -= 1
-        neutral.append(replace(part, color=GUIDE_OLD))
-        highlighted.append(replace(part, color=GUIDE_OLD if is_old else GUIDE_NEW))
-    return tuple(neutral), tuple(highlighted)
+        neutral.append(replace(part, color=grey))
+        actual.append(replace(part, color=grey) if is_old else part)
+        orange.append(replace(part, color=grey if is_old else GUIDE_ORANGE))
+    return tuple(neutral), tuple(actual), tuple(orange) if GUIDE_ORANGE in colors else None
 
 
 def visible_change(neutral, highlighted):
-    """Compare two actual renders of identical geometry, camera and framing.
+    """Colour-response check only, not a visibility mask or contrast metric.
 
-    This is only a colour-response check, not a visibility/occlusion mask.
-    Never overlay separately auto-fitted geometry or infer placement from pixels.
+    Both images use the same complete geometry and camera. Never overlay
+    separately auto-fitted parts or infer an installed placement from pixels.
     """
     from PIL import Image, ImageChops
     with Image.open(neutral) as a, Image.open(highlighted) as b:
@@ -52,29 +62,36 @@ def visible_change(neutral, highlighted):
 
 
 def placement_guide(event, previous, backend):
-    """At most four optional render requests; original camera always preferred.
+    """Return (image, camera label, mode), preferring actual new-part colours.
 
-    Return (image, label), or (None, explicit fallback). RESOURCE_LIMIT is
-    propagated to the optional-pass caller so it stops further work.
+    At most six optional requests across two cameras; reuse the neutral
+    renders for the orange fallback. RESOURCE_LIMIT stops further optional
+    work at the caller. The mandatory actual-colour image is never changed.
     """
-    variants = placement_variants(event, previous)
-    if variants is None:
-        return None, "Placement guide unavailable"
     lib = getattr(backend, "library", None)
-    if lib is None or not {GUIDE_OLD, GUIDE_NEW} <= lib.colors:
-        return None, "Placement guide unavailable"
-    neutral, highlighted = variants
-    for view, label in ((event.view, "Same view"),
-                        (mul(event.view, OPPOSITE), "Opposite view")):
-        try:
-            a = backend.render(neutral, view)
-            b = backend.render(highlighted, view)
-            if visible_change(a, b):
-                return b, label
-        except ModelError as exc:
-            if exc.code == "RESOURCE_LIMIT":
-                raise
-            if exc.code != "RENDER_FAILED":
-                raise
-            return None, "Placement guide unavailable"
-    return None, "New placement may be hidden"
+    if lib is None:
+        return None, "Placement guide unavailable", None
+    variants = placement_variants(event, previous, lib.colors)
+    if variants is None:
+        return None, "Placement guide unavailable", None
+    neutral, actual, orange = variants
+    compared = []
+    try:
+        for view, label in ((event.view, "Same view"),
+                            (mul(event.view, OPPOSITE), "Opposite view")):
+            reference = backend.render(neutral, view)
+            guide = backend.render(actual, view)
+            if visible_change(reference, guide):
+                return guide, label, "actual"
+            compared.append((reference, view, label))
+        # Never choose orange over a responsive actual-colour guide.
+        if orange is not None and orange != actual:
+            for reference, view, label in compared:
+                guide = backend.render(orange, view)
+                if visible_change(reference, guide):
+                    return guide, label, "orange"
+    except ModelError as exc:
+        if exc.code != "RENDER_FAILED":
+            raise
+        return None, "Placement guide unavailable", None
+    return None, "New placement may be hidden", None

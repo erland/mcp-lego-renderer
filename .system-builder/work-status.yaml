@@ -1491,10 +1491,13 @@ verification:
     baseline_main: edab1a7c72937a9a03a8b6d49efd66317c31a3a7
     baseline_a_run: 48368293805
     baseline_main_ci: 48371859854
-    scope: optional schematic placement guide
+    scope: actual new-part colours and neutral earlier parts with explicit orange fallback
+    prior_orange_ci: 48373063031
+    prior_orange_ci_result: PASS_SUPERSEDED
+    neutral_colour_policy: prefer_light_grey_dark_for_light_additions
     production_renderer_changed: true
     original_model_and_event_contract_unchanged: true
-    camera_policy: original_view_then_opposite_only_if_no_colour_response
+    camera_policy: actual_colours_original_then_opposite_then_explicit_orange_fallback
     resource_policy: mandatory_renders_first_optional_budget_fallback
     evidence: docs/change-002b-placement-guides.md
     live_release_authorized: false

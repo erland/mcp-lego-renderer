@@ -107,9 +107,9 @@ def instructions(model: Validated, backend, path, max_pages=400):
     for e,_,_ in panels:
         before=previous.get(e.instance,())
         if not before:
-            guide=(None,'All shown parts are new')
+            guide=(None,'All shown parts are new',None)
         elif exhausted:
-            guide=(None,'Placement guide unavailable')
+            guide=(None,'Placement guide unavailable',None)
         else:
             try:
                 guide=placement_guide(e,before,backend)
@@ -117,7 +117,7 @@ def instructions(model: Validated, backend, path, max_pages=400):
                 if exc.code!='RESOURCE_LIMIT':
                     raise
                 exhausted=True
-                guide=(None,'Placement guide unavailable')
+                guide=(None,'Placement guide unavailable',None)
         guides.append(guide)
         previous[e.instance]=e.cumulative
     # Stage in same directory; no partial PDF published on failure.
@@ -148,7 +148,7 @@ def instructions(model: Validated, backend, path, max_pages=400):
         page('Building instructions',f'{len(model.parts)} physical parts | {len(events)} steps')
         image(cover,45,100,W-90,H-250);c.showPage()
         instance_ids={key:i+1 for i,key in enumerate(dict.fromkeys(e.instance for e in events if e.instance))}
-        for (e,assembly,chunks),(guide,guide_label) in zip(panels,guides):
+        for (e,assembly,chunks),(guide,guide_label,guide_mode) in zip(panels,guides):
             for k,chunk in enumerate(chunks,1):
                 context='Main model' if not e.instance else 'Subassembly '+str(instance_ids[e.instance])
                 page(context+' - step '+str(e.number),f'Add parts | {k}/{len(chunks)} | {len(e.cumulative)} cumulative physical parts')
@@ -170,9 +170,13 @@ def instructions(model: Validated, backend, path, max_pages=400):
                     image(assembly,45,185,width,230)
                     image(guide,right,185,width,230)
                     c.setStrokeColor(HexColor('#D4DEE5'));c.line(W/2,170,W/2,H-348)
-                    txt(right,160,'New parts: orange tint',10,True)
+                    if guide_mode=='orange':
+                        txt(right,160,'New parts: orange marker only',10,True)
+                        txt(45,119,'Orange is not the part colour; use the actual view and icons.',10)
+                    else:
+                        txt(right,160,'New parts: actual colours',10,True)
+                        txt(45,119,'Earlier parts are greyed; fixed-colour detail may remain.',10)
                     txt(right,146,'Earlier parts: grey tint',10)
-                    txt(45,119,'Guide colours are schematic; fixed-colour detail may remain.',10)
                 c.showPage()
         groups=inventory
         for i in range(0,len(groups),6):

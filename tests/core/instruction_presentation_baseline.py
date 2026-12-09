@@ -59,7 +59,7 @@ class MeasuredLDView(LDView):
     def render(self, parts, *args, **kwargs):
         self.requests += 1
         parts = tuple(parts)
-        if any(p.color in (25,71) for p in parts):
+        if any(p.color in (25,71,72) for p in parts):
             self.guide_requests.append((parts, tuple(args[0] if args else kwargs.get("view",DEFAULT_VIEW))))
         return super().render(parts, *args, **kwargs)
 
@@ -101,8 +101,9 @@ def validate_pdf(path):
         if all_new:
             assert "All shown parts are new" in p
         else:
-            assert all(s in p for s in ("Actual colours","Placement guide","New parts: orange tint",
-                                        "Earlier parts: grey tint","Guide colours are schematic")), (page,p)
+            assert all(s in p for s in ("Actual colours","Placement guide","New parts: actual colours",
+                                        "Earlier parts: grey tint","Earlier parts are greyed")), (page,p)
+            assert "orange marker only" not in p
             assert "Same view" in p or "Opposite view" in p
     rows = []
     for page,expected in [(13,6),(14,3)]:
@@ -154,15 +155,18 @@ def main(out):
     i=0
     camera_choices=[]
     for e,n in partial:
-        neutral=tuple(replace(p,color=71) for p in e.cumulative)
-        orange=tuple(replace(p,color=71 if j<len(e.cumulative)-n else 25)
+        # Literal fixture: root step 2 includes white, all local second
+        # steps add white, parent mount includes white, last root step
+        # adds grey 7. All prefer dark grey for previously placed refs.
+        neutral=tuple(replace(p,color=72) for p in e.cumulative)
+        actual=tuple(replace(p,color=72) if j<len(e.cumulative)-n else p
                      for j,p in enumerate(e.cumulative))
-        assert guide_requests[i:i+2]==[(neutral,e.view),(orange,e.view)]
+        assert guide_requests[i:i+2]==[(neutral,e.view),(actual,e.view)]
         i+=2
         alternate=False
         if guide_requests[i:i+1] and guide_requests[i][0]==neutral and guide_requests[i][1]!=e.view:
             view=guide_requests[i][1]
-            assert guide_requests[i:i+2]==[(neutral,view),(orange,view)]
+            assert guide_requests[i:i+2]==[(neutral,view),(actual,view)]
             i+=2
             alternate=True
         camera_choices.append("opposite" if alternate else "same")
@@ -209,8 +213,12 @@ def main(out):
         "pdf_pages":cold["pages"],"pdf_sha256":cold["sha256"],"pdf_bytes":pdf.stat().st_size,
         "pdf_image_placements":placements,
         "placement_guides":7,
+        "actual_colour_guides":7,
+        "orange_fallback_guides":0,
         "partial_event_camera_choices":camera_choices,
         "baseline_a":{"pdf_pages":14,"unique_renders":17,"requests":35,"pdf_bytes":925757},
+        "baseline_b_orange":{"run":48373063031,"pdf_pages":14,"unique_renders":25,
+                             "requests":47,"pdf_bytes":1185402},
         "cold":{"seconds":round(cold_seconds,3),"requests":requests,
                 "unique_renders":unique,"cache_hits":requests-unique,
                 "cache_bytes":backend.cache_bytes},

@@ -168,4 +168,4 @@ E tekniskt COMPLETE: konsoliderad CI 48364855220, service och production PASS p�
 
 CHANGE-002A: [baslinje och presentationskontrakt](change-002a-presentation-baseline.md) COMPLETE efter full CI 48368293805 och faktisk PDF/PNG-integritet samt visuell review av samtliga 14 sidor. 14 delar, 10 events, 17 unika renders, kall 5.166 s / varm 0.353 s. B nästa efter merge av PR #53; ingen B-implementation ännu.
 
-CHANGE-002B: [placeringsguider](change-002b-placement-guides.md) implementerade, verklig CI och visuell review återstår. CHANGE-002C väntar.
+CHANGE-002B: [placeringsguider](change-002b-placement-guides.md) reviderade till riktiga nya färger och grå tidigare delar, orange endast reserv. Ny verklig CI och visuell review återstår. CHANGE-002C väntar.

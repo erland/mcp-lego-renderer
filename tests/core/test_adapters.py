@@ -44,9 +44,9 @@ class AdapterTest(unittest.TestCase):
             self.assertEqual(backend.calls,0)
     def test_optional_budget_does_not_discard_mandatory_pdf(self):
         class BudgetBackend(FakeBackend):
-            library=Library(Path('/dummy'),frozenset(),frozenset({25,71}))
+            library=Library(Path('/dummy'),frozenset(),frozenset({25,71,72}))
             def render(self,parts,*args,**kwargs):
-                if any(p.color in (25,71) for p in parts):
+                if any(p.color in (25,71,72) for p in parts):
                     raise ModelError('RESOURCE_LIMIT','optional guide budget')
                 return super().render(parts,*args,**kwargs)
         with TemporaryDirectory() as d:
