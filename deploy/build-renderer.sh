@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 base=ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
-snapshot=20261130T000000Z
+snapshot=20261209T000000Z
 ldview=f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad
 ldraw=5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241
 # Fail closed on drift between release locks and the regression workflow/Dockerfiles.

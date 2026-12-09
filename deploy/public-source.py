@@ -21,7 +21,7 @@ LDVIEW_SHA = "f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad"
 LDRAW_SHA = "5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241"
 LDVIEW_REV = "1e390e405e0dd9cc252c4e448ccfdd4fc22291ea"
 NODE_VERSION = "v22.23.1"
-SNAPSHOT = "20261130T000000Z"
+SNAPSHOT = "20261209T000000Z"
 # The pinned Ubuntu base image may retain a source version superseded in the
 # dependency snapshot. Ubuntu USN-8737-2 identifies this exact glibc version
 # published 2026-09-10. Reference its signed historical Sources index, not newer code.

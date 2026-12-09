@@ -12,6 +12,13 @@ docker build --platform linux/amd64 --target dispatcher -f service/Dockerfile --
 for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
   test "$(docker image inspect "$image" --format '{{.Config.User}}')" = '10001:10001'
   test "$(docker image inspect "$image" --format '{{.Architecture}}')" = amd64
+  # Verify the actual final images, including inherited base packages.
+  for pkg in libc6 libc-bin; do
+    test "$(docker run --rm --network none --entrypoint dpkg-query "$image" -W -f='${Version}' "$pkg")" = '2.39-0ubuntu8.13'
+  done
+  if [[ "$image" == lego-worker:dev004 ]]; then
+    test "$(docker run --rm --network none --entrypoint dpkg-query "$image" -W -f='${Version}' libdbus-1-3)" = '1.14.10-4ubuntu4.2'
+  fi
   docker image inspect "$image" --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Config.User}} {{.Size}}' >> "$out/image-identities.txt"
   docker run --rm --network none --entrypoint dpkg-query "$image" -W > "$out/$(echo "$image" | tr ':' '-').packages.txt"
   docker run --rm --network none --entrypoint dpkg-query "$image" -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > "$out/$(echo "$image" | tr ':' '-').sources.tsv"

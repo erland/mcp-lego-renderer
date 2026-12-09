@@ -1421,6 +1421,17 @@ verification:
     paid_retry_authorized: false
   change002_plan:
     status: PENDING_CI
+    repair: CHANGE-002-SECURITY-REPAIR-01
+    repair_status: PENDING_BUILD_AND_SOURCE_REVIEW
+    failed_worker_run: 48234862917
+    failed_worker_job: 148266932333
+    failed_worker_artifact: 16280067963
+    failed_scan_high: 7
+    failed_scan_critical: 0
+    candidate_snapshot: 20261209T000000Z
+    candidate_glibc: 2.39-0ubuntu8.13
+    candidate_dbus: 1.14.10-4ubuntu4.2
+    repair_evidence: docs/change-002-security-repair.md
     evidence: docs/change-002-instruction-quality.md
     scope: presentation only
     next_implementation_step: CHANGE-002A

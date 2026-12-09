@@ -154,3 +154,6 @@ Blender fotorealism, avancerade monteringspilar/ghosting, interaktiv HTML, multi
 
 ## CHANGE-002 – Bygginstruktionernas kvalitet
 Teknisk DEV-013C liveevidens dokumenterad separat. [Plan A–E](change-002-instruction-quality.md) för presentationsförbättring: A baslinje och kontrakt, B framhävning/sikt, C gruppering, D layout/inventory, E regression. Ingen ändring av original/manifest/expanderade steg. Plan pending CI. IMP-001F/DEV-012 kvar som ordinarie prioritet; inga sänkta livegates. Vid ägarens val av PDF-spåret är A nästa separata steg.
+
+### CHANGE-002-SECURITY-REPAIR-01
+PR #52 blockerad av två nyrapporterade HIGH-CVE:er i låsta Ubuntu-paket. Se [reparationsunderlag](change-002-security-repair.md). Uppdaterad låst snapshot och explicita korrigerade paketversioner, full build/scan och därefter granskning av faktiskt source/notice-delta före uppdaterad baseline. Behåll alla grindar. Inte COMPLETE; CHANGE-002A väntar. Ingen release eller Modal.
