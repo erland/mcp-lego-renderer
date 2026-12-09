@@ -65,20 +65,20 @@ jobs:
           [[ "$ldraw" == "$LDRAW_EXPECTED_SHA256" ]] || { echo "LDraw archive changed; expected $LDRAW_EXPECTED_SHA256, got $ldraw" >&2; exit 1; }
           base="$BASE_EXPECTED"
           [[ "$base" =~ ^ubuntu@sha256:[a-f0-9]{64}$ ]]
-          printf 'APT_SNAPSHOT=20261209T000000Z\n' > pdf-poc/output/apt-snapshot.env
           printf 'BASE_IMAGE=%s\nLDVIEW_SHA256=%s\nLDRAW_SHA256=%s\n' "$base" "${digest#sha256:}" "$ldraw" | tee pdf-poc/output/dependencies.env >> "$GITHUB_ENV"
-          for item in "$base" "20261209T000000Z" "$LDVIEW_EXPECTED_SHA256" "$LDRAW_EXPECTED_SHA256"; do
+          for item in "$base" "$LDVIEW_EXPECTED_SHA256" "$LDRAW_EXPECTED_SHA256"; do
             grep -Fq "$item" worker/Dockerfile
             grep -Fq "$item" .github/workflows/dev004-worker.yml
           done
-          echo "All three source locks matched; APT snapshot fixed" > pdf-poc/output/lock-status.txt
+          echo "Base and LDView/LDraw input locks matched; signed current Ubuntu archives" > pdf-poc/output/lock-status.txt
           deps=$(dpkg-deb -f "poc/inputs/$asset" Depends)
           pre=$(dpkg-deb -f "poc/inputs/$asset" Pre-Depends)
           if [[ -n "$pre" ]]; then deps="$deps, $pre"; fi
           test -n "$deps"
           printf 'LDVIEW_DEPENDS=%s\n' "$deps" >> "$GITHUB_ENV"
           printf '%s\n' "$deps" > pdf-poc/output/ldview-depends.txt
-          key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$base" "20261209T000000Z" "$LDVIEW_EXPECTED_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
+          week=$(date -u +%G-W%V)
+          key=$( { printf '%s\n' "$week"; sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$base" "$LDVIEW_EXPECTED_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
           echo "DEPS_KEY=$key" >> "$GITHUB_ENV"
       - name: Cache Ubuntu dependency image only
         if: steps.fast.outputs.reuse != 'true'
@@ -96,7 +96,7 @@ jobs:
             docker load -i /tmp/lego-worker-deps.tar
             echo "cache restored" > pdf-poc/output/cache.txt
           else
-            docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg APT_SNAPSHOT="20261209T000000Z" --build-arg LDVIEW_DEPENDS="$LDVIEW_DEPENDS" -t lego-worker-deps:dev004 poc/inputs 2>&1 | tee pdf-poc/output/deps-build.log
+            docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg LDVIEW_DEPENDS="$LDVIEW_DEPENDS" -t lego-worker-deps:dev004 poc/inputs 2>&1 | tee pdf-poc/output/deps-build.log
             docker save -o /tmp/lego-worker-deps.tar lego-worker-deps:dev004
             echo "cache populated" > pdf-poc/output/cache.txt
           fi

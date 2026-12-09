@@ -56,13 +56,11 @@ WORKFLOWS = {
       "DEV-007 transfer regression and DEV-010 MCP portal dispatch E2E",
       "DEV-011 build production images and exercise Compose",
       "DEV-012A scan actual local images (report, no publish)",
-      "DEV-012A collect actual distribution notices and source inventory",
       "IMP-001A measure existing production image sizes (no rebuild or publish)",
       "Compare dispatcher size with IMP-001A",
       "Compare API size with IMP-001B",
       "Compare compact index API size with IMP-001C",
       "Compare archive-free renderer size with IMP-001D",
-      "Verify source references and notices (no source archives or publication)",
       "Upload evidence"
     ]
   },

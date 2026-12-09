@@ -1,3 +1,9 @@
+# Historiskt tredjepartsunderlag
+
+Ägarbeslut 2026-12-09: förenkla experimentprojektet. IMP-003A/B ersätter den datumlåsta snapshotreparationen och avvecklar den specialbyggda automatiska källkods-/licensgrinden. Faktiska tredjepartslicenser, notices i distribuerade komponenter och tidigare publicerade källassets bevaras; ägaren måste manuellt säkerställa tillämpliga distributionsvillkor inklusive motsvarande källåtkomst innan publik release. Ingen ny release eller deploy i denna PR.
+
+Följande är historisk evidens för äldre releaser; tidigare automatiska source-/license-grindar är inte längre aktiva krav.
+
 # Third-party distribution gate
 
 Images contain unmodified official LDraw library with contributor headers and original archive documentation (CC BY 2.0/4.0 and CC0 as identified per part), LDView 4.7 with its distribution licenses, Ubuntu/Debian and Node dependencies. Do not remove copyright notices. Sources: https://www.ldraw.org/docs-main/licenses/legal-info.html ; https://github.com/tcobbs/ldview/tree/v4.7 ; https://github.com/nodejs/node ; https://snapshot.ubuntu.com/ubuntu/20261130T000000Z/ ; https://hub.docker.com/_/node .

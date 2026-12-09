@@ -2,7 +2,7 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: IMP-001F
+selected_step: IMP-003A
 in_progress: null
 completed_steps:
 - DEV-001
@@ -1422,26 +1422,34 @@ verification:
   change002_plan:
     status: PENDING_CI
     repair: CHANGE-002-SECURITY-REPAIR-01
-    repair_status: PENDING_BUILD_AND_SOURCE_REVIEW
+    repair_status: SUPERSEDED_BY_IMP_003_AB
     failed_worker_run: 48234862917
     failed_worker_job: 148266932333
     failed_worker_artifact: 16280067963
     failed_scan_high: 7
     failed_scan_critical: 0
-    candidate_snapshot: 20261209T000000Z
-    candidate_glibc: 2.39-0ubuntu8.13
-    candidate_dbus: 1.14.10-4ubuntu4.2
+    superseded_snapshot_candidate: 20261209T000000Z
     repair_evidence: docs/change-002-security-repair.md
     evidence: docs/change-002-instruction-quality.md
     scope: presentation only
     next_implementation_step: CHANGE-002A
     live_release_authorized: false
     paid_retry_authorized: false
+  imp003:
+    status: IN_PROGRESS
+    evidence: docs/imp-003-build-simplification.md
+    owner_decision: simplify_experimental_project
+    a_b: IMPLEMENTED_PENDING_CI
+    c: PENDING
+    d: PENDING
+    release_authorized: false
+    paid_retry_authorized: false
+    production_readiness: BLOCKED
 next:
-  recommended: IMP-001F
-  reason: CHANGE-001H technical acceptance complete on verified PR 51 candidate. After green completion checks and merge, prepare new release and resume F2/G0 with explicit owner opt-in for legacy reset. Offline/backup/provider checks and live acceptance remain. No automatic release/deploy/compute.
+  recommended: IMP-003A
+  reason: Owner prioritizes IMP-003 before CHANGE-002; A/B coherent candidate pending CI, existing IMP-001F and DEV-012 gates remain.
 execution:
-  next_action: IMP-001F
+  next_action: IMP-003A
 steps:
   DEV-001:
     status: COMPLETE
@@ -1679,6 +1687,7 @@ steps:
     status: PENDING
     dependencies:
     - CHANGE-001H
+    - IMP-003D
   CHANGE-002B:
     status: PENDING
     dependencies:
@@ -1695,3 +1704,19 @@ steps:
     status: PENDING
     dependencies:
     - CHANGE-002D
+  IMP-003A:
+    status: IN_PROGRESS
+    dependencies:
+    - CHANGE-001H
+  IMP-003B:
+    status: IN_PROGRESS
+    dependencies:
+    - IMP-003A
+  IMP-003C:
+    status: PENDING
+    dependencies:
+    - IMP-003B
+  IMP-003D:
+    status: PENDING
+    dependencies:
+    - IMP-003C

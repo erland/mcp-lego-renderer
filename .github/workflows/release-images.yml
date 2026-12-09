@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing published release tag with source-reference-only support
+        description: Existing published release tag with current release contract
         required: true
         type: string
 permissions:
@@ -32,8 +32,8 @@ jobs:
           REQUESTED_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
           bash deploy/resolve-release.sh "$REQUESTED_TAG"
-          # Never retry a historical tag with the retired full-source collector.
-          git show "refs/tags/$REQUESTED_TAG^{commit}:deploy/public-source.py" | grep -q '^SOURCE_ACCESS_CONTRACT = 2$' || { echo "Use a new tag containing the source-reference-only release contract"; exit 1; }
+          # Old tags use a different release contract; never mix control versions.
+          git show "refs/tags/$REQUESTED_TAG^{commit}:deploy/publish-images.sh" | grep -q '^RELEASE_CONTRACT=3$' || { echo "Use a new tag containing release contract 3"; exit 1; }
   ldview:
     needs: gate
     uses: ./.github/workflows/dev001-render.yml
@@ -86,7 +86,6 @@ jobs:
           bash deploy/build-services.sh
           bash deploy/smoke-compose.sh
           bash deploy/scan-images.sh
-          python3 deploy/collect-distribution.py
           python3 -c 'import json; d=json.load(open("worker/output/deployment/security/scan-summary.json")); assert d["status"]=="NO_HIGH_CRITICAL_REPORTED" and d["highCriticalTotal"]==0, "Security review blocks release"'
       - name: Revalidate published release before registry writes
         working-directory: release-control
@@ -94,9 +93,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
         run: bash deploy/resolve-release.sh "$RELEASE_TAG"
-      - name: Verify local source references and prepare current notices
-        working-directory: source
-        run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Authenticate to GHCR only after all checks
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -105,11 +101,6 @@ jobs:
         env:
           RELEASE_PROJECT_ROOT: ${{ github.workspace }}/source
         run: bash release-control/deploy/publish-images.sh --preflight
-      - name: Publish and verify corresponding-source release assets first
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        working-directory: source
-        run: python3 deploy/public-source.py upload "$RUNNER_TEMP/lego-public-source" worker/output/deployment/security/scan-summary.json "$RELEASE_REVISION" "$RELEASE_TAG"
       - name: Publish versioned images and verify remote digests
         env:
           RELEASE_PROJECT_ROOT: ${{ github.workspace }}/source

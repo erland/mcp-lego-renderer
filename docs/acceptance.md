@@ -42,3 +42,5 @@ G-kandidatens sammanhängande tekniska acceptans AC-012–017 är verifierad i P
 AC-017 H-tillägg: verklig PostgreSQL/Compose med uttrycklig LEGO_ALLOW_LEGACY_RESET=1, default-refusal, exakt prefix, felaktig flagga, aktiva/osäkra jobb, andra anslutningar, enable-flaggor, atomisk rollback vid sent DDL-fel, auth/settings/Modal och gamla checksums bevarade, orphan-GC, upprepad deploy med flaggan kvar bevarar ny v2-fixture. Ingen live-reset i CI.
 
 DEV-013C teknisk liveevidens: [dev-013c-live-acceptance.md](dev-013c-live-acceptance.md). AC-010 delvis verifierad: riktig builder-MPD, actual PNG och A4-PDF, Studio-jämförelse kvar. För CHANGE-002 gäller dessutom presentationskriterierna i [planen](change-002-instruction-quality.md), utan ändring av tidigare AC.
+
+IMP-003: ägarbeslut avvecklar tidigare specialbyggda käll-/licensautomationsgrindar och datumlåst APT. Bevara faktisk säkerhets-/funktions- och imageintegritetsverifiering, manuell licensuppfyllelse före publik distribution, historiska assets och övriga livegates. Se [IMP-003](imp-003-build-simplification.md).

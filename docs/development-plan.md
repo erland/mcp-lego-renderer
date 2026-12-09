@@ -157,3 +157,7 @@ Teknisk DEV-013C liveevidens dokumenterad separat. [Plan A–E](change-002-instr
 
 ### CHANGE-002-SECURITY-REPAIR-01
 PR #52 blockerad av två nyrapporterade HIGH-CVE:er i låsta Ubuntu-paket. Se [reparationsunderlag](change-002-security-repair.md). Uppdaterad låst snapshot och explicita korrigerade paketversioner, full build/scan och därefter granskning av faktiskt source/notice-delta före uppdaterad baseline. Behåll alla grindar. Inte COMPLETE; CHANGE-002A väntar. Ingen release eller Modal.
+
+## IMP-003 – Förenklad bygg- och releaseprocess (prioriterad före CHANGE-002)
+Ägarbeslut 2026-12-09: förenkla experimentprojektet. IMP-003A/B ersätter den datumlåsta snapshotreparationen och avvecklar den specialbyggda automatiska källkods-/licensgrinden. Faktiska tredjepartslicenser, notices i distribuerade komponenter och tidigare publicerade källassets bevaras; ägaren måste manuellt säkerställa tillämpliga distributionsvillkor inklusive motsvarande källåtkomst innan publik release. Ingen ny release eller deploy i denna PR.
+Se [IMP-003-plan](imp-003-build-simplification.md). A/B implementerade tillsammans, väntar på CI; C veckovis säkerhet och D slutverifiering återstår. CHANGE-002-SECURITY-REPAIR-01:s snapshotkandidat ersatt; historiskt scan-fel bevarat. IMP-001F/DEV-012 kvar.

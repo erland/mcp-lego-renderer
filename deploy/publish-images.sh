@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+RELEASE_CONTRACT=3
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 cd "${RELEASE_PROJECT_ROOT:-$script_dir/..}"
 # Only this script, called by the protected release job, pushes packages.
@@ -39,9 +40,6 @@ if [[ "${1:-}" = --preflight ]]; then
   exit 0
 fi
 [[ "$#" = 0 ]]
-# All corresponding source and actual notices must already be public release
-# assets, verified by digest, before any production image can be published.
-python3 "$script_dir/public-source.py" verify "$out/public-source-index.json" "$out/security/scan-summary.json" "$RELEASE_REVISION" "$RELEASE_TAG"
 : > "$out/release-images.tsv"
 for role in api dispatcher renderer; do
   image="$repo-$role:$tag"
@@ -72,6 +70,6 @@ for line in (out/"release-images.tsv").read_text().splitlines():
     images[role]={"tag":tagged,"digest":digest}
 assert set(images)=={"api","dispatcher","renderer"}
 p=json.loads((out/"renderer-provenance.json").read_text())
-result={"version":tag,"revision":revision,"releaseScope":"public-images","platform":"linux/amd64","images":images,"rendererSourceSha256":p["renderer_source_sha256"],"ldrawSha256":p["ldraw_sha256"],"securityReportSha256":hashlib.sha256((out/"security/scan-summary.json").read_bytes()).hexdigest(),"publicSourceIndexSha256":hashlib.sha256((out/"public-source-index.json").read_bytes()).hexdigest()}
+result={"version":tag,"revision":revision,"releaseScope":"public-images","platform":"linux/amd64","images":images,"rendererSourceSha256":p["renderer_source_sha256"],"ldrawSha256":p["ldraw_sha256"],"securityReportSha256":hashlib.sha256((out/"security/scan-summary.json").read_bytes()).hexdigest()}
 (out/"release-manifest.json").write_text(json.dumps(result,indent=2)+"\n")
 PY

@@ -42,7 +42,6 @@ jobs:
       TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
       NODE_ENV: test
       BASE_IMAGE: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
-      APT_SNAPSHOT: 20261209T000000Z
       LDVIEW_SHA256: f5527d42fdf56e64a66853c6f36c50139241728bb2c3255f880d8e8b9660d7ad
       LDRAW_SHA256: 5aa29ab0e89f8956922eb3ccee8bdc98b99c1b51f2766ca3419315b9ad210241
     steps:
@@ -104,7 +103,8 @@ jobs:
           test -n "$deps"
           printf 'LDVIEW_DEPENDS=%s\n' "$deps" >> "$GITHUB_ENV"
           printf '%s\n' "$deps" > worker/output/ldview-depends.txt
-          key=$( { sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$BASE_IMAGE" "$APT_SNAPSHOT" "$LDVIEW_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
+          week=$(date -u +%G-W%V)
+          key=$( { printf '%s\n' "$week"; sha256sum worker/deps.Dockerfile worker/deps.Dockerfile.dockerignore poc/inputs/ca-certificates.crt; printf '%s\n' "$BASE_IMAGE" "$LDVIEW_SHA256" "$deps"; } | sha256sum | cut -d' ' -f1 )
           echo "DEPS_KEY=$key" >> "$GITHUB_ENV"
       - name: Cache Ubuntu dependency image only
         if: steps.fast.outputs.reuse != 'true'
@@ -122,7 +122,7 @@ jobs:
             docker load -i /tmp/lego-worker-deps.tar
             echo "cache restored" > worker/output/cache.txt
           else
-            docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg APT_SNAPSHOT="$APT_SNAPSHOT" --build-arg LDVIEW_DEPENDS="$LDVIEW_DEPENDS" -t lego-worker-deps:dev004 poc/inputs 2>&1 | tee worker/output/deps-build.log
+            docker build --platform linux/amd64 -f worker/deps.Dockerfile --build-arg BASE_IMAGE="$BASE_IMAGE" --build-arg LDVIEW_DEPENDS="$LDVIEW_DEPENDS" -t lego-worker-deps:dev004 poc/inputs 2>&1 | tee worker/output/deps-build.log
             docker save -o /tmp/lego-worker-deps.tar lego-worker-deps:dev004
             echo "cache populated" > worker/output/cache.txt
           fi
@@ -194,9 +194,6 @@ jobs:
       - name: DEV-012A scan actual local images (report, no publish)
         if: steps.fast.outputs.reuse != 'true'
         run: bash deploy/scan-images.sh
-      - name: DEV-012A collect actual distribution notices and source inventory
-        if: steps.fast.outputs.reuse != 'true'
-        run: python3 deploy/collect-distribution.py
       - name: IMP-001A measure existing production image sizes (no rebuild or publish)
         if: steps.fast.outputs.reuse != 'true'
         run: |
@@ -296,9 +293,6 @@ jobs:
           assert after<before
           assert abs(report["images"]["api"]["imageInspectBytes"]-291804534)<=1024*1024,"Unexpected API size drift"
           PY
-      - name: Verify source references and notices (no source archives or publication)
-        if: steps.fast.outputs.reuse != 'true' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.source_revision == ''))
-        run: python3 deploy/public-source.py prepare "$PWD" "$RUNNER_TEMP/lego-public-source"
       - name: Upload evidence
         if: steps.fast.outputs.reuse != 'true' && (always())
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
