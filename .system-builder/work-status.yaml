@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-002B
-in_progress: null
+in_progress: CHANGE-002B
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1439,7 +1439,7 @@ verification:
     repair_evidence: docs/change-002-security-repair.md
     evidence: docs/change-002-instruction-quality.md
     scope: presentation only
-    next_implementation_step: CHANGE-002A
+    next_implementation_step: CHANGE-002B
     live_release_authorized: false
     paid_retry_authorized: false
   change002a:
@@ -1484,6 +1484,19 @@ verification:
     expected_baseline_pdf_pages: 14
     evidence: docs/change-002a-presentation-baseline.md
     production_code_unchanged: true
+    live_release_authorized: false
+    paid_retry_authorized: false
+  change002b:
+    status: IMPLEMENTED_PENDING_CI_AND_VISUAL_REVIEW
+    baseline_main: edab1a7c72937a9a03a8b6d49efd66317c31a3a7
+    baseline_a_run: 48368293805
+    baseline_main_ci: 48371859854
+    scope: optional schematic placement guide
+    production_renderer_changed: true
+    original_model_and_event_contract_unchanged: true
+    camera_policy: original_view_then_opposite_only_if_no_colour_response
+    resource_policy: mandatory_renders_first_optional_budget_fallback
+    evidence: docs/change-002b-placement-guides.md
     live_release_authorized: false
     paid_retry_authorized: false
   imp003:
@@ -1553,7 +1566,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002B
-  reason: CHANGE-002A real Linux CI and visual baseline review PASS. Merge PR 53 before implementation of new-part highlighting. Existing live gates remain.
+  reason: PR 53 merged; CHANGE-002B placement guides implemented pending real Linux and visual acceptance. Existing live gates remain.
 execution:
   next_action: CHANGE-002B
 steps:
@@ -1795,7 +1808,7 @@ steps:
     - CHANGE-001H
     - IMP-003E
   CHANGE-002B:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-002A
   CHANGE-002C:

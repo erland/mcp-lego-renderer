@@ -9,6 +9,7 @@ from time import monotonic
 import os
 import subprocess
 from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
+from .presentation import placement_guide
 
 PDF_RENDER_SIZE = (1000, 800)
 
@@ -70,7 +71,7 @@ class LDView:
 
 
 def instructions(model: Validated, backend, path, max_pages=400):
-    """Simple general layout. Repeat subassembly steps per instance, no inferred steps."""
+    """Actual colours plus optional schematic placement guides; no inferred steps."""
     from reportlab.pdfgen import canvas
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.colors import HexColor
@@ -78,6 +79,44 @@ def instructions(model: Validated, backend, path, max_pages=400):
     events=model.require_sequence()
     path=Path(path)
     W,H=A4
+    # Render mandatory content first. Optional guides must never consume the
+    # render budget needed by the actual-colour views or the parts inventory.
+    cover=backend.render(model.parts)
+    panels=[]
+    for e in events:
+        groups={}
+        for a in e.added:
+            k=(a.name,a.color,a.parts);groups[k]=groups.get(k,0)+1
+        groups=list(groups.items())
+        chunks=[groups[i:i+3] for i in range(0,len(groups),3)]
+        assembly=backend.render(e.cumulative,e.view)
+        icons=[[(name,col,qty,backend.render(parts, size=PDF_RENDER_SIZE))
+                for (name,col,parts),qty in chunk] for chunk in chunks]
+        panels.append((e,assembly,icons))
+    inventory=[(col,name,qty,backend.render((Ref(name,col),),size=PDF_RENDER_SIZE))
+               for (col,name),qty in model.bom]
+    # At most the existing PDF page budget, before optional render work.
+    if 1+sum(len(chunks) for _,_,chunks in panels)+(len(inventory)+5)//6>max_pages:
+        raise ModelError('RESOURCE_LIMIT','PDF page budget')
+    previous={}
+    guides=[]
+    exhausted=False
+    for e,_,_ in panels:
+        before=previous.get(e.instance,())
+        if not before:
+            guide=(None,'All shown parts are new')
+        elif exhausted:
+            guide=(None,'Placement guide unavailable')
+        else:
+            try:
+                guide=placement_guide(e,before,backend)
+            except ModelError as exc:
+                if exc.code!='RESOURCE_LIMIT':
+                    raise
+                exhausted=True
+                guide=(None,'Placement guide unavailable')
+        guides.append(guide)
+        previous[e.instance]=e.cumulative
     # Stage in same directory; no partial PDF published on failure.
     with TemporaryDirectory(prefix='pdf-',dir=path.parent) as tmp:
         temp=Path(tmp)/'instructions.pdf'; c=canvas.Canvas(str(temp),pagesize=A4,invariant=1)
@@ -104,31 +143,40 @@ def instructions(model: Validated, backend, path, max_pages=400):
                 while n>1 and stringWidth(remaining[:n],'Helvetica',9)>maxwidth: n-=1
                 txt(x,y,remaining[:n],9); remaining=remaining[n:]; y-=12
         page('Building instructions',f'{len(model.parts)} physical parts | {len(events)} steps')
-        image(backend.render(model.parts),45,100,W-90,H-250);c.showPage()
+        image(cover,45,100,W-90,H-250);c.showPage()
         instance_ids={key:i+1 for i,key in enumerate(dict.fromkeys(e.instance for e in events if e.instance))}
-        for e in events:
-            groups={}
-            for a in e.added:
-                k=(a.name,a.color,a.parts);groups[k]=groups.get(k,0)+1
-            groups=list(groups.items())
-            # Three groups per page to reserve room for full names and a large assembly image.
-            chunks=[groups[i:i+3] for i in range(0,len(groups),3)]
-            assembly=backend.render(e.cumulative,e.view)
+        for (e,assembly,chunks),(guide,guide_label) in zip(panels,guides):
             for k,chunk in enumerate(chunks,1):
                 context='Main model' if not e.instance else 'Subassembly '+str(instance_ids[e.instance])
                 page(context+' - step '+str(e.number),f'Add parts | {k}/{len(chunks)} | {len(e.cumulative)} cumulative physical parts')
-                for j,((name,col,parts),qty) in enumerate(chunk):
+                for j,(name,col,qty,icon) in enumerate(chunk):
                     x=36+j*174
-                    image(backend.render(parts, size=PDF_RENDER_SIZE),x,H-243,150,125)
+                    image(icon,x,H-243,150,125)
                     kind = 'subassembly' if name.endswith(('.ldr','.mpd')) else f'colour {col}'
                     txt(x,H-257,f'{qty}x  |  {kind}',11,True);label(name,x,H-271)
-                image(assembly,45,65,W-90,H-440);c.showPage()
-        groups=list(model.bom)
+                if guide is None:
+                    txt(45,64,guide_label,10,True)
+                    image(assembly,45,84,W-90,H-459)
+                else:
+                    # Actual-colour view always retains the prescribed camera.
+                    # The second image is explicitly schematic, never a BOM colour.
+                    width=(W-90-12)/2; right=45+width+12
+                    txt(45,H-354,'Actual colours',12,True)
+                    txt(right,H-354,'Placement guide',12,True)
+                    txt(right,H-370,guide_label,10)
+                    image(assembly,45,185,width,230)
+                    image(guide,right,185,width,230)
+                    c.setStrokeColor(HexColor('#D4DEE5'));c.line(W/2,170,W/2,H-348)
+                    txt(right,160,'New parts: orange tint',10,True)
+                    txt(right,146,'Earlier parts: grey tint',10)
+                    txt(45,119,'Guide colours are schematic; fixed-colour detail may remain.',10)
+                c.showPage()
+        groups=inventory
         for i in range(0,len(groups),6):
             page('Parts inventory',f'{len(model.parts)} physical parts | {i+1}-{min(i+6,len(groups))} of {len(groups)} part/colour types')
-            for j,((col,name),qty) in enumerate(groups[i:i+6]):
+            for j,(col,name,qty,icon) in enumerate(groups[i:i+6]):
                 y=H-200-j*95
-                image(backend.render((Ref(name,col),),size=PDF_RENDER_SIZE),36,y,100,80)
+                image(icon,36,y,100,80)
                 txt(152,y+55,f'{qty}x | colour {col}',12,True);label(name,152,y+38,350)
                 c.setStrokeColor(HexColor('#D4DEE5'));c.line(36,y-4,W-36,y-4)
             c.showPage()

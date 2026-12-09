@@ -1,4 +1,4 @@
-"""CHANGE-002A: characterize existing real PDF presentation, not a new layout.
+"""CHANGE-002B: verify real PDF placement guides against the A baseline.
 
 Only synthetic fixtures; real installed production LDView and ReportLab.
 Timing and byte metrics are observations, never release thresholds.
@@ -89,7 +89,16 @@ def validate_pdf(path):
         assert title in p and f"{chunk} | {cumulative} cumulative physical parts" in p, (page,p)
         assert names(p)==[g[0] for g in groups], (page,names(p),groups)
         assert labels(p)==[(g[1],g[2]) for g in groups], (page,labels(p),groups)
-        assert counts[page]==len(groups)+1, (page,counts)
+        # First local steps are all-new. The others in this synthetic
+        # fixture must produce a visible actual schematic guide.
+        all_new=page in (2,5,7,9)
+        assert counts[page]==len(groups)+(1 if all_new else 2), (page,counts)
+        if all_new:
+            assert "All shown parts are new" in p
+        else:
+            assert all(s in p for s in ("Actual colours","Placement guide","New parts: orange tint",
+                                        "Earlier parts: grey tint","Guide colours are schematic")), (page,p)
+            assert "Same view" in p or "Opposite view" in p
     rows = []
     for page,expected in [(13,6),(14,3)]:
         p=pages[page-1]
@@ -130,7 +139,7 @@ def main(out):
     requests=backend.requests
     unique=len(backend.records)
     assert cold["pages"]==14 and cold["sha256"]==digest(pdf)
-    assert 0<unique<=requests<=backend.max_images
+    assert 0<unique<=backend.max_images and unique<=requests
     assert backend.cache_bytes<=backend.max_cache_bytes
     # Same backend, identical inputs: observe actual cache hits and byte stability.
     start=monotonic()
@@ -173,6 +182,8 @@ def main(out):
         "bom":[[c,n,q] for (c,n),q in sorted(BOM.items())],
         "pdf_pages":cold["pages"],"pdf_sha256":cold["sha256"],"pdf_bytes":pdf.stat().st_size,
         "pdf_image_placements":placements,
+        "placement_guides":7,
+        "baseline_a":{"pdf_pages":14,"unique_renders":17,"requests":35,"pdf_bytes":925757},
         "cold":{"seconds":round(cold_seconds,3),"requests":requests,
                 "unique_renders":unique,"cache_hits":requests-unique,
                 "cache_bytes":backend.cache_bytes},
@@ -183,7 +194,7 @@ def main(out):
         "renders":backend.records,
     }
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("INSTRUCTION_PRESENTATION_BASELINE "+json.dumps({k:v for k,v in report.items()
+    print("INSTRUCTION_PRESENTATION_B "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))
 
 if __name__=="__main__":

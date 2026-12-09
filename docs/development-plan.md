@@ -167,3 +167,5 @@ A–D PASS på verifierad tidigare kandidat 3b5f250. IMP-003E (ägarbeslut 2026-
 E tekniskt COMPLETE: konsoliderad CI 48364855220, service och production PASS på 24fe7aa (4m23s, varm cache). Se [slutverifiering](imp-003-build-simplification.md). CHANGE-002A efter merge av PR #52; befintliga livegrindar och separat releasebeslut kvar. Ingen faktisk publicering eller ny Modal-körning.
 
 CHANGE-002A: [baslinje och presentationskontrakt](change-002a-presentation-baseline.md) COMPLETE efter full CI 48368293805 och faktisk PDF/PNG-integritet samt visuell review av samtliga 14 sidor. 14 delar, 10 events, 17 unika renders, kall 5.166 s / varm 0.353 s. B nästa efter merge av PR #53; ingen B-implementation ännu.
+
+CHANGE-002B: [placeringsguider](change-002b-placement-guides.md) implementerade, verklig CI och visuell review återstår. CHANGE-002C väntar.

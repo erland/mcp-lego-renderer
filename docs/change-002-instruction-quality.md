@@ -21,3 +21,6 @@ Planen är tekniskt godkänd inom PR #52 efter IMP-003A–E och konsoliderad CI 
 
 ## CHANGE-002A – genomförande
 Se [baslinje och presentationskontrakt](change-002a-presentation-baseline.md). Syntetisk fixture och verklig Linux-karakterisering i befintligt production-jobb, inga nya workflows eller produktionsändringar. COMPLETE: verklig CI 48368293805 och lokal hash-/visuell granskning av alla 14 A4-sidor PASS för baslinjen. 14 delar, 10 events, 9 BOM-grupper, 17 unika renders. Se faktiska mätvärden och sidvisa observationer i baslinjedokumentet. B nästa efter merge av PR #53; ingen produktionslayout ändrad.
+
+## CHANGE-002B – genomförande
+Se [placeringsguider](change-002b-placement-guides.md). Faktiska färger och originalkamera kvar; separat schematisk guide med lokal multiset-differens, begränsad motsatt vy och obligatoriska bilder först. C/D ännu inte implementerade. CI och visuell review pending.
