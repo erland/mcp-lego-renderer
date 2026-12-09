@@ -23,3 +23,30 @@ D: page plan är ordnad lista av paneler med sid-/chunkreferens. En panel kan t�
 ## Done i A
 
 Verklig Linux-run godkänd, faktisk PDF/PNG och rapport hämtade/granskade (alla sidbilder, särskilt delgruppspaginering och skymd placering), verifierad BOM, eventidentitet, cache och negativa budgetprov. Dokumentera mätvärden och kända layoutbegränsningar; först därefter COMPLETE. B förblir PENDING. Visuell review får inte påstå fysisk byggbarhet eller Studio-paritet. Ingen ny säkerhets-/storleksgrind i release.
+
+## Slutverifiering – 2026-12-09
+
+**CHANGE-002A COMPLETE (baslinje och presentationskontrakt, inte förbättrad layout).** Main efter PR #52: ba6b2ff7a3dbd56406acd2579983aa1c585c68d7, CI 48367215997 PASS. PR #53 implementation cfcf103d71ba9b861586813fb41869ce767bccfb, testad merge f6fb5515f4761e6ce770a0357680b79055281160, identiskt Git-träd 716c558e5d240cadfe1ccb9d61d038742f552a82. [CI 48368293805](https://github.com/erland/mcp-lego-renderer/actions/runs/48368293805) completed/success, production 148533191809 och service 148533192541 success, samtliga steg PASS. Befintliga 13 worker-, 25 core-, 5 scanner- och 7 controller-enhetstester samt verkliga produktionstester och registryfria releaseprov passerade. Ingen produktionskod ändrad.
+
+### Faktisk artefaktevidens
+
+Production ZIP 16317520054, 6 288 240 byte, SHA-256 08382b3d57932d9b3483401632cba295712a02a84b4ecbc058a50d3d0bf372b5 verifierad lokalt mot GitHub metadata och logg. Filen instruction-presentation/instructions.pdf är hämtad oförändrad från ZIP; 925757 byte, SHA-256 f0ebb2dedaf07e49b40dbd5e343c02d34d2c9352700d62664dc0f9f63ae19fb4 verifierad lokalt mot report.json och CI-logg. Source SHA-256 52c94aea08d18b307b18b4b96cd85d63a02e15ef00e6b2f73a6647ad37ec1f47 enligt verifierad CI. Alla 17 PNG-hashar verifierade lokalt mot rapport. PDF:s 14 A4-sidor och respektive bildplacering kontrollerade med PyMuPDF utöver CI:s Poppler-kontroller. Faktisk warm.pdf är byteidentisk med instructions.pdf. Inga nya filer eller binära testartefakter behöver checkas in i repo.
+
+| Mått | Uppmätt |
+|---|---:|
+| Fysiska delar / events / BOM-grupper | 14 / 10 / 9 |
+| A4-sidor | 14 |
+| PDF bytes | 925757 |
+| Kalla render requests / unika LDView / cache hits | 35 / 17 / 18 |
+| Kall tid | 5.166 s |
+| Cache bytes | 645779 |
+| Varma requests / nya renders / hits | 35 / 0 / 35 |
+| Varm tid | 0.353 s |
+
+Eventidentitet och kumulativa antal, nya fysiska delar per event [3,4,1,1,1,1,1,1,6,1], förväntad BOM och bildplaceringar per sida [1,3,4,2,2,2,2,2,2,2,3,2,6,3] PASS. Budgettest max_pages=1/max_images=0 korrekt RESOURCE_LIMIT utan partiell PDF. Tid/bytes är observationsvärden; varm körning använder samma cache, inte oberoende kall reproducerbarhetskontroll.
+
+### Visuell review av samtliga 14 faktiska PDF-sidor
+
+PDF renderad lokalt till sidbilder och granskad i fyra kontaktkartor. PASS för avsedd karakterisering, inte kvalitetsgodkännande av slutprodukten. S1 tydlig helmodell och mycket tom yta; S2 korrekta delbilder och antal; S3–4 fyra delgrupper uppdelade med samma kumulativa byggbild på båda sidor, effektiviseringspotential; S5–8 två visuellt identiska röda/ vita delmodellsekvenser; S9–10 motsvarande blå/vit sekvens, korrekt färgarv, ska inte grupperas med röda; S11 två röda och en blå stack-ikon korrekt, faktisk monterad rotation behöver tydliggöras, ingen markering av exakt nytillkommen placering; S12 ny grå 3001.dat är delvis synlig framför den grå väggen i projektionen men smälter samman med tidigare grå delar, svårt att se exakt placering utan jämförelse med S11. Ingen garanti om att en annan kameravinkel löser det. S13–14 alla nio inventeringsgrupper med korrekta kvantiteter/färger och stor tom yta på sista sidan. Inga uppenbara avklippta bilder eller textöverlappningar vid granskning. Små delnamn, förändrad zoom mellan steg, stora marginaler och redundant bildyta är förbättringsmöjligheter. Fixture har separata delar och är inte validerad för mekanisk byggbarhet eller Studio-import.
+
+Prioritet B: tydliggör exakt tillkommande placerade Ref via instance-baserad multiset-differens, särskilt grått på grått och parent-installation. Bevara ROTSTEP och befintliga budgetar. C kan gruppera de två identiska röda sekvenserna (två färre sidor i just dagens layout), men blå separat. D kompakterar chunks och inventory. Ingen förändring av modell, färger, BOM, expanderad ordning eller parser. Ingen Modal, release, driftsättning eller ny sårbarhetsskanning; DEV-012/IMP-001F/AC-010 kvar. A uppfyller sina done-kriterier; B PENDING. Efterföljande completion-commit ändrar endast dokumentation/status.

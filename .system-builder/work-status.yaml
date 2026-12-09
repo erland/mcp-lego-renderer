@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002A
-in_progress: CHANGE-002A
+selected_step: CHANGE-002B
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -59,6 +59,7 @@ completed_steps:
 - IMP-003C
 - IMP-003D
 - IMP-003E
+- CHANGE-002A
 verification:
   planning_handoff:
     status: PASS
@@ -1442,8 +1443,38 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002a:
-    status: IMPLEMENTED_PENDING_CI_AND_VISUAL_REVIEW
+    status: COMPLETE
     baseline_main: ba6b2ff7a3dbd56406acd2579983aa1c585c68d7
+    baseline_main_ci_result: PASS
+    verified_head: cfcf103d71ba9b861586813fb41869ce767bccfb
+    verified_merge: f6fb5515f4761e6ce770a0357680b79055281160
+    verified_tree: 716c558e5d240cadfe1ccb9d61d038742f552a82
+    verified_pr: 53
+    verified_run: 48368293805
+    production_job: 148533191809
+    service_job: 148533192541
+    production_artifact: 16317520054
+    production_artifact_sha256: 08382b3d57932d9b3483401632cba295712a02a84b4ecbc058a50d3d0bf372b5
+    artifact_integrity: PASS_LOCAL_BYTES
+    fixture_sha256: 52c94aea08d18b307b18b4b96cd85d63a02e15ef00e6b2f73a6647ad37ec1f47
+    pdf_sha256: f0ebb2dedaf07e49b40dbd5e343c02d34d2c9352700d62664dc0f9f63ae19fb4
+    actual_parts: 14
+    actual_events: 10
+    actual_bom_groups: 9
+    actual_pdf_pages: 14
+    actual_pdf_bytes: 925757
+    cold_requests: 35
+    cold_unique_renders: 17
+    cold_cache_hits: 18
+    cold_seconds: 5.166
+    warm_seconds: 0.353
+    warm_cache_hits: 35
+    warm_pdf_byte_identical: true
+    render_hashes_verified: 17
+    visual_review: PASS_BASELINE_14_OF_14_PAGES_WITH_KNOWN_LAYOUT_LIMITATIONS
+    budget_negative_tests: PASS_NO_PARTIAL_PDF
+    physical_buildability: NOT_VERIFIED
+    studio_import: NOT_VERIFIED
     baseline_main_ci: 48367215997
     fixture: tests/core/instruction-presentation.mpd
     test: tests/core/instruction_presentation_baseline.py
@@ -1521,10 +1552,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002A
-  reason: PR 52 merged; synthetic presentation characterization and internal contract implemented. Actual Linux evidence and visual review pending. No presentation production code change.
+  recommended: CHANGE-002B
+  reason: CHANGE-002A real Linux CI and visual baseline review PASS. Merge PR 53 before implementation of new-part highlighting. Existing live gates remain.
 execution:
-  next_action: CHANGE-002A
+  next_action: CHANGE-002B
 steps:
   DEV-001:
     status: COMPLETE
@@ -1759,7 +1790,7 @@ steps:
     dependencies:
     - CHANGE-001G
   CHANGE-002A:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001H
     - IMP-003E
