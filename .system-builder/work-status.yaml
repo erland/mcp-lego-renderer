@@ -1487,7 +1487,17 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002b:
-    revision: REV1_EXPERIMENT_PENDING_CI_AND_VISUAL_REVIEW
+    revision: REV1_COMPLETE_FEASIBILITY_PASS
+    rev1_verified_head_sha: 0e9f63a772c6a3ce64329d55ccdd09fc7b3e6bef
+    rev1_ci_run: 48388943982
+    rev1_production_job: 148607076185
+    rev1_service_job: 148607076143
+    rev1_artifact_id: 16327181904
+    rev1_cases: 8
+    rev1_png_hashes_verified: 56
+    rev1_independent_pixel_review: PASS
+    rev1_visual_review: PASS_FEASIBILITY_THIN_LINES_REQUIRE_PDF_REVIEW
+    next_revision: CHANGE-002B-REV2
     previous_candidate_ci: 48377213147
     revision_evidence: docs/change-002b-rev1-edge-colour.md
     status: IMPLEMENTED_PENDING_CI_AND_VISUAL_REVIEW
@@ -1572,7 +1582,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002B
-  reason: Owner requests single-view edge highlighting; REV1 experiment pending real production CI and visual review. Existing live gates remain.
+  reason: REV1 feasibility COMPLETE on verified candidate; next CHANGE-002B-REV2 single-view implementation. B remains IN_PROGRESS and existing live gates remain.
 execution:
   next_action: CHANGE-002B
 steps:

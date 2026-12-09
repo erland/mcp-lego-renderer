@@ -19,3 +19,5 @@ Ny kandidat: enhetstest av exakt multiset inklusive coincident duplicate och rot
 
 ## Ägarens nästa revision (REV1)
 Ägaren vill ersätta dubbla modellbilder med en enda originalfärgad modellbild där nya bitars kantlinjer markeras. Tidigare avgränsning mot otestad outline kvarstår i produktionskod tills [REV1](change-002b-rev1-edge-colour.md) verifierats. CI 48377213147 PASS för tidigare kandidat 037f8c5, inte för REV1. Behåll B IN_PROGRESS.
+
+REV1 feasibility COMPLETE: faktisk produktions-LDView, full CI 48388943982, åtta fall, 56 PNG-hashar, oberoende pixeljämförelser och faktisk visuell review PASS för teknisk möjlighet. REV2 ersätter dubbelbildens produktionslayout först i nästa steg; tunna linjer behöver PDF-granskning. Se [REV1-resultat](change-002b-rev1-edge-colour.md). B fortsatt IN_PROGRESS.
