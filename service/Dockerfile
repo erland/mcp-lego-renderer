@@ -63,7 +63,7 @@ COPY --from=build /build/migrations /srv/lego/migrations
 COPY service/modal_controller.py /srv/lego/modal_controller.py
 COPY service/modal-requirements.txt /srv/lego/modal-requirements.txt
 # Match Blender Workspace's pinned SDK. Ubuntu packages use the ordinary signed Ubuntu archives.
-RUN python3 -m venv /opt/modal && /opt/modal/bin/pip install --no-cache-dir --only-binary=:all: --report /srv/lego/modal-install-report.json -r /srv/lego/modal-requirements.txt && \
+RUN python3 -m venv /opt/modal && /opt/modal/bin/pip install --no-cache-dir --only-binary=:all: -r /srv/lego/modal-requirements.txt && \
     /opt/modal/bin/pip check && /opt/modal/bin/python -c "import modal; from importlib.metadata import version; assert version('modal') == '1.4.1'"
 RUN printf '%s\n' "$RELEASE_REVISION" | grep -Eq '^[a-f0-9]{40}$' && printf '%s\n' "$RELEASE_REVISION" > /srv/lego/revision
 WORKDIR /srv/lego

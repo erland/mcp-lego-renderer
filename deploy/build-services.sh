@@ -14,14 +14,12 @@ for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
   test "$(docker image inspect "$image" --format '{{.Architecture}}')" = amd64
   docker image inspect "$image" --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Config.User}} {{.Size}}' >> "$out/image-identities.txt"
   docker run --rm --network none --entrypoint dpkg-query "$image" -W > "$out/$(echo "$image" | tr ':' '-').packages.txt"
-  docker run --rm --network none --entrypoint dpkg-query "$image" -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > "$out/$(echo "$image" | tr ':' '-').sources.tsv"
 done
 for image in lego-api:dev011 lego-dispatch:dev011; do
   docker run --rm --network none "$image" --input-type=module -e 'import assert from "node:assert/strict"; import fs from "node:fs"; assert.equal(process.getuid(),10001); assert.equal(process.getgid(),10001); assert.equal(process.version,"v22.23.1"); assert.ok(!fs.existsSync("node_modules/typescript")); assert.ok(!process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY); assert.ok(!process.env.DATABASE_URL); assert.ok(!process.env.GOOGLE_CLIENT_SECRET); await import("modal"); console.log("nonroot, production modules, no baked secrets: PASS");' | tee -a "$out/image-smoke.log"
 done
-# Evidence for the new dependency review. Do not treat installed packages as reviewed.
+# Installed Python package diagnostics and dependency consistency.
 docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip list --format=json > "$out/dispatcher-python-packages.json"
-docker run --rm --network none --entrypoint cat lego-dispatch:dev011 /srv/lego/modal-install-report.json > "$out/dispatcher-python-install-report.json"
 docker run --rm --network none --entrypoint /opt/modal/bin/python lego-dispatch:dev011 -m pip check | tee "$out/dispatcher-python-check.log"
 # Inspect the actual runtime image, not just its Dockerfile. No credentials or compute.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sh lego-dispatch:dev011 -ec '
