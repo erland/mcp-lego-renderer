@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Shared production verification: no rebuild of the renderer, no registry writes or scan.
 set -euo pipefail
+verification_start=$SECONDS
 cd "$(dirname "$0")/.."
 renderer_id="$(docker image inspect lego-worker:dev004 --format '{{.Id}}')"
 test "$renderer_id" = "$(cat worker/output/image-id.txt)"
@@ -11,15 +12,14 @@ docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHON
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/core:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/linux_regression.py /out 2>&1 | tee worker/output/core/integration.log
 test -s worker/output/core/report.json
 test -s worker/output/core/instructions.pdf
-# CHANGE-002A: real presentation characterization using the same production image.
+# CHANGE-002B: real single-view presentation regression using the same production image.
 mkdir -p worker/output/instruction-presentation
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/instruction-presentation:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/instruction_presentation_baseline.py /out 2>&1 | tee worker/output/instruction-presentation/integration.log
 test -s worker/output/instruction-presentation/report.json
-# CHANGE-002B-REV1: feasibility only; no production renderer changes.
-mkdir -p worker/output/edge-colour-rev1
-docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/edge-colour-rev1:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/edge_colour_rev1.py /out 2>&1 | tee worker/output/edge-colour-rev1/integration.log
-test -s worker/output/edge-colour-rev1/report.json
-test -s worker/output/edge-colour-rev1/comparison.png
+# Selected production edge style: bounded real material regression (no experiment matrix).
+mkdir -p worker/output/edge-colour-regression
+docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/edge-colour-regression:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/edge_colour_regression.py /out 2>&1 | tee worker/output/edge-colour-regression/integration.log
+test -s worker/output/edge-colour-regression/report.json
 # CHANGE-002B-REV3: exact DEV-013C builder export, same offline production image.
 mkdir -p worker/output/borg-regression
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/borg-regression:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/borg_instruction_regression.py /out 2>&1 | tee worker/output/borg-regression/integration.log
@@ -64,3 +64,10 @@ test -s "$out/compose-report.json"
 while IFS=$'\t' read -r image id; do
   test "$(docker image inspect "$image" --format '{{.Id}}')" = "$id"
 done < "$out/tested-images.tsv"
+
+# Test-only raster caches are not deliverables. Keep them on any failure above;
+# successful runs retain PDFs, representative/CLI PNGs, logs and JSON evidence.
+for cache in core/renders instruction-presentation/renders borg-regression/renders edge-colour-regression/renders; do
+  find "worker/output/$cache" -maxdepth 1 -type f -name '*.png' -delete
+done
+printf 'PRODUCTION_VERIFICATION_SECONDS=%s\n' "$((SECONDS-verification_start))"
