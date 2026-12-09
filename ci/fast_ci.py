@@ -55,7 +55,6 @@ WORKFLOWS = {
       "IMP-001E compare actual archive-free renderer against locked reference",
       "DEV-007 transfer regression and DEV-010 MCP portal dispatch E2E",
       "DEV-011 build production images and exercise Compose",
-      "DEV-012A scan actual local images (report, no publish)",
       "IMP-001A measure existing production image sizes (no rebuild or publish)",
       "Compare dispatcher size with IMP-001A",
       "Compare API size with IMP-001B",
@@ -81,6 +80,7 @@ WORKFLOWS = {
     "job": "release-control",
     "steps": [
       "Verify release orchestration without registry writes",
+      "Verify weekly security scan orchestration offline",
       "Verify Coolify-compatible Compose contract without deployment",
       "IMP-002A verify advisory change classifier",
       "IMP-002A observe change classification (never skips checks)",

@@ -226,10 +226,10 @@ class FastTests(unittest.TestCase):
         x=self.x.completion(); x.runs=[]
         self.reject("missing_full_run")
 
-    def test_missing_security_step(self):
+    def test_missing_production_build_step(self):
         x=self.x.completion()
         steps=x.jobs[102]["jobs"][0]["steps"]
-        next(s for s in steps if s["name"].startswith("DEV-012A scan actual local images"))["conclusion"]="skipped"
+        next(s for s in steps if s["name"].startswith("DEV-011 build production images"))["conclusion"]="skipped"
         self.reject("missing_full_step")
 
     def test_missing_marker_fast_cannot_chain(self):

@@ -2,6 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$PWD/worker/output/deployment/security"
+# Optional audit directory contains only the exact published release lock and manifest.
+audit_dir="${1:-$PWD/service}"
+[[ "$#" -le 1 && -f "$audit_dir/package-lock.json" && -f "$audit_dir/package.json" ]]
 mkdir -p "$out"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -20,11 +23,11 @@ for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
   docker image inspect "$image" --format "{{.Id}}" > "$out/$name.id"
 done
 # Audit the exact npm lock even if an image scanner cannot identify every Node package.
-lock_before="$(sha256sum service/package-lock.json)"
+lock_before="$(sha256sum "$audit_dir/package-lock.json")"
 audit_rc=0
-(cd service && npm audit --omit=dev --package-lock-only --registry=https://registry.npmjs.org --fetch-retries=2 --fetch-timeout=30000 --json) > "$out/npm-audit.json" || audit_rc=$?
+(cd "$audit_dir" && npm audit --ignore-scripts --omit=dev --package-lock-only --registry=https://registry.npmjs.org --fetch-retries=2 --fetch-timeout=30000 --json) > "$out/npm-audit.json" || audit_rc=$?
 test "$audit_rc" -le 1
-test "$(sha256sum service/package-lock.json)" = "$lock_before"
+test "$(sha256sum "$audit_dir/package-lock.json")" = "$lock_before"
 "$work/trivy" --version > "$out/scanner-version.txt"
 python3 - "$out" <<'PY'
 import collections,json,pathlib,sys

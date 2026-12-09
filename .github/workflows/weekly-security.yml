@@ -1,0 +1,57 @@
+name: Weekly published-image security
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional published version tag (default latest stable)
+        required: false
+        type: string
+  # Live read-only acceptance only when the scanner implementation changes.
+  pull_request:
+    paths:
+      - '.github/workflows/weekly-security.yml'
+      - 'deploy/scan-published.py'
+      - 'deploy/scan-images.sh'
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: weekly-security-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Test release selection and scan identity offline
+        run: python3 -B deploy/test-scan-published.py
+      - name: Scan published release by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SECURITY_RELEASE_TAG: ${{ inputs.release_tag || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Existing release vulnerabilities are reported, not attributed to
+          # the scanner-code PR. Scheduled/manual scans fail on HIGH/CRITICAL.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            python3 -B deploy/scan-published.py --report-only
+          else
+            python3 -B deploy/scan-published.py
+          fi
+      - name: Upload scan evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: published-security-${{ github.run_id }}-${{ github.run_attempt }}
+          path: worker/output/deployment/security/
+          if-no-files-found: warn
+          retention-days: 30

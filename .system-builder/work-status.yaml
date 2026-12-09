@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: IMP-003A
-in_progress: null
+in_progress: IMP-003A
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1439,15 +1439,28 @@ verification:
     status: IN_PROGRESS
     evidence: docs/imp-003-build-simplification.md
     owner_decision: simplify_experimental_project
-    a_b: IMPLEMENTED_PENDING_CI
-    c: PENDING
+    a_b: REPAIR_IMPLEMENTED_PENDING_CI
+    a_b_candidate: 5e018e69ba668eab6b0fd4d941066d27ef4ac9d8
+    a_b_successful_runs: [48355343803, 48355343956, 48355343786, 48355343844]
+    a_b_failed_worker_run: 48355344166
+    a_b_failed_worker_job: 148486880272
+    a_b_failure: stale_reference_dockerfile_blob_after_apt_provenance_change
+    worker_units: PASS_13_PRIOR_CANDIDATE
+    worker_cli: PASS_PRIOR_CANDIDATE
+    archive_reference_blob: 14fd07c8089425e4c6c592a1c207b06f1c871087
+    c: IMPLEMENTED_PENDING_CI
+    weekly_schedule_utc: '23 6 * * 1'
+    weekly_target: latest_stable_published_manifest_or_explicit_tag
+    weekly_live_acceptance: PENDING
+    release_scan: ONE_EXACT_PUBLICATION_CANDIDATE
+    weekly_findings: REPORT_AND_FAIL_SCHEDULED_OR_MANUAL
     d: PENDING
     release_authorized: false
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
   recommended: IMP-003A
-  reason: Owner prioritizes IMP-003 before CHANGE-002; A/B coherent candidate pending CI, existing IMP-001F and DEV-012 gates remain.
+  reason: Owner prioritizes IMP-003 before CHANGE-002; A/B reference checksum repair and C implemented, full regression and published-image scan acceptance pending. Existing live gates remain.
 execution:
   next_action: IMP-003A
 steps:
@@ -1713,7 +1726,7 @@ steps:
     dependencies:
     - IMP-003A
   IMP-003C:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - IMP-003B
   IMP-003D:

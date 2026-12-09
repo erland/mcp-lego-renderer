@@ -25,6 +25,8 @@ jobs:
           for script in deploy/check-pilot-approval.sh deploy/resolve-release.sh deploy/publish-images.sh deploy/test-release.sh deploy/test-release-source.sh; do bash -n "$script"; done
           bash deploy/test-release-source.sh
           bash deploy/test-release.sh
+      - name: Verify weekly security scan orchestration offline
+        run: python3 -B deploy/test-scan-published.py
       - name: Verify Coolify-compatible Compose contract without deployment
         run: bash deploy/test-compose-config.sh
       - name: IMP-002A verify advisory change classifier

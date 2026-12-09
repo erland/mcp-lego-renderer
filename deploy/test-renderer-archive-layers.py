@@ -14,7 +14,8 @@ OUT=ROOT/"worker/output"
 NEW="lego-worker:dev004"
 OLD="lego-worker-reference:imp001e"
 BASE="lego-worker-deps:dev004"
-REFERENCE_BLOB="75792d260fbb1adb12dc656c11c43e199f278c7b"
+# IMP-003A: same reference recipe, only the APT provenance field changed.
+REFERENCE_BLOB="14fd07c8089425e4c6c592a1c207b06f1c871087"
 COMMON=["docker","run","--rm","-i","--pull","never","--network","none",
         "--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
         "--user","10001:10001","--memory","768m","--cpus","2","--pids-limit","128"]

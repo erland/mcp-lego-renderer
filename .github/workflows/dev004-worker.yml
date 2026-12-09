@@ -191,9 +191,6 @@ jobs:
           bash deploy/build-services.sh
           bash deploy/smoke-compose.sh
           test -s worker/output/deployment/compose-report.json
-      - name: DEV-012A scan actual local images (report, no publish)
-        if: steps.fast.outputs.reuse != 'true'
-        run: bash deploy/scan-images.sh
       - name: IMP-001A measure existing production image sizes (no rebuild or publish)
         if: steps.fast.outputs.reuse != 'true'
         run: |
