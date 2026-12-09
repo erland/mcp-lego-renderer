@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002C
-in_progress: CHANGE-002C
+selected_step: CHANGE-002D
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -62,6 +62,7 @@ completed_steps:
 - CHANGE-002A
 - CHANGE-002B
 - CHANGE-002B-CLEANUP
+- CHANGE-002C
 verification:
   planning_handoff:
     status: PASS
@@ -1601,7 +1602,39 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002c:
-    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    status: COMPLETE
+    verified_head_sha: a186061e10fc4c76d39de9e88329d680699f539a
+    ci_run: 48405172765
+    production_job: 148665324971
+    service_job: 148665324411
+    production_artifact_id: 16335032345
+    borg_pdf_pages: 34
+    borg_original_events: 47
+    borg_presented_events: 31
+    borg_physical_parts: 100
+    borg_embedded_model_images_verified: 31
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    borg_pdf_bytes: 2398396
+    borg_pdf_sha256: f8c26c15a7de0c2c476fff2c4af3b2aa2e4e643fdfce577a14ecb11824c2d166
+    borg_cold_seconds: 28.607
+    borg_warm_seconds: 1.384
+    small_pdf_pages: 12
+    small_original_events: 10
+    small_presented_events: 8
+    small_physical_parts: 14
+    small_render_requests: 36
+    small_unique_renders: 22
+    small_pdf_bytes: 1064354
+    small_pdf_sha256: 2745737176820706c0ee0d5744565b3963b15bf3250167ce71f7b278960e064e
+    small_cold_seconds: 7.079
+    small_warm_seconds: 0.506
+    original_render_records_identical: 85
+    retained_pdf_pages_image_identity_verified: 46
+    visual_review: PASS
+    nested_equivalence_unit_tests: PASS
+    nested_real_pdf_fixture: NOT_TESTED_SEPARATELY
+    same_backend_warm_pdf_byte_identity: PASS
     baseline_head_sha: f390aa77accefb5d56380e04cebb24461910924b
     baseline_ci: 48401685908
     baseline_borg_pages: 50
@@ -1677,10 +1710,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002C
-  reason: CHANGE-002C presentation-only grouping implemented; full CI and actual PDF review pending. Existing live gates remain.
+  recommended: CHANGE-002D
+  reason: CHANGE-002C complete; full CI and actual PDF visual review PASS, 50 to 34 borg pages with original physical BOM and step coverage unchanged. Merge PR 56 after green latest checks before D. Existing live gates remain.
 execution:
-  next_action: CHANGE-002C
+  next_action: CHANGE-002D
 steps:
   DEV-001:
     status: COMPLETE
@@ -1928,7 +1961,7 @@ steps:
     dependencies:
     - CHANGE-002B
   CHANGE-002C:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002B-CLEANUP
   CHANGE-002D:
