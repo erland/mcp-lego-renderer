@@ -12,8 +12,7 @@ docker build --platform linux/amd64 --target dispatcher -f service/Dockerfile --
 for image in lego-api:dev011 lego-dispatch:dev011 lego-worker:dev004; do
   test "$(docker image inspect "$image" --format '{{.Config.User}}')" = '10001:10001'
   test "$(docker image inspect "$image" --format '{{.Architecture}}')" = amd64
-  docker image inspect "$image" --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Config.User}} {{.Size}}' >> "$out/image-identities.txt"
-  docker run --rm --network none --entrypoint dpkg-query "$image" -W > "$out/$(echo "$image" | tr ':' '-').packages.txt"
+  docker image inspect "$image" --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Config.User}}' >> "$out/image-identities.txt"
 done
 for image in lego-api:dev011 lego-dispatch:dev011; do
   docker run --rm --network none "$image" --input-type=module -e 'import assert from "node:assert/strict"; import fs from "node:fs"; assert.equal(process.getuid(),10001); assert.equal(process.getgid(),10001); assert.equal(process.version,"v22.23.1"); assert.ok(!fs.existsSync("node_modules/typescript")); assert.ok(!process.env.MODAL_CREDENTIAL_ENCRYPTION_KEY); assert.ok(!process.env.DATABASE_URL); assert.ok(!process.env.GOOGLE_CLIENT_SECRET); await import("modal"); console.log("nonroot, production modules, no baked secrets: PASS");' | tee -a "$out/image-smoke.log"

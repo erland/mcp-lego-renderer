@@ -8,17 +8,11 @@ on:
         description: Optional published version tag (default latest stable)
         required: false
         type: string
-  # Live read-only acceptance only when the scanner implementation changes.
-  pull_request:
-    paths:
-      - '.github/workflows/weekly-security.yml'
-      - 'deploy/scan-published.py'
-      - 'deploy/scan-images.sh'
 permissions:
   contents: read
   packages: read
 concurrency:
-  group: weekly-security-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: weekly-security-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   scan:
@@ -37,16 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SECURITY_RELEASE_TAG: ${{ inputs.release_tag || '' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Existing release vulnerabilities are reported, not attributed to
-          # the scanner-code PR. Scheduled/manual scans fail on HIGH/CRITICAL.
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            python3 -B deploy/scan-published.py --report-only
-          else
-            python3 -B deploy/scan-published.py
-          fi
+        run: python3 -B deploy/scan-published.py
       - name: Upload scan evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

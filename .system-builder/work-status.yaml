@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: IMP-003A
-in_progress: IMP-003A
+selected_step: IMP-003E
+in_progress: IMP-003E
 completed_steps:
 - DEV-001
 - DEV-002
@@ -54,6 +54,10 @@ completed_steps:
 - CHANGE-001F
 - CHANGE-001G
 - CHANGE-001H
+- IMP-003A
+- IMP-003B
+- IMP-003C
+- IMP-003D
 verification:
   planning_handoff:
     status: PASS
@@ -1439,7 +1443,7 @@ verification:
     status: IN_PROGRESS
     evidence: docs/imp-003-build-simplification.md
     owner_decision: simplify_experimental_project
-    a_b: FUNCTIONAL_PASS_SIZE_GUARD_REPAIR_PENDING_CI
+    a_b: PASS_VERIFIED_PRE_E
     a_b_candidate: 5e018e69ba668eab6b0fd4d941066d27ef4ac9d8
     a_b_successful_runs: [48355343803, 48355343956, 48355343786, 48355343844]
     a_b_failed_worker_run: 48355344166
@@ -1469,19 +1473,28 @@ verification:
     compose: PASS
     candidate_glibc: 2.39-0ubuntu8.13
     candidate_dbus: 1.14.10-4ubuntu4.2
-    candidate_full_scan: NOT_RUN_RELEASE_ONLY
+    candidate_full_scan: NOT_RUN_WEEKLY_PUBLISHED_ONLY
     size_guard_failure: historical_1_MiB_drift_after_current_apt_upgrade
-    release_scan: ONE_EXACT_PUBLICATION_CANDIDATE
+    release_scan: REMOVED_OWNER_DECISION_IMP_003E
     weekly_findings: REPORT_AND_FAIL_SCHEDULED_OR_MANUAL
-    d: IMPLEMENTED_PENDING_CI
+    d: PASS_VERIFIED_PRE_E
+    abcd_verified_head: 3b5f2501137d40fb04d48602c5b042868e0241c5
+    abcd_verified_merge: 66b872387d672b2a04127c5ef55df596c1b0c471
+    abcd_verified_runs: [48359741391, 48359741526, 48359741633, 48359741396, 48359741602, 48359741464]
+    e: IMPLEMENTED_PENDING_CI
+    e_policy: THREE_WORKFLOWS_NO_SIZE_OR_RELEASE_SCAN_GATE
+    e_release_contract: 4
+    e_release_image_builds: ONE_PER_ROLE
+    e_weekly_schedule: SCHEDULE_OR_MANUAL_ONLY
+    e_branch_protection: NOT_VERIFIABLE_API_403
     release_authorized: false
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: IMP-003A
-  reason: Owner prioritizes IMP-003 before CHANGE-002; C published-image scan PASS; A/B functional tests PASS but historical size drift guard failed. D repairs obsolete byte-size equality, retains structural and historical size ceilings; full candidate CI pending. Existing live gates remain.
+  recommended: IMP-003E
+  reason: A-D verified full CI on pre-E candidate. Owner requested final simplification; E implemented pending consolidated CI, then CHANGE-002A. Existing live gates remain.
 execution:
-  next_action: IMP-003A
+  next_action: IMP-003E
 steps:
   DEV-001:
     status: COMPLETE
@@ -1719,7 +1732,7 @@ steps:
     status: PENDING
     dependencies:
     - CHANGE-001H
-    - IMP-003D
+    - IMP-003E
   CHANGE-002B:
     status: PENDING
     dependencies:
@@ -1737,18 +1750,23 @@ steps:
     dependencies:
     - CHANGE-002D
   IMP-003A:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-001H
   IMP-003B:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-003A
   IMP-003C:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-003B
   IMP-003D:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - IMP-003C
+
+IMP-003E:
+    status: IN_PROGRESS
+    dependencies:
+    - IMP-003D

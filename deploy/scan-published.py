@@ -132,7 +132,7 @@ def scan_published(requested=""):
                   "npmLockSha256": hashlib.sha256((work / "package-lock.json").read_bytes()).hexdigest()}
         (OUT / "published-target.json").write_text(json.dumps(target, indent=2) + "\n")
         (OUT / "release-manifest.json").write_bytes(raw)
-        # Same scanner as the final release candidate; no image build or push.
+        # Read-only scan of published images; no image build or push.
         run("bash", "deploy/scan-images.sh", str(work), timeout=2400)
         summary = json.loads((OUT / "scan-summary.json").read_text())
         count = validate_scan(summary, refs)

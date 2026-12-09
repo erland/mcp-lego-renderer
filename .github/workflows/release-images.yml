@@ -33,37 +33,78 @@ jobs:
         run: |
           bash deploy/resolve-release.sh "$REQUESTED_TAG"
           # Old tags use a different release contract; never mix control versions.
-          git show "refs/tags/$REQUESTED_TAG^{commit}:deploy/publish-images.sh" | grep -q '^RELEASE_CONTRACT=3$' || { echo "Use a new tag containing release contract 3"; exit 1; }
-  ldview:
-    needs: gate
-    uses: ./.github/workflows/dev001-render.yml
-    with:
-      source_revision: ${{ needs.gate.outputs.revision }}
-  pdf:
-    needs: gate
-    uses: ./.github/workflows/dev002-pdf.yml
-    with:
-      source_revision: ${{ needs.gate.outputs.revision }}
+          git show "refs/tags/$REQUESTED_TAG^{commit}:deploy/publish-images.sh" | grep -q '^RELEASE_CONTRACT=4$' || { echo "Use a new tag containing release contract 4"; exit 1; }
   service:
     needs: gate
-    uses: ./.github/workflows/dev005-service.yml
-    with:
-      source_revision: ${{ needs.gate.outputs.revision }}
-  worker:
-    needs: gate
-    uses: ./.github/workflows/dev004-worker.yml
-    with:
-      source_revision: ${{ needs.gate.outputs.revision }}
-  publish:
-    needs: [gate, ldview, pdf, service, worker]
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lego_test_admin
+          POSTGRES_PASSWORD: local-ci-admin-only
+          POSTGRES_DB: lego_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lego_test_admin -d lego_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
+      TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
+      TEST_MODAL_DATABASE_URL: postgres://lego_modal_runtime:local-ci-modal-only@127.0.0.1:5432/lego_test
+      TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ needs.gate.outputs.revision }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify service, PostgreSQL and WebKit
+        run: bash deploy/test-service.sh
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-service-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: service/output/
+          if-no-files-found: warn
+          retention-days: 14
+  publish:
+    needs: [gate, service]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lego_test_admin
+          POSTGRES_PASSWORD: local-ci-admin-only
+          POSTGRES_DB: lego_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lego_test_admin -d lego_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
+      TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
+      TEST_MODAL_DATABASE_URL: postgres://lego_modal_runtime:local-ci-modal-only@127.0.0.1:5432/lego_test
+      TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
+      NODE_ENV: test
+      RELEASE_TAG: ${{ needs.gate.outputs.tag }}
+      RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
     permissions:
       contents: write
       packages: write
-    env:
-      RELEASE_TAG: ${{ needs.gate.outputs.tag }}
-      RELEASE_REVISION: ${{ needs.gate.outputs.revision }}
     steps:
       # For retry of an older tag, control scripts come from the trusted workflow
       # revision; the built/tested application comes exclusively from the tag.
@@ -77,16 +118,16 @@ jobs:
           ref: ${{ needs.gate.outputs.revision }}
           path: source
           persist-credentials: false
-      - name: Rebuild pinned images and verify exact candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Build and verify exact production images once
         working-directory: source
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$RELEASE_REVISION"
           bash deploy/build-renderer.sh
-          bash deploy/build-services.sh
-          bash deploy/smoke-compose.sh
-          bash deploy/scan-images.sh
-          python3 -c 'import json; d=json.load(open("worker/output/deployment/security/scan-summary.json")); assert d["status"]=="NO_HIGH_CRITICAL_REPORTED" and d["highCriticalTotal"]==0, "Security review blocks release"'
+          bash deploy/test-production.sh
       - name: Revalidate published release before registry writes
         working-directory: release-control
         env:

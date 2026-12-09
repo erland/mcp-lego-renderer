@@ -1,0 +1,101 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  service:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lego_test_admin
+          POSTGRES_PASSWORD: local-ci-admin-only
+          POSTGRES_DB: lego_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lego_test_admin -d lego_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
+      TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
+      TEST_MODAL_DATABASE_URL: postgres://lego_modal_runtime:local-ci-modal-only@127.0.0.1:5432/lego_test
+      TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify service, PostgreSQL and WebKit
+        run: bash deploy/test-service.sh
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: service-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: service/output/
+          if-no-files-found: warn
+          retention-days: 14
+  production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lego_test_admin
+          POSTGRES_PASSWORD: local-ci-admin-only
+          POSTGRES_DB: lego_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lego_test_admin -d lego_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_MIGRATION_DATABASE_URL: postgres://lego_test_admin:local-ci-admin-only@127.0.0.1:5432/lego_test
+      TEST_DATABASE_URL: postgres://lego_runtime:local-ci-runtime-only@127.0.0.1:5432/lego_test
+      TEST_AUTH_DATABASE_URL: postgres://lego_auth_runtime:local-ci-auth-only@127.0.0.1:5432/lego_test
+      TEST_MODAL_DATABASE_URL: postgres://lego_modal_runtime:local-ci-modal-only@127.0.0.1:5432/lego_test
+      TEST_DISPATCH_DATABASE_URL: postgres://lego_dispatch_runtime:local-ci-dispatch-only@127.0.0.1:5432/lego_test
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Prepare verified renderer inputs
+        run: bash deploy/build-renderer.sh prepare
+      - name: Cache Ubuntu dependency image
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /tmp/lego-worker-deps.tar
+          key: lego-ubuntu-deps-amd64-${{ env.DEPS_KEY }}
+      - name: Build renderer once
+        run: bash deploy/build-renderer.sh build --ci-cache
+      - name: Verify production renderer, transfer, API, dispatcher and Compose
+        run: bash deploy/test-production.sh
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: worker/output/
+          if-no-files-found: warn
+          retention-days: 14

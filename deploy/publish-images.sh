@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-RELEASE_CONTRACT=3
+RELEASE_CONTRACT=4
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 cd "${RELEASE_PROJECT_ROOT:-$script_dir/..}"
 # Only this script, called by the protected release job, pushes packages.
@@ -11,18 +11,19 @@ repo="ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
 out=worker/output/deployment
 test -s "$out/compose-report.json"
 test -s "$out/renderer-provenance.json"
-test -s "$out/security/scan-summary.json"
-python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="NO_HIGH_CRITICAL_REPORTED" and d["highCriticalTotal"]==0' "$out/security/scan-summary.json"
 python3 - "$out/compose-report.json" <<'PY'
 import json,sys
 assert json.load(open(sys.argv[1]))["status"]=="PASS"
 PY
 declare -A local_image=([api]=lego-api:dev011 [dispatcher]=lego-dispatch:dev011 [renderer]=lego-worker:dev004)
-# Refuse to publish a different local image than the one scanned.
+# Refuse to publish a different local image than the one tested.
+test -s "$out/tested-images.tsv"
+test "$(wc -l < "$out/tested-images.tsv")" = 3
 for role in api dispatcher renderer; do
   local_name="${local_image[$role]}"
   actual="$(docker image inspect "$local_name" --format '{{.Id}}')"
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["images"][sys.argv[2]]["imageId"]==sys.argv[3], "Unscanned image"' "$out/security/scan-summary.json" "${local_name/:/-}" "$actual"
+  [[ "$actual" =~ ^sha256:[a-f0-9]{64}$ ]]
+  grep -Fxq "$(printf '%s\t%s' "$local_name" "$actual")" "$out/tested-images.tsv" || { echo "Untested image: $role" >&2; exit 1; }
 done
 # Check all version tags before writing production data. Existing release tags cannot be overwritten.
 # Unknown package/manifest is expected for a first publication; other registry errors fail closed.
@@ -36,7 +37,7 @@ for role in api dispatcher renderer; do
   }
 done
 if [[ "${1:-}" = --preflight ]]; then
-  echo 'All image IDs scanned; version tags unused'
+  echo 'All image IDs tested; version tags unused'
   exit 0
 fi
 [[ "$#" = 0 ]]
@@ -56,13 +57,13 @@ import json,sys
 m=json.load(open(sys.argv[1]))
 assert m["Descriptor"]["digest"]==sys.argv[2], "Registry digest mismatch"
 manifest=m.get("SchemaV2Manifest") or m.get("OCIManifest")
-assert manifest and manifest["config"]["digest"]==sys.argv[3], "Registry image differs from scanned image"
+assert manifest and manifest["config"]["digest"]==sys.argv[3], "Registry image differs from tested image"
 PY
   done
   printf '%s\t%s\t%s\n' "$role" "$image" "$repo-$role@$digest" >> "$out/release-images.tsv"
 done
 python3 - "$out" "$tag" "$RELEASE_REVISION" <<'PY'
-import hashlib,json,pathlib,sys
+import json,pathlib,sys
 out=pathlib.Path(sys.argv[1]); tag=sys.argv[2]; revision=sys.argv[3]
 images={}
 for line in (out/"release-images.tsv").read_text().splitlines():
@@ -70,6 +71,6 @@ for line in (out/"release-images.tsv").read_text().splitlines():
     images[role]={"tag":tagged,"digest":digest}
 assert set(images)=={"api","dispatcher","renderer"}
 p=json.loads((out/"renderer-provenance.json").read_text())
-result={"version":tag,"revision":revision,"releaseScope":"public-images","platform":"linux/amd64","images":images,"rendererSourceSha256":p["renderer_source_sha256"],"ldrawSha256":p["ldraw_sha256"],"securityReportSha256":hashlib.sha256((out/"security/scan-summary.json").read_bytes()).hexdigest()}
+result={"version":tag,"revision":revision,"releaseScope":"public-images","platform":"linux/amd64","images":images,"rendererSourceSha256":p["renderer_source_sha256"],"ldrawSha256":p["ldraw_sha256"]}
 (out/"release-manifest.json").write_text(json.dumps(result,indent=2)+"\n")
 PY

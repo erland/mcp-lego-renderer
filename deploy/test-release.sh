@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fake registry, real publication and security gate logic.
+# Fake registry, real publication and tested-image identity logic.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
@@ -19,9 +19,8 @@ python3 - "$out" <<'PY'
 import hashlib,json,pathlib,sys,os
 out=pathlib.Path(sys.argv[1]); h="a"*64; img="sha256:"+str(1).zfill(64)
 (out/"renderer-provenance.json").write_text(json.dumps({"renderer_source_sha256":h,"ldraw_sha256":h}))
-(out/"security").mkdir()
-names=("lego-api-dev011","lego-dispatch-dev011","lego-worker-dev004")
-(out/"security/scan-summary.json").write_text(json.dumps({"status":"NO_HIGH_CRITICAL_REPORTED","highCriticalTotal":0,"images":{n:{"imageId":img} for n in names}}))
+names=("lego-api:dev011","lego-dispatch:dev011","lego-worker:dev004")
+(out/"tested-images.tsv").write_text("".join(f"{n}\t{img}\n" for n in names))
 PY
 cat > "$work/bin/docker" <<'SH'
 #!/usr/bin/env bash
@@ -60,7 +59,7 @@ m=json.load(open(sys.argv[1]))
 assert set(m["images"])=={"api","dispatcher","renderer"}
 assert m["releaseScope"]=="public-images" and "anonymousPullDenied" not in m
 assert "publicSourceIndexSha256" not in m
-assert len(m["securityReportSha256"])==64
+assert "securityReportSha256" not in m
 assert all("@sha256:" in x["digest"] for x in m["images"].values())
 assert all(x["tag"].endswith(":"+m["version"]) for x in m["images"].values())
 PY
@@ -86,7 +85,10 @@ test ! -s "$FAKE_LOG"
 GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main GITHUB_SHA=1111111111111111111111111111111111111111 RELEASE_PROJECT_ROOT="$PWD" bash deploy/publish-images.sh
 test "$(grep -c '^push ' "$FAKE_LOG")" = 3
 : > "$FAKE_LOG"
-printf '%s\n' '{"status":"REVIEW_REQUIRED","highCriticalTotal":1}' > "$out/security/scan-summary.json"
+# A missing test receipt still blocks publication, but no scanner report is required.
+mv "$out/tested-images.tsv" "$out/tested-images.saved"
 if bash deploy/publish-images.sh; then exit 1; fi
 test ! -s "$FAKE_LOG"
-echo 'Owner release/retry, no overwrite, remote digest/image verification and security gate: PASS'
+mv "$out/tested-images.saved" "$out/tested-images.tsv"
+test ! -e "$out/security"
+echo 'Owner release/retry, no overwrite, tested image and remote digest verification: PASS'
