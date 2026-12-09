@@ -41,6 +41,19 @@ class AdapterTest(unittest.TestCase):
             model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
             with self.assertRaisesRegex(ModelError,'RESOURCE_LIMIT'): instructions(model,backend,p/'test.pdf',max_pages=1)
             self.assertFalse((p/'test.pdf').exists())
+            self.assertEqual(backend.calls,0)
+    def test_optional_budget_does_not_discard_mandatory_pdf(self):
+        class BudgetBackend(FakeBackend):
+            library=Library(Path('/dummy'),frozenset(),frozenset({25,71,72}))
+            def render_marked(self,*args,**kwargs):
+                raise ModelError('RESOURCE_LIMIT','optional marking budget')
+        with TemporaryDirectory() as d:
+            p=Path(d);backend=BudgetBackend(p/'fake.png')
+            model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
+            result=instructions(model,backend,p/'test.pdf')
+            self.assertEqual(result['pages'],7)
+            self.assertTrue((p/'test.pdf').exists())
+
     def test_bad_snapshot_reports_actual_dimensions(self):
         with TemporaryDirectory() as d:
             engine=LDView(LIB,Path(d)/'renders')

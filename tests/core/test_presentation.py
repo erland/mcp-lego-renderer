@@ -1,0 +1,81 @@
+"""Test exact installed instances, trusted aliases and bounded fallback."""
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from PIL import Image
+from renderer.core import Ref, Event, Added, Library, DEFAULT_VIEW, I, ModelError
+from renderer.presentation import new_indices, marked_snapshot, highlighted_view, MARKER
+
+ROT=(-1.,0.,0.,0.,1.,0.,0.,0.,-1.)
+LIB=Library(Path("/dummy"),frozenset(),frozenset({4,7,15,47,80,11000}))
+DEFS={4:("VALUE #B40000 EDGE #333333",""),7:("VALUE #999999 EDGE #333333",""),
+      15:("VALUE #FFFFFF EDGE #333333",""),47:("VALUE #FCFCFC EDGE #FFFFFF"," ALPHA 128"),
+      80:("VALUE #767676 EDGE #333333"," METAL")}
+def step(old,new):
+    return Event("main.ldr",(),2,tuple(Added(p.name,p.color,(Ref(p.name,p.color),))
+                 for p in new),tuple(old)+tuple(new),DEFAULT_VIEW)
+
+class PresentationTests(unittest.TestCase):
+    def test_exact_multiset(self):
+        old=Ref("3001.dat",7,(10.,0.,20.),I)
+        rot=replace(old,matrix=ROT)
+        e=step([old],[old,rot])
+        self.assertEqual(new_indices(e,[old]),(1,2))
+        self.assertEqual(new_indices(e,[replace(old,color=4)]),())
+        self.assertEqual(new_indices(e,[]),())
+        self.assertEqual(new_indices(replace(e,added=()),[old]),())
+        self.assertEqual(e.cumulative,(old,old,rot))
+
+    def test_nested_installed_geometry(self):
+        old=Ref("3020.dat",7)
+        a=Ref("3003.dat",4,(-100.,-24.,0.),ROT)
+        b=Ref("3004.dat",15,(-100.,-48.,0.),ROT)
+        child=Added("nested.ldr",4,(Ref("3003.dat",4),Ref("3004.dat",15)))
+        e=Event("main.ldr",(2,),3,(child,),(old,a,b),DEFAULT_VIEW)
+        self.assertEqual(new_indices(e,[old]),(1,2))
+        data=marked_snapshot(e.cumulative,(1,2),LIB,DEFS,MARKER).decode()
+        self.assertIn("1 7 0 0 0",data)
+        self.assertIn("1 11001 -100 -24 0 -1 0 0 0 1 0 0 0 -1 3003.dat",data)
+        self.assertIn("1 11002 -100 -48 0 -1 0 0 0 1 0 0 0 -1 3004.dat",data)
+
+    def test_materials_and_invalid_style(self):
+        refs=(Ref("3003.dat",47),Ref("3003.dat",47),Ref("3003.dat",80))
+        data=marked_snapshot(refs,(1,2),LIB,DEFS,MARKER).decode()
+        self.assertIn("CODE 11001 VALUE #FCFCFC EDGE #FF00FF ALPHA 128",data)
+        self.assertIn("CODE 11002 VALUE #767676 EDGE #FF00FF METAL",data)
+        self.assertIn("1 47 ",data)
+        with self.assertRaises(ModelError):
+            marked_snapshot(refs,(1,1),LIB,DEFS,MARKER)
+        with self.assertRaises(ModelError):
+            marked_snapshot(refs,(3,),LIB,DEFS,MARKER)
+        with self.assertRaises(ModelError):
+            marked_snapshot(refs,(1,),LIB,DEFS,"#BADBAD")
+        with self.assertRaisesRegex(ModelError,"RENDER_FAILED"):
+            marked_snapshot(refs,(1,),LIB,{},MARKER)
+
+    def test_one_optional_render_and_fallback(self):
+        old=Ref("3001.dat",7); e=step([old],[replace(old,pos=(0.,-24.,0.))])
+        with TemporaryDirectory() as d:
+            original=Path(d)/"original.png"; marked=Path(d)/"marked.png"
+            Image.new("RGB",(16,16),"gray").save(original)
+            Image.new("RGB",(16,16),"magenta").save(marked)
+            class Backend:
+                calls=0
+                mode="ok"
+                def render_marked(self,parts,indices,view):
+                    self.calls+=1
+                    assert parts==e.cumulative and indices==(1,) and view==e.view
+                    if self.mode=="failed": raise ModelError("RENDER_FAILED","test")
+                    if self.mode=="budget": raise ModelError("RESOURCE_LIMIT","test")
+                    return marked if self.mode=="ok" else original
+            b=Backend()
+            self.assertEqual(highlighted_view(e,[old],b,original),(marked,"New parts: magenta edges"))
+            b.mode="hidden"
+            self.assertEqual(highlighted_view(e,[old],b,original),(original,"New-part marking not visible in this view"))
+            b.mode="failed"
+            self.assertEqual(highlighted_view(e,[old],b,original),(original,"New-part marking unavailable"))
+            b.mode="budget"
+            with self.assertRaisesRegex(ModelError,"RESOURCE_LIMIT"):
+                highlighted_view(e,[old],b,original)
+            self.assertEqual(b.calls,4)

@@ -167,3 +167,17 @@ A–D PASS på verifierad tidigare kandidat 3b5f250. IMP-003E (ägarbeslut 2026-
 E tekniskt COMPLETE: konsoliderad CI 48364855220, service och production PASS på 24fe7aa (4m23s, varm cache). Se [slutverifiering](imp-003-build-simplification.md). CHANGE-002A efter merge av PR #52; befintliga livegrindar och separat releasebeslut kvar. Ingen faktisk publicering eller ny Modal-körning.
 
 CHANGE-002A: [baslinje och presentationskontrakt](change-002a-presentation-baseline.md) COMPLETE efter full CI 48368293805 och faktisk PDF/PNG-integritet samt visuell review av samtliga 14 sidor. 14 delar, 10 events, 17 unika renders, kall 5.166 s / varm 0.353 s. B nästa efter merge av PR #53; ingen B-implementation ännu.
+
+CHANGE-002B: [placeringsguider](change-002b-placement-guides.md) reviderade till riktiga nya färger och grå tidigare delar, orange endast reserv. Ny verklig CI och visuell review återstår. CHANGE-002C väntar.
+
+CHANGE-002B-REV1 (owner decision): test custom LDraw EDGE on new physical refs in the existing production LDView image; preserve VALUE and all material attributes, compare actual PNGs with and without edges. Existing PDF stays unchanged until feasibility and visual acceptance. See [REV1 experiment](change-002b-rev1-edge-colour.md). REV2 implementation and REV3 regression only after REV1 review; no release/deploy/Modal.
+
+CHANGE-002B-REV1 COMPLETE (feasibility only): CI 48388943982 service/production PASS, verified 56 PNG hashes, independent RGB comparisons and actual visual review of all eight cases. Proceed to REV2 using trusted temporary colour definitions and explicit LDView edges; assess line legibility at actual PDF size. B remains IN_PROGRESS; no release/deploy/Modal.
+
+CHANGE-002B-REV2: single-view PDF implementation, magenta EDGE with EdgeThickness=2 candidate, one optional same-view render per partial event; normal image fallback, preserved original, BOM, icons and limits. [REV2 evidence](change-002b-rev2-single-view.md). Real PDF, styles and full CI pending; no merge or release.
+
+CHANGE-002B-REV2 COMPLETE: full CI 48391209433 PASS on a38c502, 14 A4 pages independently rendered/reviewed, PDF/warm and 22 render plus 4 style PNG hashes verified, image placement counts verified. Retain magenta/EdgeThickness=2. Actual measurements 22 unique renders/41 requests, 7.225 s cold / 0.518 s warm, 1066322 PDF bytes. Next REV3 final regression and current-state documentation reconciliation before B COMPLETE. C waits; no release/deploy/Modal.
+
+CHANGE-002B-REV3: exact DEV-013C borg-100 fixture, offline production LDView/PDF, 100 parts/47 events/50 A4 pages, independent step/icon/BOM and embedded model-image verification, warm determinism and all partial events accounted for. Current README/FR-005/ADR-002/renderer docs reconciled with owner decision. No production code change; magenta/EdgeThickness=2 retained. [REV3 evidence](change-002b-rev3-regression.md). Full CI and visual review pending before B COMPLETE. C waits; no release/deploy/Modal.
+
+CHANGE-002B-REV3 and CHANGE-002B COMPLETE: full CI 48395144409 PASS on 7b52118, exact DEV-013C borg-100 source verified independently, 63 render hashes, 47 embedded model images pixel-exact, all 50 A4 pages visually reviewed, 42/42 partial events have marker response and no fallback. Prescribed view still occludes some wall geometry, especially p.43; no universal visibility guarantee. Retain magenta/EdgeThickness=2, production code unchanged in REV3. Next C after merge of PR #54 and green latest checks; no release/deploy/Modal.

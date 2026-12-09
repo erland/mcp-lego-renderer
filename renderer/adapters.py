@@ -9,6 +9,8 @@ from time import monotonic
 import os
 import subprocess
 from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
+from .presentation import (highlighted_view, colour_definitions, marked_snapshot,
+                           MARKER, MARKERS, EDGE_THICKNESS)
 
 PDF_RENDER_SIZE = (1000, 800)
 
@@ -20,15 +22,30 @@ class LDView:
         self.timeout=timeout; self.deadline=monotonic()+total_timeout
         self.max_images=max_images; self.records=[]; self.cache={}
         self.max_cache_bytes=max_cache_bytes; self.cache_bytes=0
+        self._colour_definitions=None
 
     def render(self, parts, view=DEFAULT_VIEW, size=PDF_RENDER_SIZE):
+        return self._render(parts,view,size)
+
+    def render_marked(self, parts, indices, view=DEFAULT_VIEW, size=PDF_RENDER_SIZE,
+                      *, marker=MARKER, thickness=EDGE_THICKNESS):
+        # Internal-only bounded style knobs; never sourced from uploaded input.
+        if marker not in MARKERS or type(thickness) is not int or thickness not in (0,2):
+            raise ModelError('INVALID_MODEL','invalid internal edge style')
+        if self._colour_definitions is None:
+            self._colour_definitions=colour_definitions(self.library)
+        parts=tuple(parts)
+        content=marked_snapshot(parts,tuple(indices),self.library,self._colour_definitions,marker)
+        return self._render(parts,view,size,content,thickness)
+
+    def _render(self, parts, view, size, content=None, thickness=None):
         from PIL import Image, ImageChops
         parts=tuple(parts); view=tuple(view)
         if not parts or len(view)!=9 or len(size)!=2 or not all(isinstance(n,int) and 128<=n<=2048 for n in size):
             raise ModelError('INVALID_MODEL','invalid render request')
         # Only internally generated filenames and argument values, never original input paths.
-        content=snapshot(parts)
-        key=sha256(content+repr((view,size)).encode()).hexdigest()
+        if content is None: content=snapshot(parts)
+        key=sha256(content+repr((view,size) if thickness is None else (view,size,'marked',thickness)).encode()).hexdigest()
         if key in self.cache: return self.cache[key]
         if len(self.records)>=self.max_images or monotonic()>=self.deadline:
             raise ModelError('RESOURCE_LIMIT','render budget')
@@ -41,6 +58,9 @@ class LDView:
                  '-SaveSnapshot='+str(result_path),'-SaveWidth='+str(size[0]),'-SaveHeight='+str(size[1]),
                  '-SaveZoomToFit=1','-DefaultZoom=0.8','-AutoCrop=0','-SaveAlpha=0',
                  '-BackgroundColor3=0xFFFFFF','-CheckPartTracker=0','-ProcessLDConfig=1','-DefaultMatrix='+','.join(format(x,'.10g') for x in view)]
+            if thickness is not None:
+                cmd+=['-ShowHighlightLines=1','-BlackHighlights=0','-ConditionalHighlights=1',
+                      '-EdgeThickness='+str(thickness)]
             env=dict(os.environ,HOME=str(tmp),XDG_CONFIG_HOME=str(tmp/'config'),LC_ALL='C',LIBGL_ALWAYS_SOFTWARE='1')
             try:
                 r=subprocess.run(cmd,cwd=tmp,env=env,capture_output=True,timeout=min(self.timeout,max(.1,self.deadline-monotonic())))
@@ -70,7 +90,7 @@ class LDView:
 
 
 def instructions(model: Validated, backend, path, max_pages=400):
-    """Simple general layout. Repeat subassembly steps per instance, no inferred steps."""
+    """One actual-colour view per step, with optional new-part edge marking."""
     from reportlab.pdfgen import canvas
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.colors import HexColor
@@ -78,6 +98,47 @@ def instructions(model: Validated, backend, path, max_pages=400):
     events=model.require_sequence()
     path=Path(path)
     W,H=A4
+    # Render mandatory content first. Optional guides must never consume the
+    # render budget needed by the actual-colour views or the parts inventory.
+    planned=[]
+    for e in events:
+        groups={}
+        for a in e.added:
+            k=(a.name,a.color,a.parts);groups[k]=groups.get(k,0)+1
+        groups=list(groups.items())
+        chunks=[groups[i:i+3] for i in range(0,len(groups),3)]
+        planned.append((e,chunks))
+    # Reject an oversized page plan before doing any renderer work.
+    if 1+sum(len(chunks) for _,chunks in planned)+(len(model.bom)+5)//6>max_pages:
+        raise ModelError('RESOURCE_LIMIT','PDF page budget')
+    cover=backend.render(model.parts)
+    panels=[]
+    for e,chunks in planned:
+        assembly=backend.render(e.cumulative,e.view)
+        icons=[[(name,col,qty,backend.render(parts, size=PDF_RENDER_SIZE))
+                for (name,col,parts),qty in chunk] for chunk in chunks]
+        panels.append((e,assembly,icons))
+    inventory=[(col,name,qty,backend.render((Ref(name,col),),size=PDF_RENDER_SIZE))
+               for (col,name),qty in model.bom]
+    previous={}
+    views=[]
+    exhausted=False
+    for e,assembly,_ in panels:
+        before=previous.get(e.instance,())
+        if not before:
+            selected=(assembly,'All shown parts are new')
+        elif exhausted:
+            selected=(assembly,'New-part marking unavailable')
+        else:
+            try:
+                selected=highlighted_view(e,before,backend,assembly)
+            except ModelError as exc:
+                if exc.code!='RESOURCE_LIMIT':
+                    raise
+                exhausted=True
+                selected=(assembly,'New-part marking unavailable')
+        views.append(selected)
+        previous[e.instance]=e.cumulative
     # Stage in same directory; no partial PDF published on failure.
     with TemporaryDirectory(prefix='pdf-',dir=path.parent) as tmp:
         temp=Path(tmp)/'instructions.pdf'; c=canvas.Canvas(str(temp),pagesize=A4,invariant=1)
@@ -104,31 +165,26 @@ def instructions(model: Validated, backend, path, max_pages=400):
                 while n>1 and stringWidth(remaining[:n],'Helvetica',9)>maxwidth: n-=1
                 txt(x,y,remaining[:n],9); remaining=remaining[n:]; y-=12
         page('Building instructions',f'{len(model.parts)} physical parts | {len(events)} steps')
-        image(backend.render(model.parts),45,100,W-90,H-250);c.showPage()
+        image(cover,45,100,W-90,H-250);c.showPage()
         instance_ids={key:i+1 for i,key in enumerate(dict.fromkeys(e.instance for e in events if e.instance))}
-        for e in events:
-            groups={}
-            for a in e.added:
-                k=(a.name,a.color,a.parts);groups[k]=groups.get(k,0)+1
-            groups=list(groups.items())
-            # Three groups per page to reserve room for full names and a large assembly image.
-            chunks=[groups[i:i+3] for i in range(0,len(groups),3)]
-            assembly=backend.render(e.cumulative,e.view)
+        for (e,assembly,chunks),(selected,view_label) in zip(panels,views):
             for k,chunk in enumerate(chunks,1):
                 context='Main model' if not e.instance else 'Subassembly '+str(instance_ids[e.instance])
                 page(context+' - step '+str(e.number),f'Add parts | {k}/{len(chunks)} | {len(e.cumulative)} cumulative physical parts')
-                for j,((name,col,parts),qty) in enumerate(chunk):
+                for j,(name,col,qty,icon) in enumerate(chunk):
                     x=36+j*174
-                    image(backend.render(parts, size=PDF_RENDER_SIZE),x,H-243,150,125)
+                    image(icon,x,H-243,150,125)
                     kind = 'subassembly' if name.endswith(('.ldr','.mpd')) else f'colour {col}'
                     txt(x,H-257,f'{qty}x  |  {kind}',11,True);label(name,x,H-271)
-                image(assembly,45,65,W-90,H-440);c.showPage()
-        groups=list(model.bom)
+                txt(45,64,view_label,10,True)
+                image(selected,45,84,W-90,H-459)
+                c.showPage()
+        groups=inventory
         for i in range(0,len(groups),6):
             page('Parts inventory',f'{len(model.parts)} physical parts | {i+1}-{min(i+6,len(groups))} of {len(groups)} part/colour types')
-            for j,((col,name),qty) in enumerate(groups[i:i+6]):
+            for j,(col,name,qty,icon) in enumerate(groups[i:i+6]):
                 y=H-200-j*95
-                image(backend.render((Ref(name,col),),size=PDF_RENDER_SIZE),36,y,100,80)
+                image(icon,36,y,100,80)
                 txt(152,y+55,f'{qty}x | colour {col}',12,True);label(name,152,y+38,350)
                 c.setStrokeColor(HexColor('#D4DEE5'));c.line(36,y-4,W-36,y-4)
             c.showPage()
