@@ -1,15 +1,13 @@
-"""CHANGE-002B-REV2: verify single-view PDF and actual edge styles.
+"""CHANGE-002B-REV2: verify single-view PDF and selected edge style.
 
 Only synthetic fixtures; real installed production LDView and ReportLab.
 Timing and byte metrics are observations, never release thresholds.
 """
 from collections import Counter
-from dataclasses import replace
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 from time import monotonic
@@ -161,13 +159,13 @@ def main(out):
     warm_seconds=monotonic()-start
     assert warm==cold and (out/"warm.pdf").read_bytes()==pdf.read_bytes()
     assert len(backend.records)==unique and backend.requests==requests*2
+    (out/"warm.pdf").unlink()
     info,text,placements=validate_pdf(pdf)
     (out/"pdfinfo.txt").write_text(info)
     (out/"instructions.txt").write_text(text)
-    # Copy the actual cached cover render (not an illustration or fake backend).
+    # Validate the actual cached cover render without copying a duplicate.
     cover=backend.render(model.parts)
     assert len(backend.records)==unique
-    shutil.copyfile(cover,out/"model.png")
     with Image.open(cover) as im:
         assert im.size==PDF_RENDER_SIZE
     for target,engine,limit in [
@@ -182,10 +180,8 @@ def main(out):
             raise AssertionError("budget was not enforced")
         assert not (out/target).exists()
     assert FIXTURE.read_bytes()==source
-    subprocess.run(["pdftoppm","-r","85","-png",str(pdf),str(out/"page")],check=True)
-    assert len(list(out.glob("page-*.png")))==14
     report={
-        "status":"AUTOMATED_PASS_VISUAL_REVIEW_PENDING",
+        "status":"AUTOMATED_PASS",
         "source_sha256":model.source_sha256,
         "parts":len(model.parts),"events":len(model.events),
         "event_identity":[{"instance":e.instance,"model":e.model,"number":e.number,
@@ -214,28 +210,6 @@ def main(out):
                    "max_pages":400,"page_limit_no_partial":True,"image_limit_no_partial":True},
         "renders":backend.records,
     }
-    # Real style evaluation, separate from production measurements.
-    event,n=partial[-1]
-    style_backend=LDView(lib,out/"style-renders")
-    original=style_backend.render(event.cumulative,event.view)
-    indices=tuple(range(len(event.cumulative)-n,len(event.cumulative)))
-    from PIL import ImageDraw
-    sheet=Image.new("RGB",(1000,800),"white")
-    draw=ImageDraw.Draw(sheet)
-    styles=[]
-    for i,(marker,thickness) in enumerate([(MARKER,0),(MARKER,2),("#FFD700",2),("#00C8E8",2)]):
-        marked=style_backend.render_marked(event.cumulative,indices,event.view,marker=marker,thickness=thickness)
-        pixels=marker_response(original,marked,marker)
-        assert pixels>0,(marker,thickness)
-        styles.append({"marker":marker,"thickness":thickness,"marker_pixels":pixels,"sha256":digest(marked)})
-        shutil.copyfile(marked,out/f"style-{i}.png")
-        with Image.open(marked) as im:
-            im.thumbnail((500,370))
-            x=(i%2)*500;y=(i//2)*400
-            draw.text((x+10,y+5),f"{marker} | EdgeThickness={thickness} | {pixels} pixels",fill="black")
-            sheet.paste(im,(x+(500-im.width)//2,y+25))
-    sheet.save(out/"style-comparison.png")
-    report["style_evaluation"]=styles
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
     print("INSTRUCTION_PRESENTATION_REV2 "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))

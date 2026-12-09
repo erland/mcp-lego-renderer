@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002C
-in_progress: null
+selected_step: CHANGE-002B-CLEANUP
+in_progress: CHANGE-002B-CLEANUP
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1564,6 +1564,14 @@ verification:
     evidence: docs/change-002b-rev3-regression.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change002b_cleanup:
+    status: IMPLEMENTED_PENDING_CI
+    baseline_head_sha: 62b5e528ed67cd2cd08da843021935bfecde33e5
+    baseline_ci: 48395144409
+    baseline_artifact_bytes: 20769110
+    evidence: docs/change-002b-cleanup.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1630,10 +1638,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002C
-  reason: CHANGE-002B REV1-REV3 complete; full CI and borg-100 PDF review PASS with documented occlusion limitation. Merge PR 54 after green latest checks before C. Existing live gates remain.
+  recommended: CHANGE-002B-CLEANUP
+  reason: Owner requests removal of one-off visual experiments before C; CI and measurement pending. Existing live gates remain.
 execution:
-  next_action: CHANGE-002C
+  next_action: CHANGE-002B-CLEANUP
 steps:
   DEV-001:
     status: COMPLETE
@@ -1876,10 +1884,14 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002A
+  CHANGE-002B-CLEANUP:
+    status: IN_PROGRESS
+    dependencies:
+    - CHANGE-002B
   CHANGE-002C:
     status: PENDING
     dependencies:
-    - CHANGE-002B
+    - CHANGE-002B-CLEANUP
   CHANGE-002D:
     status: PENDING
     dependencies:
