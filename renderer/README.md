@@ -46,4 +46,4 @@ CHANGE-002D3: display-only global step numbers 1..len(shown), bare large numbers
 
 D3 initial actual PDF review: number semantics and image/frame identity PASS; compact lower number nearly touches divider. Both compact header baselines lowered 6 pt; new actual PDF spacing assertion. D3 verified COMPLETE in CI 48480201146 and corrected PDF review: 6.46 pt margin on all 21 compact pages, unchanged page plan, all 184 image placements, frames and physical BOM.
 
-CHANGE-002D3 REV2: normal all-new and successful marker captions are omitted from PDF; both fallback warnings remain, internal marker statuses and rendering unchanged. Same geometry and page plan. Reverification pending.
+CHANGE-002D3 REV2: normal all-new and successful marker captions are omitted from PDF; both fallback warnings remain, internal marker statuses and rendering unchanged. Same geometry and page plan. REV2 COMPLETE in CI 48482139732 and actual PDF review: 67 routine captions removed, all remaining text/geometry and 184 image placements identical, both fallback warnings verified by unit/adapter drawing tests.

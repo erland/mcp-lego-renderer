@@ -61,3 +61,5 @@ CHANGE-002D3: första CI 48478559982 PASS, faktiska PDF:er uppfyller nummerfölj
 CHANGE-002D3 COMPLETE på ab0f575/CI 48480201146: faktisk marginal 6,46 pt på samtliga 21 tvåpanelsidor, endast kompakta stegrubriker flyttade 6 pt. Samtliga 184 bildplaceringar, 67 ramar, sidplan, intern byggordning och fysisk BOM bevarade. Omslag och löpnummer verifierade i faktiska PDF:er. [Slutverifiering](change-002d3-global-step-numbering.md). E efter merge PR #59.
 
 CHANGE-002D3 REV2: ägaren tar bort rutintexterna Alla visade delar är nya och Nya delar: magenta kantmarkering. Behåll undantagsvarningar för utebliven/osynlig markering, all bilddata, sidplan, intern status och fysisk BOM. Samma PR #59, ny CI/PDF review krävs före COMPLETE.
+
+CHANGE-002D3 REV2 COMPLETE på 29ebad9/CI 48482139732: 67 rutintexter borttagna, övriga textspans och bild-/ramgeometri exakt lika, fysisk BOM och marginal 6,46 pt kvar. Båda fallback-varningar verifierade i riktade PDF-draw-tester med fake raster, inga fallback-fall i normala verkliga modeller. [Slutverifiering REV2](change-002d3-global-step-numbering.md). E efter merge PR #59.
