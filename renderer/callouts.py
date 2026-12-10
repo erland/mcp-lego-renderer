@@ -1,5 +1,6 @@
 """Conservative PDF-only inline subassemblies, using existing exact groups."""
 from collections import defaultdict
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
 MAX_CALLOUT_PARTS=6
 MAX_CALLOUT_STEPS=3
@@ -57,3 +58,20 @@ def plan_callouts(planned,instance_ids,totals,label_fits):
 def visible_indices(planned,callouts):
     hidden={i for indices in callouts.values() for i in indices}
     return tuple(i for i in range(len(planned)) if i not in hidden)
+
+def callout_warning_lines(warning,width):
+    """Word-wrap the small internal warning catalogue using its actual font."""
+    if not warning:
+        return ()
+    lines=[]
+    line=""
+    for word in warning.split():
+        trial=f"{line} {word}" if line else word
+        if line and stringWidth(trial,"Helvetica-Bold",9)>width:
+            lines.append(line)
+            line=word
+        else:
+            line=trial
+    if line:
+        lines.append(line)
+    return tuple(lines)

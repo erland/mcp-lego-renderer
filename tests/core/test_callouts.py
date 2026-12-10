@@ -4,7 +4,10 @@ from dataclasses import replace
 from pathlib import Path
 from renderer.core import Library, preflight
 from renderer.grouping import group_subassemblies
-from renderer.callouts import plan_callouts,visible_indices
+from renderer.callouts import plan_callouts,visible_indices,callout_warning_lines
+from renderer.pdf_text import marker_note
+from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.lib.pagesizes import A4
 
 LIB=Library(Path("/dummy"),frozenset({"3003.dat","3004.dat","3020.dat","3001.dat"}),
             frozenset({1,2,4,7,14,15,72}))
@@ -51,3 +54,15 @@ class CalloutTests(unittest.TestCase):
         e,chunks=p[3]
         p[3]=(replace(e,cumulative=e.cumulative+(e.cumulative[0],)*4),chunks)
         self.assertEqual(plan_callouts(p,ids,totals,lambda *_:True),{})
+
+    def test_warning_wrap_preserves_words_and_font(self):
+        for language in ("sv","en"):
+            for status in ("New-part marking unavailable","New-part marking not visible in this view"):
+                note=marker_note(status,language)
+                for columns in (1,2,3):
+                    width=(A4[0]-60)/columns-16
+                    lines=callout_warning_lines(note,width)
+                    self.assertLessEqual(len(lines),2)
+                    self.assertEqual(" ".join(lines),note)
+                    self.assertTrue(all(stringWidth(line,"Helvetica-Bold",9)<=width for line in lines))
+        self.assertEqual(callout_warning_lines(None,145),())

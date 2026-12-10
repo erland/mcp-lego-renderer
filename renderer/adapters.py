@@ -14,7 +14,7 @@ from .presentation import (highlighted_view, colour_definitions, marked_snapshot
 
 from .grouping import group_subassemblies
 from .layout import plan_pages, INVENTORY_PER_PAGE
-from .callouts import plan_callouts, visible_indices, CALLOUT_LABEL_WIDTH
+from .callouts import plan_callouts, visible_indices, CALLOUT_LABEL_WIDTH, callout_warning_lines
 from .pdf_text import DEFAULT_LANGUAGE, translator, colour_names, item_lines, marker_note
 
 PDF_RENDER_SIZE = (1000, 800)
@@ -232,9 +232,9 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                 item(lines,qty,x+8,H-221)
                 image(local_image,x+8,H-340,width-16,110)
                 warning=marker_note(local_status,language)
-                if warning:
-                    # Both supported warnings fit even in the three-column box.
-                    txt(x+8,H-355,warning,9,True)
+                warning_lines=callout_warning_lines(warning,width-16)
+                for row,line in enumerate(warning_lines):
+                    txt(x+8,H-355 if len(warning_lines)==1 else H-350-row*10,line,9,True)
         page(tr('Building instructions'),tr('{parts} physical parts | {steps} steps',parts=len(model.parts),steps=len(visible)))
         image(cover,45,100,W-90,H-250);c.showPage()
         for sheet in page_plan:
