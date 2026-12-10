@@ -53,4 +53,4 @@ Aktuell prioritering: IMP-003E tekniskt klart; [CHANGE-002](docs/change-002-inst
 
 CHANGE-002C COMPLETE: [gruppering av identiska delmodellinstruktioner](docs/change-002c-grouping.md) verifierad i CI 48405172765 och faktisk PDF-granskning; borg 50→34 sidor. D nästa efter merge av PR #56 och gröna senaste checks. Original, fysisk BOM och expanderade events kvar. Ingen release, deploy eller Modal.
 
-CHANGE-002D: [kompakt A4-layout](docs/change-002d-compact-layout.md) implementerad; två enkla steg per sida när säkert, tydligare byggantal, tvåkolumns fysisk dellista. Förväntad borg 34→24 sidor. CI och PDF-granskning pending. Ingen release, deploy eller Modal.
+CHANGE-002D COMPLETE: [kompakt A4-layout](docs/change-002d-compact-layout.md) verifierad i CI 48452941258 och faktisk PDF-granskning; två enkla steg per sida när säkert, tydligare byggantal, tvåkolumns fysisk dellista. Borg 34→24 sidor (50→24 totalt), alla 184 bildplaceringar pixelidentiska i ordning och fysiska kvantiteter bevarade. E nästa efter merge av PR #57 och gröna senaste checks. Ingen release, deploy eller Modal.

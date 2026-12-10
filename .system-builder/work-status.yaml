@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002D
-in_progress: CHANGE-002D
+selected_step: CHANGE-002E
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -63,6 +63,7 @@ completed_steps:
 - CHANGE-002B
 - CHANGE-002B-CLEANUP
 - CHANGE-002C
+- CHANGE-002D
 verification:
   planning_handoff:
     status: PASS
@@ -1645,7 +1646,49 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002d:
-    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    status: COMPLETE
+    verified_head_sha: a081d28bec1718d1745867a7c165697ba2def777
+    ci_run: 48452941258
+    production_job: 148833525788
+    service_job: 148833525610
+    production_artifact_id: 16356673613
+    comparison_main_run: 48452141236
+    comparison_main_artifact_id: 16356733201
+    actual_pdf_files_reviewed: 7
+    actual_pdf_pages_reviewed: 60
+    distinct_pdf_pages_visually_reviewed: 44
+    ordered_embedded_image_placements_pixel_identical: 184
+    text_image_bounds_and_overlap: PASS
+    png_byte_identical: 16
+    original_render_records_identical: 85
+    borg_pdf_pages: 24
+    borg_original_events: 47
+    borg_presented_events: 31
+    borg_physical_parts: 100
+    borg_compact_step_pages: 9
+    borg_full_step_pages: 13
+    borg_marked_events: 28
+    borg_fallback_events: 0
+    borg_embedded_model_images_verified: 31
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    borg_pdf_bytes: 2390692
+    borg_pdf_sha256: 2ebc06182a99e58c293c0918af41cf4b7a286937277a58c13544d455b7c181e0
+    borg_cold_seconds: 29.302
+    borg_warm_seconds: 1.395
+    small_pdf_pages: 9
+    small_render_requests: 36
+    small_unique_renders: 22
+    small_pdf_bytes: 1062091
+    small_pdf_sha256: 8c417c8b35fe027ed41d67f5ab30128028deae0a6f48d1b465400a987202252c
+    small_cold_seconds: 7.248
+    small_warm_seconds: 0.510
+    basic_pdf_pages: 5
+    repeated_pdf_pages: 6
+    long_name_unit_and_font_geometry: PASS
+    max_length_real_library_pdf: NOT_TESTED
+    visual_review: PASS
+    same_backend_warm_pdf_byte_identity: PASS
     baseline_head_sha: c4f7d2a5d9529c2cbc93e1c86e1c44cddbed02bf
     baseline_ci: 48405172765
     baseline_borg_pages: 34
@@ -1721,10 +1764,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002D
-  reason: CHANGE-002D compact A4 page planning implemented; full CI and actual PDF review pending. Existing live gates remain.
+  recommended: CHANGE-002E
+  reason: CHANGE-002D complete; full CI and actual PDF review PASS, 34 to 24 borg pages, identical ordered embedded image content and original physical BOM/step coverage. Merge PR 57 after green latest checks before integrated acceptance E. Existing live gates remain.
 execution:
-  next_action: CHANGE-002D
+  next_action: CHANGE-002E
 steps:
   DEV-001:
     status: COMPLETE
@@ -1976,7 +2019,7 @@ steps:
     dependencies:
     - CHANGE-002B-CLEANUP
   CHANGE-002D:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002C
   CHANGE-002E:
