@@ -53,11 +53,17 @@ def verify_compact_header_spacing(path,pages):
 # of the production translator and trusted palette parser.
 COLOURS={1:"Blue",2:"Green",4:"Red",7:"Light Grey",14:"Yellow",15:"White",72:"Dark Bluish Grey"}
 MARKER_LABELS={
-    "All shown parts are new":"Alla visade delar är nya",
-    "New parts: magenta edges":"Nya delar: magenta kantmarkering",
     "New-part marking not visible in this view":"Kantmarkering syns inte i denna vy",
     "New-part marking unavailable":"Kantmarkering kunde inte visas",
 }
+
+def verify_marker_note(panel,status):
+    # Success states are silent; the renderer still distinguishes them internally.
+    for caption in ("Alla visade delar är nya","Nya delar: magenta kantmarkering",
+                    "All shown parts are new","New parts: magenta edges"):
+        assert caption not in panel,(status,panel)
+    for warning,caption in MARKER_LABELS.items():
+        assert (caption in panel)==(status==warning),(status,panel)
 
 def panels(text):
     # A header starts with a bare step number, optionally a continuation,

@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002E
-in_progress: null
+selected_step: CHANGE-002D3
+in_progress: CHANGE-002D3
 completed_steps:
 - DEV-001
 - DEV-002
@@ -65,7 +65,6 @@ completed_steps:
 - CHANGE-002C
 - CHANGE-002D
 - CHANGE-002D2
-- CHANGE-002D3
 verification:
   planning_handoff:
     status: PASS
@@ -1764,70 +1763,19 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002d3:
-    status: COMPLETE
-    verified_head_sha: ab0f5751317187ecc686d86e0b596276a3b7576f
-    ci_run: 48480201146
-    production_job: 148925613940
-    service_job: 148925613563
-    production_artifact_id: 16369907180
-    actual_pdf_files_checked: 7
-    actual_pdf_pages_checked: 60
-    compact_pages_spacing_verified: 21
-    lower_header_margin_before_pt: 0.46
-    lower_header_margin_after_pt: 6.46
-    lower_header_margin_minimum_pt: 5
-    header_baseline_shift_pt: 6
-    moved_header_text_spans: 94
-    other_pages_pixel_identical_to_prior_d3: 39
-    duplicate_pages_pixel_and_text_identical: 16
-    step_headers_verified: 67
-    frames_and_vector_geometry_identical: 67
-    ordered_embedded_image_placements_pixel_and_position_identical: 184
-    original_render_records_identical: 85
-    png_byte_identical: 16
-    bom_csv_byte_identical: 3
-    exact_header_sequence_and_cover_count: PASS
-    corrected_pdf_review: PASS
-    borg_original_events: 47
-    borg_presented_events: 31
-    borg_physical_parts: 100
-    borg_pdf_pages: 24
-    borg_embedded_model_images_verified: 31
-    borg_marked_events: 28
-    borg_fallback_events: 0
-    borg_pdf_bytes: 2392972
-    borg_pdf_sha256: d84bd95da71bc39cdc24b830b101d1adb1d4d75352c74f0bfc6369e05fbfd8a6
-    borg_render_requests: 104
-    borg_unique_renders: 63
-    borg_cold_seconds: 29.359
-    borg_warm_seconds: 1.431
-    small_original_events: 10
-    small_presented_events: 8
-    small_physical_parts: 14
-    small_pdf_pages: 9
-    small_pdf_bytes: 1062832
-    small_pdf_sha256: 360b617b5a88930a28e341b25341b6a05326e01fd36c055bb95ddc16bb6434e1
-    small_render_requests: 36
-    small_unique_renders: 22
-    small_cold_seconds: 7.288
-    small_warm_seconds: 0.512
-    basic_pdf_pages: 5
-    repeated_pdf_pages: 6
-    physical_print_build: NOT_TESTED
-    prior_ci_pass: 48478559982
-    prior_verified_head_sha: 868b7bcef5bbcda69c03398164efd68b7133d8e1
-    prior_production_artifact_id: 16367939665
-    baseline_production_artifact_id: 16368666730
-    prior_pdf_review: SEMANTICS_AND_IMAGES_PASS_COMPACT_HEADER_SPACING_FAIL
-    repair: move_compact_header_baseline_6pt_down_and_check_actual_pdf_word_bounds
+    status: REV2_IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    prior_verified_head_sha: ab0f5751317187ecc686d86e0b596276a3b7576f
+    prior_verified_ci: 48480201146
+    prior_completion_head_sha: 99e89202c07ba3d8141ce983dff1b21cd9008d04
+    prior_completion_ci: 48481391209
+    baseline_production_artifact_id: 16369907180
     baseline_head_sha: a6a17d4d816040f79a71a3d11340552fcde21aa7
     baseline_ci: 48476787127
-    prior_d2_verified_ci: 48463126280
-    prior_d2_production_artifact_id: 16361797613
     expected_borg_pages: 24
     expected_borg_display_steps: 31
     expected_small_pages: 9
     expected_small_display_steps: 8
+    revision: suppress_routine_marker_captions_keep_fallback_warnings
     evidence: docs/change-002d3-global-step-numbering.md
     live_release_authorized: false
     paid_retry_authorized: false
@@ -1897,10 +1845,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002E
-  reason: CHANGE-002D3 complete; repaired CI and actual PDF review PASS, 6.46 pt compact header margin, exact original page plan, image/frame identity and physical BOM. Merge PR 59 after latest green checks before integrated acceptance E. Existing live gates remain.
+  recommended: CHANGE-002D3
+  reason: Owner removes routine marking captions before merge; keep fallback warnings, rendering and all geometry unchanged. Full CI and actual PDF review required again before E. Existing live gates remain.
 execution:
-  next_action: CHANGE-002E
+  next_action: CHANGE-002D3
 steps:
   DEV-001:
     status: COMPLETE
@@ -2160,7 +2108,7 @@ steps:
     dependencies:
     - CHANGE-002D
   CHANGE-002D3:
-    status: COMPLETE
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-002D2
   CHANGE-002E:

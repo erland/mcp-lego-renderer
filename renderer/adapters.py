@@ -14,7 +14,7 @@ from .presentation import (highlighted_view, colour_definitions, marked_snapshot
 
 from .grouping import group_subassemblies
 from .layout import plan_pages, INVENTORY_PER_PAGE
-from .pdf_text import DEFAULT_LANGUAGE, translator, colour_names, item_lines
+from .pdf_text import DEFAULT_LANGUAGE, translator, colour_names, item_lines, marker_note
 
 PDF_RENDER_SIZE = (1000, 800)
 
@@ -210,6 +210,7 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
             for slot,(i,j) in enumerate(sheet):
                 e,assembly,chunks=panels[i]
                 selected,view_label=views[i]
+                note=marker_note(view_label,language)
                 chunk=chunks[j]
                 top=H-62-slot*360
                 step_header(e,i+1,j+1,len(chunks),top,compact)
@@ -222,7 +223,8 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                     item(lines,qty,36,top-170)
                     # Assembly at least 350x280 pt for standard 1000x800 PNG.
                     image(selected,196,top-334,W-232,280)
-                    txt(36,top-346,tr(view_label),10,True)
+                    if note:
+                        txt(36,top-346,note,10,True)
                     if slot==0:
                         c.setStrokeColor(HexColor('#D4DEE5'));c.line(36,top-360,W-36,top-360)
                 else:
@@ -234,7 +236,8 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                         x=36+col_index*174
                         image(icon,x,H-243,150,125)
                         item(lines,qty,x,H-257)
-                    txt(45,64,tr(view_label),10,True)
+                    if note:
+                        txt(45,64,note,10,True)
                     image(selected,45,84,W-90,H-459)
             c.showPage()
         groups=inventory

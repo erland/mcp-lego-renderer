@@ -14,7 +14,7 @@ from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, snapshot
 from renderer.presentation import MARKER, EDGE_THICKNESS
-from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, MARKER_LABELS
+from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, verify_marker_note
 
 FIXTURE=Path(__file__).with_name("borg-100.mpd")
 SOURCE_SHA="9bc1810fc47f209f05236dc14aeb92eba4ce9492158118de72fa554093f08df3"
@@ -167,7 +167,7 @@ def main(out):
             # All local tower steps are expected to have a visible response.
             if i:
                 assert pixels>0,(page,i,step)
-        assert MARKER_LABELS[label] in text,(page,label)
+        verify_marker_note(text,label)
         selected.append(chosen)
         rows.append({"page":page,"instance":i,"step":step,"cumulative":total,
                      "new_physical":n,"marker_pixels":pixels,"label":label,

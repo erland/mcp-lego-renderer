@@ -17,7 +17,7 @@ from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, euler, snapshot
 from renderer.presentation import marker_response, MARKER, EDGE_THICKNESS
 from PIL import Image
-from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header
+from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, verify_marker_note
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/core/instruction-presentation.mpd"
@@ -85,7 +85,7 @@ def validate_pdf(path):
             verify_header(p,number,chunk,group_id,copies)
             verify_groups(p,groups)
             all_new=index in (0,3,5)
-            assert ("Alla visade delar är nya" if all_new else "Nya delar: magenta kantmarkering") in p
+            verify_marker_note(p,"All shown parts are new" if all_new else "New parts: magenta edges")
             assert "Placement guide" not in p and "Earlier parts are greyed" not in p
             marked|=not all_new
         marked_pages+=marked

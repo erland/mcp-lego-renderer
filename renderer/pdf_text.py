@@ -17,8 +17,6 @@ SV = {
     "{parts} physical parts | {first}-{last} of {types} part/colour types":
         "{parts} fysiska delar | {first}-{last} av {types} del-/färgtyper",
     "Colour {code}": "Färg {code}",
-    "All shown parts are new": "Alla visade delar är nya",
-    "New parts: magenta edges": "Nya delar: magenta kantmarkering",
     "New-part marking unavailable": "Kantmarkering kunde inte visas",
     "New-part marking not visible in this view": "Kantmarkering syns inte i denna vy",
 }
@@ -29,6 +27,12 @@ def translator(language=DEFAULT_LANGUAGE):
     def translate(key,**values):
         return (SV[key] if language=="sv" else key).format(**values)
     return translate
+
+def marker_note(status,language=DEFAULT_LANGUAGE):
+    """Suppress routine success captions, retain exceptional guidance."""
+    if status in ("All shown parts are new","New parts: magenta edges"):
+        return None
+    return translator(language)(status)
 
 def colour_names(library):
     # Only the trusted installed palette, never original model metadata.

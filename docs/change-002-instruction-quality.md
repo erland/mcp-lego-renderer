@@ -59,3 +59,5 @@ CHANGE-002D3: ägaren ersätter lokal stegnumrering i PDF med löpande 1..N efte
 CHANGE-002D3: första CI 48478559982 PASS, faktiska PDF:er uppfyller nummerföljd, omslag, gruppreferenser, bildidentitet och fysisk BOM. Visuell review visar nästan noll marginal mellan nedre kompakt stegnummer och avskiljare. Samma PR korrigerar kompakt baslinje 6 pt ned och lägger till faktisk PDF-geometrikontroll. Ny full CI/PDF review krävs före COMPLETE.
 
 CHANGE-002D3 COMPLETE på ab0f575/CI 48480201146: faktisk marginal 6,46 pt på samtliga 21 tvåpanelsidor, endast kompakta stegrubriker flyttade 6 pt. Samtliga 184 bildplaceringar, 67 ramar, sidplan, intern byggordning och fysisk BOM bevarade. Omslag och löpnummer verifierade i faktiska PDF:er. [Slutverifiering](change-002d3-global-step-numbering.md). E efter merge PR #59.
+
+CHANGE-002D3 REV2: ägaren tar bort rutintexterna Alla visade delar är nya och Nya delar: magenta kantmarkering. Behåll undantagsvarningar för utebliven/osynlig markering, all bilddata, sidplan, intern status och fysisk BOM. Samma PR #59, ny CI/PDF review krävs före COMPLETE.
