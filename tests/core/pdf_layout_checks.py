@@ -21,9 +21,9 @@ def read_pdf(path,expected_pages):
             counts[int(fields[0])]+=1
     return info,text,pages,counts
 
-# Literal Swedish expectations for the existing real fixtures, independent
+# Literal English LDraw names in the Swedish instructions, independent
 # of the production translator and trusted palette parser.
-COLOURS={1:"Blå",2:"Grön",4:"Röd",7:"Ljusgrå",14:"Gul",15:"Vit",72:"Mörk blågrå"}
+COLOURS={1:"Blue",2:"Green",4:"Red",7:"Light Grey",14:"Yellow",15:"White",72:"Dark Bluish Grey"}
 MARKER_LABELS={
     "All shown parts are new":"Alla visade delar är nya",
     "New parts: magenta edges":"Nya delar: magenta kantmarkering",

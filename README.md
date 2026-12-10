@@ -55,4 +55,4 @@ CHANGE-002C COMPLETE: [gruppering av identiska delmodellinstruktioner](docs/chan
 
 CHANGE-002D COMPLETE: [kompakt A4-layout](docs/change-002d-compact-layout.md) verifierad i CI 48452941258 och faktisk PDF-granskning; två enkla steg per sida när säkert, tydligare byggantal, tvåkolumns fysisk dellista. Borg 34→24 sidor (50→24 totalt), alla 184 bildplaceringar pixelidentiska i ordning och fysiska kvantiteter bevarade. E nästa efter merge av PR #57 och gröna senaste checks. Ingen release, deploy eller Modal.
 
-CHANGE-002D2: [svensk bygginstruktion och visuellt förfinade delrutor](docs/change-002d2-swedish-instructions.md) implementerad före E. Samma sidplan och bilder, textuella färgnamn och bevarade delidentifierare. CI och PDF-granskning pending. Ingen release, deploy eller Modal.
+CHANGE-002D2: [svensk bygginstruktion och visuellt förfinade delrutor](docs/change-002d2-swedish-instructions.md) implementerad före E. Samma sidplan och bilder, officiella engelska LDraw-färgnamn med kod (ägarrevidering) och bevarade delidentifierare. CI och PDF-granskning pending. Ingen release, deploy eller Modal.

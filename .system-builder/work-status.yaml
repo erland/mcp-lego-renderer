@@ -1705,6 +1705,10 @@ verification:
     expected_borg_pages: 24
     expected_small_pages: 9
     default_pdf_language: sv
+    colour_name_language: en
+    prior_failed_ci: 48458016922
+    prior_failure: official_palette_uses_Light_Grey_not_Light_Gray
+    correction: display_official_English_names_directly
     evidence: docs/change-002d2-swedish-instructions.md
     live_release_authorized: false
     paid_retry_authorized: false

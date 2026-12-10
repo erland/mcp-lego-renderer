@@ -28,27 +28,6 @@ SV = {
     "New-part marking not visible in this view": "Kantmarkering syns inte i denna vy",
 }
 
-# Translate the authoritative NAME, not an assumed code/name association.
-# Untranslated official names remain readable in English.
-SV_COLOURS = {
-    "Black": "Svart", "Blue": "Blå", "Green": "Grön", "Dark_Turquoise": "Mörk turkos",
-    "Red": "Röd", "Dark_Pink": "Mörkrosa", "Brown": "Brun", "Light_Gray": "Ljusgrå",
-    "Dark_Gray": "Mörkgrå", "Light_Blue": "Ljusblå", "Bright_Green": "Klargrön",
-    "Light_Turquoise": "Ljus turkos", "Salmon": "Laxrosa", "Pink": "Rosa",
-    "Yellow": "Gul", "White": "Vit", "Orange": "Orange", "Purple": "Lila",
-    "Light_Green": "Ljusgrön", "Light_Yellow": "Ljusgul", "Tan": "Beige",
-    "Light_Bluish_Gray": "Ljus blågrå", "Dark_Bluish_Gray": "Mörk blågrå",
-    "Reddish_Brown": "Rödbrun", "Dark_Red": "Mörkröd", "Dark_Blue": "Mörkblå",
-    "Dark_Green": "Mörkgrön", "Dark_Tan": "Mörkbeige", "Medium_Blue": "Mellanblå",
-    "Medium_Green": "Mellangrön", "Lime": "Limegrön", "Magenta": "Magenta",
-    "Trans_Clear": "Transparent klar", "Trans_Red": "Transparent röd",
-    "Trans_Blue": "Transparent blå", "Trans_Dark_Blue": "Transparent mörkblå",
-    "Trans_Light_Blue": "Transparent ljusblå", "Trans_Green": "Transparent grön",
-    "Trans_Yellow": "Transparent gul", "Metallic_Silver": "Metalliskt silver",
-    "Metallic_Gold": "Metalliskt guld", "Pearl_Gold": "Pärlemorguld",
-    "Pearl_Light_Gray": "Pärlemor ljusgrå",
-}
-
 def translator(language=DEFAULT_LANGUAGE):
     if language not in ("sv","en"):
         raise ValueError("unsupported internal PDF language")
@@ -74,7 +53,7 @@ def colour_names(library):
 def colour_label(code,names,language=DEFAULT_LANGUAGE):
     name=names.get(code)
     if name:
-        readable=SV_COLOURS.get(name,name.replace("_"," ")) if language=="sv" else name.replace("_"," ")
+        readable=name.replace("_"," ")
         return f"{readable} ({code})"
     return translator(language)("Colour {code}",code=code)
 
