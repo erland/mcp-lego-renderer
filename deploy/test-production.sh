@@ -25,6 +25,11 @@ mkdir -p worker/output/borg-regression
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/borg-regression:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/borg_instruction_regression.py /out 2>&1 | tee worker/output/borg-regression/integration.log
 test -s worker/output/borg-regression/report.json
 test -s worker/output/borg-regression/instructions.pdf
+# CHANGE-002E: close the real nested/multi-page inventory and fallback coverage gaps.
+mkdir -p worker/output/nested-acceptance
+docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/nested-acceptance:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/nested_acceptance_regression.py /out 2>&1 | tee worker/output/nested-acceptance/integration.log
+test -s worker/output/nested-acceptance/report.json
+test -s worker/output/nested-acceptance/instructions.pdf
 python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
 test -s worker/output/cli/report.json
 # Real worker outputs are used by transfer and dispatch integration tests.
@@ -67,7 +72,7 @@ done < "$out/tested-images.tsv"
 
 # Test-only raster caches are not deliverables. Keep them on any failure above;
 # successful runs retain PDFs, representative/CLI PNGs, logs and JSON evidence.
-for cache in core/renders instruction-presentation/renders borg-regression/renders edge-colour-regression/renders; do
+for cache in core/renders instruction-presentation/renders borg-regression/renders edge-colour-regression/renders nested-acceptance/renders; do
   find "worker/output/$cache" -maxdepth 1 -type f -name '*.png' -delete
 done
 printf 'PRODUCTION_VERIFICATION_SECONDS=%s\n' "$((SECONDS-verification_start))"
