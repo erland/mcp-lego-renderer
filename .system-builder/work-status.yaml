@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: IMP-001F
-in_progress: null
+selected_step: CHANGE-003
+in_progress: CHANGE-003
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1925,6 +1925,25 @@ verification:
     evidence: docs/change-002e-offline-acceptance.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change003:
+    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    baseline_head_sha: 5d595d5bb8a69faed7a5ce567cac7a560d8a4c52
+    baseline_ci: 48531521153
+    baseline_e_verified_ci: 48490509187
+    baseline_e_production_artifact_id: 16373513799
+    expected_basic_pdf_pages: 4
+    expected_repeated_pdf_pages: 6
+    expected_small_pdf_pages: 9
+    expected_borg_pdf_pages: 24
+    expected_nested_pdf_pages: 14
+    expected_nested_global_steps: 7
+    expected_nested_local_steps: 4
+    expected_callout_pdf_pages: 4
+    expected_callout_global_steps: 2
+    expected_callout_local_steps: 3
+    evidence: docs/change-003-subassembly-callouts.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1991,10 +2010,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: IMP-001F
-  reason: CHANGE-002 complete offline; merge PR 60 after latest green checks. Next requires separate owner decision for release and the existing DEV-012B/C and IMP-001F live acceptance gates; reconcile the live plan with current PDF expectations before any execution. No live release or paid retry authorized.
+  recommended: CHANGE-003
+  reason: Owner requests conservative PDF subassembly callouts before live acceptance. Implemented; verify full CI and actual PDFs before completion. Existing live gates remain.
 execution:
-  next_action: IMP-001F
+  next_action: CHANGE-003
 steps:
   DEV-001:
     status: COMPLETE
@@ -2261,6 +2280,10 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002D3
+  CHANGE-003:
+    status: IN_PROGRESS
+    dependencies:
+    - CHANGE-002E
   IMP-003A:
     status: COMPLETE
     dependencies:

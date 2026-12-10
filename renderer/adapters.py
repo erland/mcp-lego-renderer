@@ -14,6 +14,7 @@ from .presentation import (highlighted_view, colour_definitions, marked_snapshot
 
 from .grouping import group_subassemblies
 from .layout import plan_pages, INVENTORY_PER_PAGE
+from .callouts import plan_callouts, visible_indices, CALLOUT_LABEL_WIDTH
 from .pdf_text import DEFAULT_LANGUAGE, translator, colour_names, item_lines, marker_note
 
 PDF_RENDER_SIZE = (1000, 800)
@@ -94,7 +95,7 @@ class LDView:
 
 
 def instructions(model: Validated, backend, path, max_pages=400, *, language=DEFAULT_LANGUAGE):
-    """One actual-colour view per step panel; compact safe pairs on A4."""
+    """One cumulative view per step panel; bounded inline leaf subassemblies."""
     from reportlab.pdfgen import canvas
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.colors import HexColor
@@ -116,8 +117,16 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
         groups=list(groups.items())
         chunks=[groups[i:i+3] for i in range(0,len(groups),3)]
         planned.append((e,chunks))
+    # Inline only complete, unambiguous groups with readable local labels.
+    callouts=plan_callouts(planned,instance_ids,totals,
+                          lambda name,col,qty: len(item_lines(name,col,qty,None,palette,
+                                                             language,CALLOUT_LABEL_WIDTH))==1)
+    visible=visible_indices(planned,callouts)
+    display_numbers={i:number for number,i in enumerate(visible,1)}
+    # Retain original render indices and ordering; only page plan is filtered.
+    page_plan=tuple(tuple((visible[i],j) for i,j in sheet)
+                    for sheet in plan_pages([planned[i] for i in visible]))
     # Reject an oversized page plan before doing any renderer work.
-    page_plan=plan_pages(planned)
     if 1+len(page_plan)+(len(model.bom)+INVENTORY_PER_PAGE-1)//INVENTORY_PER_PAGE>max_pages:
         raise ModelError('RESOURCE_LIMIT','PDF page budget')
     cover=backend.render(model.parts)
@@ -202,7 +211,31 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                 c.setFillColor(HexColor('#475569'));c.setFont('Helvetica',10)
                 c.drawRightString(W-36,title_y-15 if copies>1 else title_y,
                                   tr('Subassembly {id}',id=group_id))
-        page(tr('Building instructions'),tr('{parts} physical parts | {steps} steps',parts=len(model.parts),steps=len(shown)))
+        def inline_subassembly(parent_index,chunk):
+            # One full-width callout, above the unchanged mounting view.
+            # Local steps have their own numbers and per-instance part icons.
+            (_,_,mount_qty,group_id,_)=chunk[0]
+            local_indices=callouts[parent_index]
+            width=(W-60)/len(local_indices)
+            parts_frame(30,H-367,W-60,255)
+            txt(38,H-130,f'{mount_qty}x '+tr('Subassembly {id}',id=group_id),13,True)
+            for column,local_index in enumerate(local_indices):
+                x=30+column*width
+                if column:
+                    c.setStrokeColor(HexColor('#D4DEE5'));c.line(x,H-367,x,H-141)
+                local_event,_,local_chunks=panels[local_index]
+                name,col,qty,mount,icon=local_chunks[0][0]
+                local_image,local_status=views[local_index]
+                txt(x+8,H-155,f'{local_event.number}.',16,True)
+                image(icon,x+8,H-207,width-16,50)
+                lines=item_lines(name,col,qty,None,palette,language,CALLOUT_LABEL_WIDTH)
+                item(lines,qty,x+8,H-221)
+                image(local_image,x+8,H-340,width-16,110)
+                warning=marker_note(local_status,language)
+                if warning:
+                    # Both supported warnings fit even in the three-column box.
+                    txt(x+8,H-355,warning,9,True)
+        page(tr('Building instructions'),tr('{parts} physical parts | {steps} steps',parts=len(model.parts),steps=len(visible)))
         image(cover,45,100,W-90,H-250);c.showPage()
         for sheet in page_plan:
             start_page()
@@ -213,8 +246,13 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                 note=marker_note(view_label,language)
                 chunk=chunks[j]
                 top=H-62-slot*360
-                step_header(e,i+1,j+1,len(chunks),top,compact)
-                if compact:
+                step_header(e,display_numbers[i],j+1,len(chunks),top,compact)
+                if i in callouts:
+                    inline_subassembly(i,chunk)
+                    if note:
+                        txt(45,64,note,10,True)
+                    image(selected,45,84,W-90,H-459)
+                elif compact:
                     name,col,qty,group_id,icon=chunk[0]
                     lines=item_lines(name,col,qty,group_id,palette,language,140)
                     bottom=top-176-10*(len(lines)-1)

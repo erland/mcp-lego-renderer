@@ -8,7 +8,7 @@ import sys
 from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions
 from renderer.core import DEFAULT_VIEW
-from pdf_layout_checks import panels, verify_header
+from pdf_layout_checks import panels, verify_header, verify_groups, read_pdf, verify_callout
 from PIL import Image, ImageChops
 
 root=Path(__file__).resolve().parents[2]
@@ -34,19 +34,24 @@ with Image.open(out/'model.png') as im:
     assert min(counts.values())>50,counts
     assert rgb.getpixel((0,0))==(255,255,255), 'white background not applied'
 result=instructions(model,engine,out/'instructions.pdf')
-assert result['pages']==5
+assert result['pages']==4
 info=subprocess.check_output(['pdfinfo',str(out/'instructions.pdf')],text=True)
-assert 'Pages:           5' in info or any(l.startswith('Pages:') and l.split()[-1]=='5' for l in info.splitlines())
+assert any(l.startswith('Pages:') and l.split()[-1]=='4' for l in info.splitlines())
 (out/'pdfinfo.txt').write_text(info)
 subprocess.run(['pdftotext','-layout',str(out/'instructions.pdf'),str(out/'instructions.txt')],check=True)
 text=(out/'instructions.txt').read_text()
 assert all(k in text for k in ('3020 Blue','3003 Red','3004 Yellow','Dellista','Delmodell','2x'))
-# Independent expected bare step headers for all five displayed events.
-assert '4 fysiska delar | 5 steg' in text.split('\f')[0]
-headers=[p for page in text.split('\f')[1:-2] for p in panels(page)]
-assert len(headers)==5
-for number,(p,group_id) in enumerate(zip(headers,[None,None,1,1,None]),1):
-    verify_header(p,number,'1/1',group_id)
+# Three global events plus two local steps on the mounting page.
+assert '4 fysiska delar | 3 steg' in text.split('\f')[0]
+_,_,pages,image_counts=read_pdf(out/'instructions.pdf',4)
+headers=[p for page in pages[1:-1] for p in panels(page)]
+assert len(headers)==3
+for number,p in enumerate(headers,1):
+    verify_header(p,number,'1/1')
+verify_callout(headers[-1],1,1,2)
+verify_groups(headers[-1],[("stack.ldr",1,"subassembly 1"),
+                          ("3004.dat",1,"colour 14"),("3004.dat",1,"colour 14")])
+assert image_counts[3]==5
 # Real library + repeated submodels with inherited color and absolute/relative/add/end.
 extra=(root/'tests/core/repeated.mpd').read_bytes()
 m=preflight(extra,lib)
