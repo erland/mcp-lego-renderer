@@ -25,7 +25,7 @@ class AdapterTest(unittest.TestCase):
             p=Path(d);backend=FakeBackend(p/'fake.png')
             model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
             result=instructions(model,backend,p/'test.pdf')
-            self.assertEqual(result['pages'],5)
+            self.assertEqual(result['pages'],4)
             self.assertTrue(backend.sizes)
             self.assertEqual(set(backend.sizes), {(1000,800)})
             self.assertTrue((p/'test.pdf').read_bytes().startswith(b'%PDF-'))
@@ -51,7 +51,7 @@ class AdapterTest(unittest.TestCase):
             p=Path(d);backend=BudgetBackend(p/'fake.png')
             model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
             result=instructions(model,backend,p/'test.pdf')
-            self.assertEqual(result['pages'],5)
+            self.assertEqual(result['pages'],4)
             self.assertTrue((p/'test.pdf').exists())
 
     def test_pdf_draws_only_exceptional_marker_notes(self):
@@ -69,7 +69,7 @@ class AdapterTest(unittest.TestCase):
                     with patch("renderer.adapters.highlighted_view",return_value=(backend.path,status)), \
                          patch.object(Canvas,"drawString",autospec=True,side_effect=Canvas.drawString) as draw:
                         result=instructions(model,backend,p/'notes.pdf')
-                    self.assertEqual(result['pages'],5)
+                    self.assertEqual(result['pages'],4)
                     drawn=[str(call.args[3]) for call in draw.call_args_list if len(call.args)>=4]
                     self.assertNotIn("Alla visade delar är nya",drawn)
                     self.assertNotIn("Nya delar: magenta kantmarkering",drawn)

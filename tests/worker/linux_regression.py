@@ -50,7 +50,7 @@ def dimensions(d,m,w,h):
     x1,y1,x2,y2=a["bbox"];assert 0<x1<x2<w and 0<y1<y2<h
 d,m=run("all","all")
 dimensions(d,m,1000,800)
-assert next(a for a in m["artifacts"] if a["media_type"]=="application/pdf")["pages"]==5
+assert next(a for a in m["artifacts"] if a["media_type"]=="application/pdf")["pages"]==4
 with (d/"bom.csv").open() as f:assert list(csv.reader(f))==[["part","color","quantity"],["3020.dat","1","1"],["3003.dat","4","1"],["3004.dat","14","2"]]
 for w,h in [(512,512),(800,600),(1024,1024),(128,2048)]:
     d2,m2=run(f"size-{w}x{h}","render",opts=("--width",str(w),"--height",str(h)))
@@ -79,4 +79,4 @@ for name in ["all","repeated"]:
           "--tmpfs","/tmp:rw,nosuid,nodev,size=64m,mode=1777","-v",str(out/name)+":/review"]
     subprocess.run([*base,"--entrypoint","pdftotext",image,"-layout","/review/result/instructions.pdf","/review/instructions.txt"],check=True)
     assert "delmodell" in (out/name/"instructions.txt").read_text().lower()
-(out/"report.json").write_text(json.dumps({"status":"AUTOMATED_PASS","jobs":jobs,"pdf_pages":[5,6]},indent=2))
+(out/"report.json").write_text(json.dumps({"status":"AUTOMATED_PASS","jobs":jobs,"pdf_pages":[4,6]},indent=2))

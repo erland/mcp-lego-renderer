@@ -67,6 +67,7 @@ completed_steps:
 - CHANGE-002D2
 - CHANGE-002D3
 - CHANGE-002E
+- CHANGE-003
 verification:
   planning_handoff:
     status: PASS
@@ -1925,6 +1926,112 @@ verification:
     evidence: docs/change-002e-offline-acceptance.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change003:
+    status: COMPLETE
+    verified_head_sha: b9b7fd290c83157ae0a0fbcffb1b664dcb69b842
+    ci_run: 48541290742
+    production_job: 149133951353
+    service_job: 149133951752
+    production_artifact_id: 16404715369
+    production_artifact_sha256: 44cb37e6dffca0f7ae7e1e545c1c5728c6e747ce4053b22115d96e13776f5bcc
+    baseline_main_artifact_id: 16399533074
+    baseline_main_artifact_sha256: ab0d41ab7d24494c2dbd4bee4980c746b18f4f35794c9a393d322fff000ef134
+    artifact_crc: PASS_BOTH
+    pdf_hashes_match_reports: true
+    actual_pdf_files_checked: 9
+    actual_pdf_pages_checked: 75
+    distinct_pages: 61
+    changed_and_new_fixture_pages_visually_reviewed: 22
+    unchanged_distinct_pages_verified_by_pixel_identity: 39
+    unchanged_fixture_pages_pixel_identical: 45
+    duplicate_worker_dispatcher_pages_pixel_identical: 14
+    image_placements_checked: 246
+    frames_checked: 74
+    callout_pages_checked: 6
+    unique_callout_pages_checked: 4
+    local_step_images_checked: 13
+    prior_callout_local_icon_and_model_images_exact: 20
+    prior_parent_images_pixel_and_position_identical: 5
+    removed_redundant_mount_icons_only: 5
+    prior_render_records_identical: 134
+    prior_pngs_byte_identical: 16
+    prior_bom_csvs_byte_identical: 3
+    compact_pages_spacing_verified: 18
+    lower_header_margin_pt: 6.46
+    callout_parent_gap_pt: 8
+    local_image_width_pt: 137.5
+    local_image_height_pt: 110
+    parent_image_width_pt: 478.6
+    parent_image_height_pt: 382.9
+    no_text_image_overlap_or_frame_crossing: PASS
+    core_unit_tests: PASS_46
+    worker_unit_tests: PASS_13
+    release_tests: PASS_5
+    existing_offline_gates: PASS
+    exact_build_order_and_physical_bom: PASS
+    basic_pdf_pages: 4
+    basic_global_steps: 3
+    basic_local_steps: 2
+    basic_pdf_bytes: 346704
+    repeated_pdf_pages: 6
+    small_pdf_pages: 9
+    borg_pdf_pages: 24
+    nested_pdf_pages: 14
+    nested_original_events: 15
+    nested_represented_events: 11
+    nested_global_steps: 7
+    nested_local_steps: 4
+    nested_physical_parts: 23
+    nested_pdf_bytes: 1088347
+    nested_pdf_sha256: b3e4ae520f77d8e9c3de0eada7afda461d63b03742668e4717e7fa640c0badee
+    nested_model_images_verified: 15
+    nested_fallback_injections: 6
+    nested_cold_requests: 56
+    nested_unique_renders: 27
+    nested_cold_seconds: 8.749
+    nested_warm_seconds: 0.598
+    callout_pdf_pages: 4
+    callout_original_events: 8
+    callout_represented_events: 5
+    callout_global_steps: 2
+    callout_local_steps: 3
+    callout_copies: 2
+    callout_physical_parts: 7
+    callout_pdf_bytes: 297763
+    callout_pdf_sha256: 8912d6e1086cf652e89fce33d9855aacf9d20347efb27a87bc7e49e15f1fda22
+    callout_separate_pages: 6
+    callout_separate_pdf_bytes: 325789
+    callout_model_images_verified: 5
+    callout_fallback_injections: 3
+    callout_cold_requests: 17
+    callout_unique_renders: 9
+    callout_cold_seconds: 2.949
+    callout_warm_seconds: 0.203
+    callout_separate_warm_seconds: 0.221
+    warm_pdf_byte_identity: PASS
+    page_budget_no_partial: PASS
+    fallback_real_original_images: PASS_CONTROLLED_INJECTION
+    english_warning_wrap: PASS_UNIT_TEST
+    physical_print_build: NOT_TESTED
+    production_verification_seconds: 233
+    visual_review: PASS_WITH_DOCUMENTED_LIMITATIONS
+    baseline_head_sha: 5d595d5bb8a69faed7a5ce567cac7a560d8a4c52
+    baseline_ci: 48531521153
+    baseline_e_verified_ci: 48490509187
+    baseline_e_production_artifact_id: 16373513799
+    expected_basic_pdf_pages: 4
+    expected_repeated_pdf_pages: 6
+    expected_small_pdf_pages: 9
+    expected_borg_pdf_pages: 24
+    expected_nested_pdf_pages: 14
+    expected_nested_global_steps: 7
+    expected_nested_local_steps: 4
+    expected_callout_pdf_pages: 4
+    expected_callout_global_steps: 2
+    expected_callout_local_steps: 3
+    evidence: docs/change-003-subassembly-callouts.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1992,7 +2099,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: IMP-001F
-  reason: CHANGE-002 complete offline; merge PR 60 after latest green checks. Next requires separate owner decision for release and the existing DEV-012B/C and IMP-001F live acceptance gates; reconcile the live plan with current PDF expectations before any execution. No live release or paid retry authorized.
+  reason: CHANGE-003 complete offline; merge PR 61 after latest green checks. Separate owner decision required for release and remaining DEV-012B/C and IMP-001F live acceptance; reconcile live PDF expectations with CHANGE-002/003 before any execution. No live release or paid retry authorized.
 execution:
   next_action: IMP-001F
 steps:
@@ -2261,6 +2368,10 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002D3
+  CHANGE-003:
+    status: COMPLETE
+    dependencies:
+    - CHANGE-002E
   IMP-003A:
     status: COMPLETE
     dependencies:

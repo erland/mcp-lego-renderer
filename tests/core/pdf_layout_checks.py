@@ -119,3 +119,12 @@ def verify_header(p,number,chunk,group_id=None,copies=1):
     assert "Huvudmodell" not in p and not re.search(r"\bSteg\s+\d+",p)
     assert "Nya delar |" not in p and "delar hittills" not in p
     assert "Bygg 2 exemplar" not in p and "per exemplar" not in p
+
+def verify_callout(panel,group,qty,steps):
+    assert f"{qty}x Delmodell {group}" in panel,(group,panel)
+    # Local labels have a dot; the top-level header parser must never count them.
+    local=[]
+    for line in panel.splitlines():
+        if re.fullmatch(r"\d+\.(?:\s+\d+\.)*",line):
+            local.extend(int(n) for n in re.findall(r"(\d+)\.",line))
+    assert local==list(range(1,steps+1)),(panel,local,steps)
