@@ -44,3 +44,5 @@ CHANGE-002C COMPLETE: actual CI 48405172765 and 34+12 page PDF review PASS; all 
 CHANGE-002D: konservativ A4-plan med två enkla paneler i samma kontext, större steg och monteringar helsida, tydligt byggantal och tvåkolumns fysisk inventory. [Implementation och verifiering](change-002d-compact-layout.md). CI och verklig PDF-granskning pending.
 
 CHANGE-002D COMPLETE på a081d28/CI 48452941258. Faktiska PDF:er 34→24 borg, 12→9 small, 7→5 basic, 8→6 repeated; samtliga 184 bildplaceringar pixelidentiska i ordning. Full CI och visuell review PASS; maxnamn verifierat via enhetstest och fontgeometri, ej verklig extremfixture. [Slutverifiering](change-002d-compact-layout.md). Nästa E efter merge PR #57.
+
+CHANGE-002D2 (ägarbeslut före E): svensk PDF-standard, inramad delruta, visuellt tydligare lokalt stegnummer, färgnamn från betrodd LDConfig med svensk översättning där tillgänglig och kod i parentes, delidentifierare utan .dat med variantsuffix kvar. Delmodellreferenser i stället för interna modellfilnamn. D:s sidplan/bilder/byggordning och fysiska BOM oförändrade. [D2](change-002d2-swedish-instructions.md), CI/PDF review pending.

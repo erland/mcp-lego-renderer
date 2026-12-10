@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002E
-in_progress: null
+selected_step: CHANGE-002D2
+in_progress: CHANGE-002D2
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1698,6 +1698,16 @@ verification:
     evidence: docs/change-002d-compact-layout.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change002d2:
+    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    baseline_head_sha: 63cb67323d4df5457602013fb809ece453bc5e47
+    baseline_ci: 48456213396
+    expected_borg_pages: 24
+    expected_small_pages: 9
+    default_pdf_language: sv
+    evidence: docs/change-002d2-swedish-instructions.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1764,10 +1774,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002E
-  reason: CHANGE-002D complete; full CI and actual PDF review PASS, 34 to 24 borg pages, identical ordered embedded image content and original physical BOM/step coverage. Merge PR 57 after green latest checks before integrated acceptance E. Existing live gates remain.
+  recommended: CHANGE-002D2
+  reason: Owner requests Swedish PDF text, framed part boxes and clearer local step/colour/part labels before E. Implementation pending full CI and actual PDF review. Existing live gates remain.
 execution:
-  next_action: CHANGE-002E
+  next_action: CHANGE-002D2
 steps:
   DEV-001:
     status: COMPLETE
@@ -2022,10 +2032,14 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002C
+  CHANGE-002D2:
+    status: IN_PROGRESS
+    dependencies:
+    - CHANGE-002D
   CHANGE-002E:
     status: PENDING
     dependencies:
-    - CHANGE-002D
+    - CHANGE-002D2
   IMP-003A:
     status: COMPLETE
     dependencies:

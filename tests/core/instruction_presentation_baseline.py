@@ -34,15 +34,15 @@ EVENTS = [
 # Each tuple: label, quantity, printed type. Parent installs a completed
 # subassembly, not another physical part. Same-color repeated icons group.
 PAGES = [
-    ("Main model - step 1", "1/1", 3, [("3020.dat",1,"colour 1"),("3001.dat",2,"colour 7")]),
-    ("Main model - step 2", "1/2", 7, [("3003.dat",1,"colour 14"),("3004.dat",1,"colour 2"),("3020.dat",1,"colour 15")]),
-    ("Main model - step 2", "2/2", 7, [("3003.dat",1,"colour 7")]),
-    ("Subassembly 1 - step 1", "1/1", 1, [("3003.dat",1,"colour 4")]),
-    ("Subassembly 1 - step 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
-    ("Subassembly 3 - step 1", "1/1", 1, [("3003.dat",1,"colour 1")]),
-    ("Subassembly 3 - step 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
-    ("Main model - step 3", "1/1", 13, [("stack.ldr",2,"subassembly 1"),("stack.ldr",1,"subassembly 3")]),
-    ("Main model - step 4", "1/1", 14, [("3001.dat",1,"colour 7")]),
+    ("Huvudmodell - Steg 1", "1/1", 3, [("3020.dat",1,"colour 1"),("3001.dat",2,"colour 7")]),
+    ("Huvudmodell - Steg 2", "1/2", 7, [("3003.dat",1,"colour 14"),("3004.dat",1,"colour 2"),("3020.dat",1,"colour 15")]),
+    ("Huvudmodell - Steg 2", "2/2", 7, [("3003.dat",1,"colour 7")]),
+    ("Delmodell 1 - Steg 1", "1/1", 1, [("3003.dat",1,"colour 4")]),
+    ("Delmodell 1 - Steg 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
+    ("Delmodell 3 - Steg 1", "1/1", 1, [("3003.dat",1,"colour 1")]),
+    ("Delmodell 3 - Steg 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
+    ("Huvudmodell - Steg 3", "1/1", 13, [("stack.ldr",2,"subassembly 1"),("stack.ldr",1,"subassembly 3")]),
+    ("Huvudmodell - Steg 4", "1/1", 14, [("3001.dat",1,"colour 7")]),
 ]
 
 def digest(path):
@@ -70,7 +70,7 @@ def command(*args):
 
 def validate_pdf(path):
     info,text,pages,counts=read_pdf(path,9)
-    assert "14 physical parts | 10 steps" in pages[0] and counts[1]==1
+    assert "14 fysiska delar | 10 steg" in pages[0] and counts[1]==1
     # Literal expected pagination: multi-chunk main steps and installation
     # stay full; same-context stacks pair; no page crosses a context boundary.
     sheets=((0,),(1,),(2,),(3,4),(5,6),(7,),(8,))
@@ -82,12 +82,12 @@ def validate_pdf(path):
         marked=False
         for p,index in zip(actual,indices):
             title,chunk,cumulative,groups=PAGES[index]
-            assert title in p and f"{chunk} | {cumulative} cumulative physical parts" in p,(page,p)
-            assert names(p)==[g[0] for g in groups]
+            assert title in p and f"{chunk} | {cumulative} delar hittills" in p,(page,p)
+            assert names(p)==[g[0] for g in groups if g[2].startswith('colour ')]
             assert labels(p)==[(g[1],g[2]) for g in groups]
             all_new=index in (0,3,5)
             verify_copies(p,index in (3,4))
-            assert ("All shown parts are new" if all_new else "New parts: magenta edges") in p
+            assert ("Alla visade delar är nya" if all_new else "Nya delar: magenta kantmarkering") in p
             assert "Placement guide" not in p and "Earlier parts are greyed" not in p
             marked|=not all_new
         marked_pages+=marked
@@ -197,7 +197,7 @@ def main(out):
         "renders":backend.records,
     }
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("INSTRUCTION_PRESENTATION_D "+json.dumps({k:v for k,v in report.items()
+    print("INSTRUCTION_PRESENTATION_D2 "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))
 
 if __name__=="__main__":
