@@ -1763,7 +1763,13 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002d3:
-    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    status: SPACING_REPAIR_PENDING_CI_AND_PDF_REVIEW
+    prior_ci_pass: 48478559982
+    prior_verified_head_sha: 868b7bcef5bbcda69c03398164efd68b7133d8e1
+    prior_production_artifact_id: 16367939665
+    baseline_production_artifact_id: 16368666730
+    prior_pdf_review: SEMANTICS_AND_IMAGES_PASS_COMPACT_HEADER_SPACING_FAIL
+    repair: move_compact_header_baseline_6pt_down_and_check_actual_pdf_word_bounds
     baseline_head_sha: a6a17d4d816040f79a71a3d11340552fcde21aa7
     baseline_ci: 48476787127
     prior_d2_verified_ci: 48463126280
@@ -1842,7 +1848,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002D3
-  reason: Owner requests bare global PDF step numbers and discreet subassembly reference before E. Full CI and actual PDF review required. Existing live gates remain.
+  reason: D3 CI and PDF semantics/image comparison pass; visual review found lower compact numeral almost touching divider. Six-point compact header spacing repair implemented; full CI and actual PDF review required again before E. Existing live gates remain.
 execution:
   next_action: CHANGE-002D3
 steps:

@@ -185,7 +185,9 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
             # All chunks of one event share it; internal Event.number is untouched.
             group_id=instance_ids[e.instance] if e.instance else None
             copies=totals[group_id] if group_id is not None else 1
-            title_y=top-22 if compact else H-80
+            # The 30 pt compact numeral must clear the preceding panel divider.
+            # Keep both compact headers at the same relative baseline.
+            title_y=top-28 if compact else H-80
             step_text=str(display_number)
             step_size=30 if compact else 32
             txt(36,title_y,step_text,step_size,True)

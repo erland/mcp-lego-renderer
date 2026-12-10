@@ -2,6 +2,7 @@
 from collections import Counter
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 
 def command(*args):
     return subprocess.check_output(args,text=True)
@@ -19,7 +20,34 @@ def read_pdf(path,expected_pages):
         fields=line.split()
         if len(fields)>2 and fields[0].isdigit() and fields[2]=="image":
             counts[int(fields[0])]+=1
+    verify_compact_header_spacing(path,pages)
     return info,text,pages,counts
+
+def verify_compact_header_spacing(path,pages):
+    """Check the rendered numeral bounds in every two-panel fixture page."""
+    xml=ET.fromstring(command("pdftotext","-bbox",str(path),"-"))
+    boxes=xml.findall(".//{*}page")
+    assert len(boxes)==len(pages)
+    for page_number,(page,box) in enumerate(zip(pages,boxes),1):
+        if len(panels(page))!=2:
+            continue
+        # The bare 30 pt numbers start at x=36, unlike the page footer,
+        # copy totals, part quantities or the right-hand group references.
+        numbers=[]
+        for word in box.findall(".//{*}word"):
+            x=float(word.attrib["xMin"])
+            y=float(word.attrib["yMin"])
+            h=float(word.attrib["yMax"])-y
+            if (word.text or "").isdigit() and abs(x-36)<0.1 and h>25:
+                numbers.append(y)
+        assert len(numbers)==2,(page_number,numbers)
+        upper,lower=sorted(numbers)
+        # Divider is at y=422 pt from the top of A4. Require at least
+        # 5 pt clearance to the numeral's Poppler word box, not merely
+        # the absence of a text/image overlap.
+        assert lower>=427,(page_number,"compact header too close to divider",lower)
+        assert abs(lower-upper-360)<0.1,(page_number,upper,lower)
+
 
 # Literal English LDraw names in the Swedish instructions, independent
 # of the production translator and trusted palette parser.
