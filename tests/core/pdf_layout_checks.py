@@ -21,25 +21,53 @@ def read_pdf(path,expected_pages):
             counts[int(fields[0])]+=1
     return info,text,pages,counts
 
+# Literal English LDraw names in the Swedish instructions, independent
+# of the production translator and trusted palette parser.
+COLOURS={1:"Blue",2:"Green",4:"Red",7:"Light Grey",14:"Yellow",15:"White",72:"Dark Bluish Grey"}
+MARKER_LABELS={
+    "All shown parts are new":"Alla visade delar är nya",
+    "New parts: magenta edges":"Nya delar: magenta kantmarkering",
+    "New-part marking not visible in this view":"Kantmarkering syns inte i denna vy",
+    "New-part marking unavailable":"Kantmarkering kunde inte visas",
+}
+
 def panels(text):
-    starts=list(re.finditer(r"(?:Main model|Subassembly \d+) - step \d+",text))
-    return [text[m.start():starts[i+1].start() if i+1<len(starts) else len(text)] for i,m in enumerate(starts)]
+    starts=list(re.finditer(r"(?:Huvudmodell|Delmodell \d+)\s*-\s*Steg\s+\d+",text))
+    # Preserve header line boundaries; copy totals cannot be confused with
+    # local part quantities in the body.
+    return ["\n".join(" ".join(line.split()) for line in
+                       text[m.start():starts[i+1].start() if i+1<len(starts) else len(text)].splitlines())
+            for i,m in enumerate(starts)]
 
-def names(p):
-    return re.findall(r"\b[a-z0-9][a-z0-9_.-]*\.(?:dat|ldr|mpd)\b",p)
+def items(p):
+    assert not re.search(r"\.(?:dat|ldr|mpd)\b",p),p
+    assert not re.search(r"\bDel\s+[a-z0-9]",p),p
+    assert not re.search(r"\b\d+x\s*\|",p),p
+    names_to_codes={name:code for code,name in COLOURS.items()}
+    colours="|".join(re.escape(name) for name in sorted(names_to_codes,key=len,reverse=True))
+    pattern=rf"\b(\d+)x\s+(?:Delmodell\s+(\d+)|([a-z0-9][a-z0-9_.-]*)\s+({colours})\b)"
+    result=[]
+    for qty,mount,name,colour in re.findall(pattern,p):
+        if mount:
+            result.append((None,int(qty),"subassembly "+mount))
+        else:
+            result.append((name+".dat",int(qty),f"colour {names_to_codes[colour]}"))
+    assert not re.search(rf"(?:{colours})\s*\(\d+\)",p),p
+    return result
 
-def labels(p):
-    return [(int(q),kind) for q,kind in re.findall(r"(\d+)x\s*\|\s*(colour \d+|subassembly \d+)",p)]
+def verify_groups(p,groups):
+    expected=[(None if kind.startswith("subassembly ") else name,qty,kind)
+              for name,qty,kind in groups]
+    assert items(p)==expected,(p,items(p),expected)
 
 def verify_inventory(p,bom,physical,count):
-    assert "Parts inventory" in p and f"{physical} physical parts" in p
-    n=names(p);q=labels(p)
-    assert len(n)==len(q)==count==len(bom)
-    # Row-major extraction of two-column rows, not a set-only comparison.
-    assert [(int(kind.split()[1]),part,qty) for part,(qty,kind) in zip(n,q)]==[(c,n,q) for (c,n),q in sorted(bom.items())]
+    assert "Dellista" in p and f"{physical} fysiska delar" in p
+    expected=[(name,qty,f"colour {code}") for (code,name),qty in sorted(bom.items())]
+    assert len(expected)==count
+    assert items(p)==expected,(p,items(p),expected)
 
-def verify_copies(text,copies):
-    assert ("Build 2 copies total; per copy" in text)==copies
-    if copies:
-        # Distinguish prominent total from local part quantity labels.
-        assert re.search(r" - step \d+\s+2x(?:\s|$)",text),text
+def verify_header(p,title,chunk,copies):
+    expected=title+(" ("+chunk+")" if chunk!="1/1" else "")+(" 2x" if copies else "")
+    assert p.splitlines()[0]==expected,(p,expected)
+    assert "Nya delar |" not in p and "delar hittills" not in p
+    assert "Bygg 2 exemplar" not in p and "per exemplar" not in p

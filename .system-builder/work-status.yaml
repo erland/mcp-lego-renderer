@@ -64,6 +64,7 @@ completed_steps:
 - CHANGE-002B-CLEANUP
 - CHANGE-002C
 - CHANGE-002D
+- CHANGE-002D2
 verification:
   planning_handoff:
     status: PASS
@@ -1698,6 +1699,69 @@ verification:
     evidence: docs/change-002d-compact-layout.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change002d2:
+    status: COMPLETE
+    verified_head_sha: e9e2dbe38fa448540db3b1a7954bbb440ccb872b
+    ci_run: 48463126280
+    production_job: 148868253084
+    service_job: 148868252830
+    production_artifact_id: 16361797613
+    actual_pdf_files_reviewed: 7
+    actual_pdf_pages_checked: 60
+    distinct_pdf_pages_visually_reviewed: 44
+    ordered_embedded_image_placements_pixel_and_position_identical: 184
+    framed_step_panels_verified: 67
+    compact_frames_count: 42
+    compact_frame_height_before_pt: 197
+    compact_frame_height_after_pt: 117
+    full_frames_count: 25
+    full_frame_height_before_pt: 248
+    full_frame_height_after_pt: 151
+    quantity_labels_bold_verified: 110
+    png_byte_identical: 16
+    original_render_records_identical: 85
+    borg_pdf_pages: 24
+    borg_original_events: 47
+    borg_presented_events: 31
+    borg_physical_parts: 100
+    borg_marked_events: 28
+    borg_fallback_events: 0
+    borg_embedded_model_images_verified: 31
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    borg_pdf_bytes: 2393528
+    borg_pdf_sha256: 09ac8e7a4a68a4730b433335c15e312079d95615fed47a81bff1a58116c7ce45
+    borg_cold_seconds: 28.863
+    borg_warm_seconds: 1.329
+    small_pdf_pages: 9
+    small_render_requests: 36
+    small_unique_renders: 22
+    small_pdf_bytes: 1063030
+    small_pdf_sha256: c0ee01c145776eb3f31212f3093c03cd6bd6edc285f8e054cfdd417075ced2ca
+    small_cold_seconds: 7.075
+    small_warm_seconds: 0.468
+    basic_pdf_pages: 5
+    repeated_pdf_pages: 6
+    exact_header_and_item_tuple_regression: PASS
+    continuation_indicator: PASS
+    long_name_unit_tests: PASS
+    max_length_real_library_pdf: NOT_TESTED
+    visual_review: PASS
+    same_backend_warm_pdf_byte_identity: PASS
+    prior_verified_head_sha: 99614f753f872415e8f236e990f98f2055aab033
+    prior_verified_ci: 48458741410
+    prior_completion_head_sha: 90051a69bf48241d0e85e6c595df7d9a1c7ebe58
+    prior_completion_ci: 48460453464
+    baseline_production_artifact_id: 16360757442
+    expected_borg_pages: 24
+    expected_small_pages: 9
+    default_pdf_language: sv
+    colour_name_language: en
+    prior_failed_ci: 48458016922
+    revision: owner_simplified_labels_and_content_height_frames
+    evidence: docs/change-002d2-swedish-instructions.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1765,7 +1829,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002E
-  reason: CHANGE-002D complete; full CI and actual PDF review PASS, 34 to 24 borg pages, identical ordered embedded image content and original physical BOM/step coverage. Merge PR 57 after green latest checks before integrated acceptance E. Existing live gates remain.
+  reason: CHANGE-002D2 REV2 complete; actual CI and PDF review PASS, simplified labels and fitted frames, exact image placement and original event/BOM coverage preserved. Merge PR 58 after latest green checks before integrated acceptance E. Existing live gates remain.
 execution:
   next_action: CHANGE-002E
 steps:
@@ -2022,10 +2086,14 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002C
+  CHANGE-002D2:
+    status: COMPLETE
+    dependencies:
+    - CHANGE-002D
   CHANGE-002E:
     status: PENDING
     dependencies:
-    - CHANGE-002D
+    - CHANGE-002D2
   IMP-003A:
     status: COMPLETE
     dependencies:

@@ -14,7 +14,7 @@ from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, snapshot
 from renderer.presentation import MARKER, EDGE_THICKNESS
-from pdf_layout_checks import read_pdf, panels, names, labels, verify_inventory, verify_copies
+from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, MARKER_LABELS
 
 FIXTURE=Path(__file__).with_name("borg-100.mpd")
 SOURCE_SHA="9bc1810fc47f209f05236dc14aeb92eba4ce9492158118de72fa554093f08df3"
@@ -123,7 +123,7 @@ def main(out):
 
     # Independent literal pagination for the fixed borg fixture.
     info,txt,pages,counts=read_pdf(pdf,24)
-    assert "100 physical parts | 47 steps" in pages[0] and counts[1]==1
+    assert "100 fysiska delar | 47 steg" in pages[0] and counts[1]==1
     sheets=((0,1),(2,3),(4,5),(6,7),(8,9),(10,),
             (11,12),(13,14),(15,16),(17,18),(19,),(20,),(21,),
             (22,),(23,),(24,),(25,),(26,),(27,),(28,),(29,),(30,))
@@ -148,12 +148,10 @@ def main(out):
     mark_index=0
     selected=[]
     for (page,text),(event,(i,step,total,n,groups)) in zip(panel_text,presented):
-        title=(f"Subassembly {i}" if i else "Main model")+f" - step {step}"
-        assert title in text and f"1/1 | {total} cumulative physical parts" in text
-        assert names(text)==[g[0] for g in groups]
+        title=(f"Delmodell {i}" if i else "Huvudmodell")+f" - Steg {step}"
+        verify_header(text,title,"1/1",bool(i))
         expected_labels=[(name,qty,kind if kind!='subassembly' else f'subassembly { {3:1,4:2,5:2,6:1}[step]}') for name,qty,kind in groups]
-        assert labels(text)==[(g[1],g[2]) for g in expected_labels],(page,text)
-        verify_copies(text,bool(i))
+        verify_groups(text,expected_labels)
         assert "Placement guide" not in text
         original=backend.cache[sha256(snapshot(event.cumulative)+repr((event.view,PDF_RENDER_SIZE)).encode()).hexdigest()]
         pixels=0
@@ -170,7 +168,7 @@ def main(out):
             # All local tower steps are expected to have a visible response.
             if i:
                 assert pixels>0,(page,i,step)
-        assert label in text,(page,label)
+        assert MARKER_LABELS[label] in text,(page,label)
         selected.append(chosen)
         rows.append({"page":page,"instance":i,"step":step,"cumulative":total,
                      "new_physical":n,"marker_pixels":pixels,"label":label,
@@ -209,7 +207,7 @@ def main(out):
             "warm":{"seconds":round(warm_seconds,3),"requests":requests,"unique_renders":0,"identical_pdf":True},
             "steps":rows,"renders":backend.records}
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("BORG_CHANGE_002D "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
+    print("BORG_CHANGE_002D2_REV2 "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
 
 if __name__=="__main__":
     main(Path(sys.argv[1]).resolve())

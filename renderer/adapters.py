@@ -13,7 +13,8 @@ from .presentation import (highlighted_view, colour_definitions, marked_snapshot
                            MARKER, MARKERS, EDGE_THICKNESS)
 
 from .grouping import group_subassemblies
-from .layout import plan_pages, wrap_label, INVENTORY_PER_PAGE
+from .layout import plan_pages, INVENTORY_PER_PAGE
+from .pdf_text import DEFAULT_LANGUAGE, translator, colour_names, item_lines
 
 PDF_RENDER_SIZE = (1000, 800)
 
@@ -92,13 +93,16 @@ class LDView:
         return png
 
 
-def instructions(model: Validated, backend, path, max_pages=400):
+def instructions(model: Validated, backend, path, max_pages=400, *, language=DEFAULT_LANGUAGE):
     """One actual-colour view per step panel; compact safe pairs on A4."""
     from reportlab.pdfgen import canvas
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.colors import HexColor
+    from reportlab.pdfbase.pdfmetrics import stringWidth
     from PIL import Image
     events=model.require_sequence()
+    tr=translator(language)
+    palette=colour_names(getattr(backend,'library',None))
     path=Path(path)
     W,H=A4
     # Render mandatory content first. Optional guides must never consume the
@@ -147,7 +151,7 @@ def instructions(model: Validated, backend, path, max_pages=400):
     # Stage in same directory; no partial PDF published on failure.
     with TemporaryDirectory(prefix='pdf-',dir=path.parent) as tmp:
         temp=Path(tmp)/'instructions.pdf'; c=canvas.Canvas(str(temp),pagesize=A4,invariant=1)
-        c.setTitle('LEGO building instructions'); number=0
+        c.setTitle(tr('LEGO building instructions')); number=0
         def txt(x,y,s,size=11,bold=False):
             c.setFillColor(HexColor('#182A3A')); c.setFont('Helvetica-Bold' if bold else 'Helvetica',size)
             c.drawString(x,y,str(s))
@@ -163,26 +167,35 @@ def instructions(model: Validated, backend, path, max_pages=400):
             with Image.open(p) as im: a,b=im.size
             scale=min(w/a,h/b);a*=scale;b*=scale
             c.drawImage(str(p),x+(w-a)/2,y+(h-b)/2,a,b)
-        def label(s,x,y,maxwidth=145):
-            for line in wrap_label(str(s),maxwidth):
-                txt(x,y,line,9);y-=12
+        def item(lines,qty,x,y):
+            prefix=f'{qty}x'
+            for row,line in enumerate(lines):
+                if row==0:
+                    txt(x,y,prefix,9,True)
+                    txt(x+stringWidth(prefix+' ','Helvetica-Bold',9),y,line[len(prefix)+1:],9)
+                else:
+                    txt(x,y,line,9)
+                y-=10
+        def parts_frame(x,y,w,h):
+            # White render backgrounds remain seamless; vector frame only.
+            c.setStrokeColor(HexColor('#8FA8BC'));c.setLineWidth(0.8)
+            c.roundRect(x,y,w,h,7,stroke=1,fill=0)
         def step_header(e,k,n,top,compact):
-            context='Main model' if not e.instance else 'Subassembly '+str(instance_ids[e.instance])
-            title=context+' - step '+str(e.number)
+            context=tr('Main model') if not e.instance else tr('Subassembly {id}',id=instance_ids[e.instance])
             copies=totals[instance_ids[e.instance]] if e.instance else 1
-            sub=f'Add parts | {k}/{n} | {len(e.cumulative)} cumulative physical parts'
-            if copies>1:
-                sub+=f' | Build {copies} copies total; per copy'
             title_y=top-22 if compact else H-80
-            sub_y=top-41 if compact else H-101
-            txt(36,title_y,title,18 if compact else 22,True);txt(36,sub_y,sub,10)
+            prefix=context+' - '
+            txt(36,title_y,prefix,13,True)
+            step_x=36+stringWidth(prefix,'Helvetica-Bold',13)
+            step_text=tr('Step {number}',number=e.number)
+            step_size=22 if compact else 25
+            txt(step_x,title_y,step_text,step_size,True)
+            if n>1:
+                txt(step_x+stringWidth(step_text,'Helvetica-Bold',step_size)+8,title_y,f'({k}/{n})',12)
             if copies>1:
-                # Right aligned prominent total; local icon quantities stay per copy.
                 c.setFillColor(HexColor('#182A3A'));c.setFont('Helvetica-Bold',25)
                 c.drawRightString(W-36,title_y,f'{copies}x')
-        def icon_kind(col,group_id):
-            return f'subassembly {group_id}' if group_id is not None else f'colour {col}'
-        page('Building instructions',f'{len(model.parts)} physical parts | {len(events)} steps')
+        page(tr('Building instructions'),tr('{parts} physical parts | {steps} steps',parts=len(model.parts),steps=len(events)))
         image(cover,45,100,W-90,H-250);c.showPage()
         for sheet in page_plan:
             start_page()
@@ -195,35 +208,41 @@ def instructions(model: Validated, backend, path, max_pages=400):
                 step_header(e,j+1,len(chunks),top,compact)
                 if compact:
                     name,col,qty,group_id,icon=chunk[0]
+                    lines=item_lines(name,col,qty,group_id,palette,language,140)
+                    bottom=top-176-10*(len(lines)-1)
+                    parts_frame(30,bottom,152,top-59-bottom)
                     image(icon,36,top-155,140,90)
-                    txt(36,top-170,f'{qty}x  |  {icon_kind(col,group_id)}',11,True)
-                    label(name,36,top-184,140)
+                    item(lines,qty,36,top-170)
                     # Assembly at least 350x280 pt for standard 1000x800 PNG.
                     image(selected,196,top-334,W-232,280)
-                    txt(36,top-346,view_label,10,True)
+                    txt(36,top-346,tr(view_label),10,True)
                     if slot==0:
                         c.setStrokeColor(HexColor('#D4DEE5'));c.line(36,top-360,W-36,top-360)
                 else:
-                    for col_index,(name,col,qty,group_id,icon) in enumerate(chunk):
+                    labels=[item_lines(name,col,qty,group_id,palette,language,145)
+                            for name,col,qty,group_id,icon in chunk]
+                    bottom=H-263-10*(max(map(len,labels))-1)
+                    parts_frame(30,bottom,174*(len(chunk)-1)+162,H-112-bottom)
+                    for col_index,((name,col,qty,group_id,icon),lines) in enumerate(zip(chunk,labels)):
                         x=36+col_index*174
                         image(icon,x,H-243,150,125)
-                        txt(x,H-257,f'{qty}x  |  {icon_kind(col,group_id)}',11,True)
-                        label(name,x,H-271)
-                    txt(45,64,view_label,10,True)
+                        item(lines,qty,x,H-257)
+                    txt(45,64,tr(view_label),10,True)
                     image(selected,45,84,W-90,H-459)
             c.showPage()
         groups=inventory
         column_width=(W-84)/2
         for i in range(0,len(groups),INVENTORY_PER_PAGE):
-            page('Parts inventory',f'{len(model.parts)} physical parts | {i+1}-{min(i+INVENTORY_PER_PAGE,len(groups))} of {len(groups)} part/colour types')
+            page(tr('Parts inventory'),tr('{parts} physical parts | {first}-{last} of {types} part/colour types',
+                 parts=len(model.parts),first=i+1,last=min(i+INVENTORY_PER_PAGE,len(groups)),types=len(groups)))
             # Row-major order matches the sorted physical BOM. Fixed row height
             # accommodates the longest validated ASCII name at 9 pt without clipping.
             for j,(col,name,qty,icon) in enumerate(groups[i:i+INVENTORY_PER_PAGE]):
                 x=36+(j%2)*(column_width+12)
                 top=H-120-(j//2)*108
                 image(icon,x,top-83,64,64)
-                txt(x+72,top-16,f'{qty}x | colour {col}',12,True)
-                label(name,x+72,top-32,column_width-78)
+                lines=item_lines(name,col,qty,None,palette,language,column_width-78)
+                item(lines,qty,x+72,top-16)
                 c.setStrokeColor(HexColor('#D4DEE5'));c.line(x,top-104,x+column_width,top-104)
             c.showPage()
         c.save();temp.replace(path)

@@ -78,5 +78,5 @@ for name in ["all","repeated"]:
           "--security-opt","no-new-privileges","--user",str(__import__("os").getuid())+":"+str(__import__("os").getgid()),
           "--tmpfs","/tmp:rw,nosuid,nodev,size=64m,mode=1777","-v",str(out/name)+":/review"]
     subprocess.run([*base,"--entrypoint","pdftotext",image,"-layout","/review/result/instructions.pdf","/review/instructions.txt"],check=True)
-    assert "subassembly" in (out/name/"instructions.txt").read_text().lower()
+    assert "delmodell" in (out/name/"instructions.txt").read_text().lower()
 (out/"report.json").write_text(json.dumps({"status":"AUTOMATED_PASS","jobs":jobs,"pdf_pages":[5,6]},indent=2))
