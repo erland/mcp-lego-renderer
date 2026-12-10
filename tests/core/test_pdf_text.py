@@ -25,8 +25,8 @@ class PdfTextTests(unittest.TestCase):
         self.assertEqual(colour_names(None),{})
         self.assertEqual(colour_label(4,{4:"Red",5:"Red"}),"Red (4)")
         self.assertEqual(colour_label(5,{4:"Red",5:"Red"}),"Red (5)")
-        self.assertEqual(translator()("Step {number}",number=3),"Steg 3")
-        self.assertEqual(translator("en")("Step {number}",number=3),"Step 3")
+        self.assertEqual(translator()("Subassembly {id}",id=3),"Delmodell 3")
+        self.assertEqual(translator("en")("Subassembly {id}",id=3),"Subassembly 3")
         self.assertEqual(translator("en")("Parts inventory"),"Parts inventory")
         self.assertTrue(all(v.encode("cp1252") for v in SV.values()))
         with self.assertRaises(ValueError):

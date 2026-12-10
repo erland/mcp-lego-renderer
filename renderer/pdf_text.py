@@ -11,9 +11,7 @@ DEFAULT_LANGUAGE = "sv"
 SV = {
     "LEGO building instructions": "LEGO bygginstruktion",
     "Building instructions": "Bygginstruktion",
-    "Main model": "Huvudmodell",
     "Subassembly {id}": "Delmodell {id}",
-    "Step {number}": "Steg {number}",
     "{parts} physical parts | {steps} steps": "{parts} fysiska delar | {steps} steg",
     "Parts inventory": "Dellista",
     "{parts} physical parts | {first}-{last} of {types} part/colour types":

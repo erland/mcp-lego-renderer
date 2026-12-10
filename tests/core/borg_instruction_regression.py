@@ -123,7 +123,7 @@ def main(out):
 
     # Independent literal pagination for the fixed borg fixture.
     info,txt,pages,counts=read_pdf(pdf,24)
-    assert "100 fysiska delar | 47 steg" in pages[0] and counts[1]==1
+    assert "100 fysiska delar | 31 steg" in pages[0] and counts[1]==1
     sheets=((0,1),(2,3),(4,5),(6,7),(8,9),(10,),
             (11,12),(13,14),(15,16),(17,18),(19,),(20,),(21,),
             (22,),(23,),(24,),(25,),(26,),(27,),(28,),(29,),(30,))
@@ -147,9 +147,8 @@ def main(out):
     rows=[]
     mark_index=0
     selected=[]
-    for (page,text),(event,(i,step,total,n,groups)) in zip(panel_text,presented):
-        title=(f"Delmodell {i}" if i else "Huvudmodell")+f" - Steg {step}"
-        verify_header(text,title,"1/1",bool(i))
+    for number,((page,text),(event,(i,step,total,n,groups))) in enumerate(zip(panel_text,presented),1):
+        verify_header(text,number,"1/1",i or None,2 if i else 1)
         expected_labels=[(name,qty,kind if kind!='subassembly' else f'subassembly { {3:1,4:2,5:2,6:1}[step]}') for name,qty,kind in groups]
         verify_groups(text,expected_labels)
         assert "Placement guide" not in text
@@ -207,7 +206,7 @@ def main(out):
             "warm":{"seconds":round(warm_seconds,3),"requests":requests,"unique_renders":0,"identical_pdf":True},
             "steps":rows,"renders":backend.records}
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("BORG_CHANGE_002D2_REV2 "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
+    print("BORG_CHANGE_002D3 "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
 
 if __name__=="__main__":
     main(Path(sys.argv[1]).resolve())

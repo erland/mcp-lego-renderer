@@ -32,11 +32,14 @@ MARKER_LABELS={
 }
 
 def panels(text):
-    starts=list(re.finditer(r"(?:Huvudmodell|Delmodell \d+)\s*-\s*Steg\s+\d+",text))
-    # Preserve header line boundaries; copy totals cannot be confused with
-    # local part quantities in the body.
+    # A header starts with a bare step number, optionally a continuation,
+    # copy total or single-copy subassembly reference. Footer and item
+    # lines cannot match this grammar. Do not span line boundaries.
+    header=r"^[ \t]*\d{1,3}(?:[ \t]+\(\d+/\d+\))?(?:[ \t]+(?:\d+x|Delmodell \d+))?[ \t]*$"
+    starts=list(re.finditer(header,text,re.M))
     return ["\n".join(" ".join(line.split()) for line in
-                       text[m.start():starts[i+1].start() if i+1<len(starts) else len(text)].splitlines())
+                       text[m.start():starts[i+1].start() if i+1<len(starts) else len(text)].splitlines()
+                       if line.strip())
             for i,m in enumerate(starts)]
 
 def items(p):
@@ -66,8 +69,16 @@ def verify_inventory(p,bom,physical,count):
     assert len(expected)==count
     assert items(p)==expected,(p,items(p),expected)
 
-def verify_header(p,title,chunk,copies):
-    expected=title+(" ("+chunk+")" if chunk!="1/1" else "")+(" 2x" if copies else "")
-    assert p.splitlines()[0]==expected,(p,expected)
+def verify_header(p,number,chunk,group_id=None,copies=1):
+    lines=p.splitlines()
+    expected=str(number)+(" ("+chunk+")" if chunk!="1/1" else "")
+    if copies>1:
+        expected+=f" {copies}x"
+        assert group_id is not None
+        assert lines[1]==f"Delmodell {group_id}",(p,group_id)
+    elif group_id is not None:
+        expected+=f" Delmodell {group_id}"
+    assert lines[0]==expected,(p,expected)
+    assert "Huvudmodell" not in p and not re.search(r"\bSteg\s+\d+",p)
     assert "Nya delar |" not in p and "delar hittills" not in p
     assert "Bygg 2 exemplar" not in p and "per exemplar" not in p
