@@ -14,3 +14,27 @@ Faktiska befintliga Linux/CI PDF-regressioner med oberoende svenska etiketter: r
 
 ## Ägarrevidering och CI-reparation
 Ägaren föredrar vedertagna engelska färgnamn i den i övrigt svenska instruktionen. Första CI 48458016922 på 1eef704: service PASS, production FAIL i faktisk small-PDF-regression eftersom officiell LDConfig använder Light_Grey (7) men den borttagna översättningstabellen utgick från Light_Gray. Direkt visning av betrodda officiella namn utan egen översättning eliminerar detta fel; oberoende oracle kontrollerar Light Grey och Dark Bluish Grey samt övriga fixture-färger med respektive kod. Samma layout och renderingskontrakt. Ny full CI och faktisk PDF-granskning krävs innan COMPLETE.
+
+## Slutverifiering – COMPLETE 2026-12-10
+
+Verifierad implementation `99614f753f872415e8f236e990f98f2055aab033`. [CI 48458741410](https://github.com/erland/mcp-lego-renderer/actions/runs/48458741410) success: production 148853432152 och service 148853432755. Faktiska artefakter hämtade: ny 16360757442 (4 891 058 komprimerade byte), föregående gröna main 16360410135 (4 884 208 byte, CI 48456213396). CRC PASS båda ZIP. Oberoende PyMuPDF-verifiering av samtliga sju PDF-filer och 60 sidor: alla 184 inbäddade bildplaceringars ordning, dimensioner, placering och dekodade pixeldata identiska före/efter. Samtliga 16 kvarvarande PNG-filer byte-identiska; samtliga 85 borg/small-render records identiska. Borg och small rapporternas enda förändringar är PDF-hash/bytes och kall/varm tid. PDF-hash verifierad mot report.json: borg 42c99dc9dc85227acc2bf441bee9a6925e8d70cfc79491a915450e3025ca988a, small e6ed6cd9179600a33f423a3f6bc77e8ce2384f54d583af31286693180eba865f.
+
+### Layout och semantik
+- Faktiskt rasteriserade och visuellt granskade 44 distinkta sidor (24 borg + 9 small + 5 basic + 6 repeated). Övriga 16 CLI/dispatcher-sidor jämförda vid 108 dpi med motsvarande core-PDF: exakt samma RGB-sidpixlar och text. Alla 60 sidors text/bildgränser inom sida och samtliga 67 inramade paneler motsvarar ett steg/chunk. Varje ram innehåller 1–3 delikoner; inga textrektanglar korsar ramen. PyMuPDF:s fulla fontmetrikboxar för 9 pt på 10 pt radavstånd överlappar 97 gånger (ascender/descender, ej glyphkollision); med fontstorleksbaserade textboxar noll text/text-överlapp. Ingen text/bild-överlapp, observerad klippning, trasig svensk glyf eller visuellt överlapp. 9 pt etiketter är läsbara men mindre än D:s tidigare fetstilta kvantiteter. Fast ramhöjd reserverar utrymme för långa namn och lämnar ibland luft. Mindre språklig detalj: singular kan stå som '1 delar hittills'; inte en semantisk eller läsbarhetsblockerare.
+- Borg: 24 sidor, 31 presenterade events täcker oförändrade 47 originalevents och 100 fysiska delar. 9 tvåpanelsidor, 13 hela stegsidor, omslag och en dellista. S.3 visar lokala Steg 1 och 2, 2x och per-exemplartext, White (15)/Red (4), Del 3031/3003. Huvudsteg 3–6 s.7/12/13/14 refererar delmodell 1/2/2/1. S.24 har 7 BOM-grupper med korrekt 100 delar. 28 markerade events/3 all-new/0 fallback; 31 modellbilder pixelverifierade även av CI. Inga nya rendereranrop eller färg-/geometriändringar.
+- Small: 9 sidor, 8 presenterade events täcker 10 originalevents; 14 fysiska delar, 9 BOM-grupper; s.3–4 behåller chunks i huvudsteg 2; s.7 2x Delmodell 1 och 1x Delmodell 3. Officiella engelska palettnamn Blue, Green, Red, Light Grey, Yellow, White och Dark Bluish Grey med exakta LDraw-koder, ingen .dat/.ldr/.mpd i de faktiska PDF-texterna. Färgarv, ROTSTEP, lokal stegordning och markeringsrespons kvar.
+- CI 39/39 core-enhetstester och 13/13 worker-enhetstester PASS. Nya tester bevarar variantsuffix, sv/en-katalog, officiell palette, kodfallback, monteringsreferenser och maxnamnsrader. Extremt långa namn har verifierats via enhetstester, inte separat verklig LDView-PDF-fixture; deep nested och maximal layoutstress kvar för E. Inga nya preview-artefakter i ordinarie CI; samtliga befintliga material-, resurs-, transfer-, dispatch-, Compose- och servicegrindar PASS. Samma backend warm byte-identisk PDF för båda fixtures.
+
+### Faktisk effekt (före main 48456213396, efter 48458741410)
+| Mätetal | Borg före | Borg efter | Small före | Small efter |
+|---|---:|---:|---:|---:|
+| PDF-sidor | 24 | 24 | 9 | 9 |
+| PDF-byte | 2390692 | 2394652 | 1062091 | 1063325 |
+| Render requests | 104 | 104 | 36 | 36 |
+| Unika renderingar | 63 | 63 | 22 | 22 |
+| Kall tid (s) | 45.101 | 45.247 | 11.018 | 10.898 |
+| Varm tid (s) | 2.325 | 2.358 | 0.867 | 0.865 |
+
+Borg +3960 byte (+0.166%), small +1234 byte (+0.116%). Produktionens komprimerade artefakt +6850 byte (+0.14%). Basic och repeated kvar 5/6 sidor. Ingen relevant förändring av renderingsarbetet påvisad; enskilda CI-tider är inte benchmark. Tidigare kameraskymning kvar och fysisk utskrift/byggbarhet inte verifierade.
+
+CHANGE-002D2 COMPLETE. Avslutscommit endast dokumentation/status. Nästa CHANGE-002E efter ägarmerge av PR #58 och gröna senaste checks. Ingen release, deploy, Modal eller merge.

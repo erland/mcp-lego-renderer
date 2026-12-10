@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002D2
-in_progress: CHANGE-002D2
+selected_step: CHANGE-002E
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -64,6 +64,7 @@ completed_steps:
 - CHANGE-002B-CLEANUP
 - CHANGE-002C
 - CHANGE-002D
+- CHANGE-002D2
 verification:
   planning_handoff:
     status: PASS
@@ -1699,7 +1700,47 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002d2:
-    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    status: COMPLETE
+    verified_head_sha: 99614f753f872415e8f236e990f98f2055aab033
+    ci_run: 48458741410
+    production_job: 148853432152
+    service_job: 148853432755
+    production_artifact_id: 16360757442
+    comparison_main_artifact_id: 16360410135
+    actual_pdf_files_reviewed: 7
+    actual_pdf_pages_checked: 60
+    distinct_pdf_pages_visually_reviewed: 44
+    ordered_embedded_image_placements_pixel_identical: 184
+    framed_step_panels_verified: 67
+    png_byte_identical: 16
+    original_render_records_identical: 85
+    borg_pdf_pages: 24
+    borg_original_events: 47
+    borg_presented_events: 31
+    borg_physical_parts: 100
+    borg_marked_events: 28
+    borg_fallback_events: 0
+    borg_embedded_model_images_verified: 31
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    borg_pdf_bytes: 2394652
+    borg_pdf_sha256: 42c99dc9dc85227acc2bf441bee9a6925e8d70cfc79491a915450e3025ca988a
+    borg_cold_seconds: 45.247
+    borg_warm_seconds: 2.358
+    small_pdf_pages: 9
+    small_render_requests: 36
+    small_unique_renders: 22
+    small_pdf_bytes: 1063325
+    small_pdf_sha256: e6ed6cd9179600a33f423a3f6bc77e8ce2384f54d583af31286693180eba865f
+    small_cold_seconds: 10.898
+    small_warm_seconds: 0.865
+    basic_pdf_pages: 5
+    repeated_pdf_pages: 6
+    swedish_text_and_english_palette: PASS
+    long_name_unit_tests: PASS
+    max_length_real_library_pdf: NOT_TESTED
+    visual_review: PASS
+    same_backend_warm_pdf_byte_identity: PASS
     baseline_head_sha: 63cb67323d4df5457602013fb809ece453bc5e47
     baseline_ci: 48456213396
     expected_borg_pages: 24
@@ -1778,10 +1819,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002D2
-  reason: Owner requests Swedish PDF text, framed part boxes and clearer local step/colour/part labels before E. Implementation pending full CI and actual PDF review. Existing live gates remain.
+  recommended: CHANGE-002E
+  reason: CHANGE-002D2 complete; latest CI and actual Swedish PDF review PASS, official English palette names, unchanged page plan, image pixels/placement, event coverage and physical BOM. Merge PR 58 after green latest checks before integrated acceptance E. Existing live gates remain.
 execution:
-  next_action: CHANGE-002D2
+  next_action: CHANGE-002E
 steps:
   DEV-001:
     status: COMPLETE
@@ -2037,7 +2078,7 @@ steps:
     dependencies:
     - CHANGE-002C
   CHANGE-002D2:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002D
   CHANGE-002E:
