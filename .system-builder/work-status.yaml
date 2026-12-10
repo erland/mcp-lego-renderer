@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-002E
-in_progress: null
+in_progress: CHANGE-002E
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1838,6 +1838,23 @@ verification:
     evidence: docs/change-002d3-global-step-numbering.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change002e:
+    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    baseline_head_sha: a781dc66f5a442001445d8a83e395a673c34396d
+    baseline_a_ci: 48368293805
+    baseline_a_artifact_id: 16317520054
+    prior_d3_verified_ci: 48482139732
+    prior_d3_production_artifact_id: 16369759783
+    prior_borg_ci: 48395144409
+    expected_nested_parts: 23
+    expected_nested_events: 15
+    expected_nested_display_steps: 11
+    expected_nested_pdf_pages: 16
+    expected_nested_inventory_types: 14
+    expected_nested_fallback_injections: 6
+    evidence: docs/change-002e-offline-acceptance.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1905,7 +1922,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002E
-  reason: CHANGE-002D3 REV2 complete; actual CI and PDF review PASS, exactly 67 routine captions removed, both fallback warning paths tested, all other text, images, margins, page plan and physical BOM unchanged. Merge PR 59 after latest green checks before integrated acceptance E. Existing live gates remain.
+  reason: CHANGE-002E integrated offline acceptance started after PR 59 merge. Existing gates plus bounded real nested/mixed-colour/multi-page inventory and controlled fallback regression. Await full CI, baseline comparison and actual PDF review. Existing live gates remain.
 execution:
   next_action: CHANGE-002E
 steps:
@@ -2171,7 +2188,7 @@ steps:
     dependencies:
     - CHANGE-002D2
   CHANGE-002E:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-002D3
   IMP-003A:
