@@ -17,6 +17,7 @@ from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, euler, snapshot
 from renderer.presentation import marker_response, MARKER, EDGE_THICKNESS
 from PIL import Image
+from pdf_layout_checks import read_pdf, panels, names, labels, verify_inventory, verify_copies
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/core/instruction-presentation.mpd"
@@ -68,48 +69,31 @@ def command(*args):
     return subprocess.check_output(args, text=True)
 
 def validate_pdf(path):
-    # Poppler observes the actual PDF, not the layout implementation.
-    info = command("pdfinfo", "-f", "1", "-l", "12", str(path))
-    assert re.search(r"^Pages:\s+12$", info, re.M), info
-    sizes = re.findall(r"^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts", info, re.M)
-    assert len(sizes) == 12 and all(abs(float(w)-595.276)<0.1 and abs(float(h)-841.89)<0.1
-                                   for w,h in sizes), sizes
-    text = command("pdftotext","-layout",str(path),"-")
-    pages = [p for p in text.split("\f") if p.strip()]
-    assert len(pages) == 12
-    counts = Counter()
-    for line in command("pdfimages","-list",str(path)).splitlines():
-        # Count image placements, not unique PDF objects; repeated icons can
-        # share an XObject. The production renderer emits opaque RGB images.
-        fields = line.split()
-        if len(fields)>2 and fields[0].isdigit() and fields[2]=="image":
-            counts[int(fields[0])] += 1
-    assert "14 physical parts | 10 steps" in pages[0]
-    assert counts[1] == 1
-    def names(p):
-        return re.findall(r"\b[a-z0-9][a-z0-9_.-]*\.(?:dat|ldr|mpd)\b",p)
-    def labels(p):
-        return [(int(q),kind) for q,kind in re.findall(r"(\d+)x\s*\|\s*(colour \d+|subassembly \d+)",p)]
-    for page,(title,chunk,cumulative,groups) in enumerate(PAGES,2):
-        p = pages[page-1]
-        assert title in p and f"{chunk} | {cumulative} cumulative physical parts" in p, (page,p)
-        assert names(p)==[g[0] for g in groups], (page,names(p),groups)
-        assert labels(p)==[(g[1],g[2]) for g in groups], (page,labels(p),groups)
-        all_new=page in (2,5,7)
-        assert ('Build 2 copies total; per copy' in p)==(page in (5,6))
-        assert counts[page]==len(groups)+1, (page,counts)
-        assert ("All shown parts are new" if all_new else "New parts: magenta edges") in p, (page,p)
-        assert "Placement guide" not in p and "Earlier parts are greyed" not in p
-    rows = []
-    for page,expected in [(11,6),(12,3)]:
-        p=pages[page-1]
-        assert "Parts inventory" in p and "14 physical parts" in p
-        assert counts[page]==expected
-        n=names(p); q=labels(p)
-        assert len(n)==len(q)==expected
-        rows.extend((int(kind.split()[1]),part,qty) for part,(qty,kind) in zip(n,q))
-    assert rows==[(c,n,q) for (c,n),q in sorted(BOM.items())],rows
-    return info,text,[counts[i] for i in range(1,13)]
+    info,text,pages,counts=read_pdf(path,9)
+    assert "14 physical parts | 10 steps" in pages[0] and counts[1]==1
+    # Literal expected pagination: multi-chunk main steps and installation
+    # stay full; same-context stacks pair; no page crosses a context boundary.
+    sheets=((0,),(1,),(2,),(3,4),(5,6),(7,),(8,))
+    marked_pages=0
+    for page,indices in enumerate(sheets,2):
+        actual=panels(pages[page-1])
+        assert len(actual)==len(indices),(page,actual)
+        assert counts[page]==sum(len(PAGES[i][3])+1 for i in indices)
+        marked=False
+        for p,index in zip(actual,indices):
+            title,chunk,cumulative,groups=PAGES[index]
+            assert title in p and f"{chunk} | {cumulative} cumulative physical parts" in p,(page,p)
+            assert names(p)==[g[0] for g in groups]
+            assert labels(p)==[(g[1],g[2]) for g in groups]
+            all_new=index in (0,3,5)
+            verify_copies(p,index in (3,4))
+            assert ("All shown parts are new" if all_new else "New parts: magenta edges") in p
+            assert "Placement guide" not in p and "Earlier parts are greyed" not in p
+            marked|=not all_new
+        marked_pages+=marked
+    assert marked_pages==6
+    verify_inventory(pages[-1],BOM,14,counts[9])
+    return info,text,[counts[i] for i in range(1,10)]
 
 def main(out):
     out.mkdir(parents=True,exist_ok=True)
@@ -139,7 +123,7 @@ def main(out):
     cold_seconds=monotonic()-start
     requests=backend.requests
     unique=len(backend.records)
-    assert cold["pages"]==12 and cold["sha256"]==digest(pdf)
+    assert cold["pages"]==9 and cold["sha256"]==digest(pdf)
     assert 0<unique<=backend.max_images and unique<=requests
     assert backend.cache_bytes<=backend.max_cache_bytes
     # The independent fixture appends physical placements in file order.
@@ -191,7 +175,8 @@ def main(out):
         "bom":[[c,n,q] for (c,n),q in sorted(BOM.items())],
         "pdf_pages":cold["pages"],"pdf_sha256":cold["sha256"],"pdf_bytes":pdf.stat().st_size,
         "pdf_image_placements":placements,
-        "single_model_view_per_page":True,
+        "single_model_view_per_step_panel":True,
+        "compact_step_pages":2,
         "marked_step_pages":6,
         "marked_events":5,
         "presented_events":8,
@@ -212,7 +197,7 @@ def main(out):
         "renders":backend.records,
     }
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("INSTRUCTION_PRESENTATION_C "+json.dumps({k:v for k,v in report.items()
+    print("INSTRUCTION_PRESENTATION_D "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))
 
 if __name__=="__main__":

@@ -40,3 +40,7 @@ CHANGE-002B-CLEANUP COMPLETE på 52433bc/CI 48401685908. Faktiska artefakter jä
 CHANGE-002C: exact recursive grouping of equivalent local sequences (not name-only), retained parent installation events, explicit total copies and group ID on each subassembly icon. [Implementation and acceptance](change-002c-grouping.md). Actual CI and visual PDF review pending.
 
 CHANGE-002C COMPLETE: actual CI 48405172765 and 34+12 page PDF review PASS; all original event coverage/BOM preserved, representative build copies and mount references checked, image placements/hash equality with earlier PDF on all retained pages. See [final verification](change-002c-grouping.md). D next after merge PR #56.
+
+CHANGE-002D: konservativ A4-plan med två enkla paneler i samma kontext, större steg och monteringar helsida, tydligt byggantal och tvåkolumns fysisk inventory. [Implementation och verifiering](change-002d-compact-layout.md). CI och verklig PDF-granskning pending.
+
+CHANGE-002D COMPLETE på a081d28/CI 48452941258. Faktiska PDF:er 34→24 borg, 12→9 small, 7→5 basic, 8→6 repeated; samtliga 184 bildplaceringar pixelidentiska i ordning. Full CI och visuell review PASS; maxnamn verifierat via enhetstest och fontgeometri, ej verklig extremfixture. [Slutverifiering](change-002d-compact-layout.md). Nästa E efter merge PR #57.

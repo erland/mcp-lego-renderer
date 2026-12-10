@@ -33,9 +33,9 @@ with Image.open(out/'model.png') as im:
     assert min(counts.values())>50,counts
     assert rgb.getpixel((0,0))==(255,255,255), 'white background not applied'
 result=instructions(model,engine,out/'instructions.pdf')
-assert result['pages']==7
+assert result['pages']==5
 info=subprocess.check_output(['pdfinfo',str(out/'instructions.pdf')],text=True)
-assert 'Pages:           7' in info or any(l.startswith('Pages:') and l.split()[-1]=='7' for l in info.splitlines())
+assert 'Pages:           5' in info or any(l.startswith('Pages:') and l.split()[-1]=='5' for l in info.splitlines())
 (out/'pdfinfo.txt').write_text(info)
 subprocess.run(['pdftotext','-layout',str(out/'instructions.pdf'),str(out/'instructions.txt')],check=True)
 text=(out/'instructions.txt').read_text()
@@ -46,9 +46,9 @@ m=preflight(extra,lib)
 assert dict(m.bom)=={(1,'3020.dat'):1,(4,'3004.dat'):2,(14,'3004.dat'):2}
 assert len(m.events)==6
 shutil.copyfile(engine.render(m.parts),out/'repeated.png')
-assert instructions(m,engine,out/'repeated.pdf')['pages']==8
+assert instructions(m,engine,out/'repeated.pdf')['pages']==6
 repeat_info=subprocess.check_output(['pdfinfo',str(out/'repeated.pdf')],text=True)
-assert any(l.startswith('Pages:') and l.split()[-1]=='8' for l in repeat_info.splitlines())
+assert any(l.startswith('Pages:') and l.split()[-1]=='6' for l in repeat_info.splitlines())
 repeat_text=subprocess.check_output(['pdftotext','-layout',str(out/'repeated.pdf'),'-'],text=True)
 assert all(k in repeat_text for k in ('3004.dat','Parts inventory','Subassembly'))
 no_steps=preflight((root/'pdf-poc/fixtures/no-steps.mpd').read_bytes(),lib)
