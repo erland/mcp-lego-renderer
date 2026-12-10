@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002E
-in_progress: CHANGE-002E
+selected_step: IMP-001F
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -66,6 +66,7 @@ completed_steps:
 - CHANGE-002D
 - CHANGE-002D2
 - CHANGE-002D3
+- CHANGE-002E
 verification:
   planning_handoff:
     status: PASS
@@ -1839,7 +1840,76 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002e:
-    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    status: COMPLETE
+    verified_head_sha: a4e4e2e74de41d663f3ae66a3102eb2a7465aff0
+    ci_run: 48490509187
+    production_job: 148959968676
+    service_job: 148959968144
+    production_artifact_id: 16373513799
+    main_ci: 48489763275
+    main_production_artifact_id: 16374382109
+    baseline_b_artifact_id: 16330544385
+    artifact_crc: PASS_ALL_FOUR
+    pdfs_reviewed: 8
+    pdf_pages_reviewed: 76
+    distinct_pages_visually_reviewed: 60
+    duplicate_worker_dispatcher_pages_pixel_and_text_identical: 16
+    prior_main_pages_pixel_identical_poppler_108dpi: 60
+    prior_main_image_placements_identical: 184
+    all_image_placements_checked: 238
+    all_framed_panels_checked: 82
+    prior_main_render_records_identical: 85
+    prior_main_pngs_byte_identical: 16
+    prior_main_bom_csvs_byte_identical: 3
+    minimum_lower_header_margin_pt: 6.46
+    compact_pages_spacing_verified: 23
+    no_text_image_overlap: PASS
+    source_and_bom_baseline_comparison: PASS
+    core_unit_tests: PASS_41
+    worker_unit_tests: PASS_13
+    release_tests: PASS_5
+    worker_service_dispatch_compose_security: PASS_OFFLINE
+    nested_source_sha256: af9c39e230629a8f982b7fb71463cdffe8cb44a7291800f2d281ed15725cf0d1
+    nested_pdf_sha256: 85166cc3e3f0a306dda62213abb27fc924173c162e4ea3da13a46bfe779d2e18
+    nested_pdf_bytes: 1090174
+    nested_parts: 23
+    nested_original_events: 15
+    nested_presented_events: 11
+    nested_pdf_pages: 16
+    nested_inventory_types: 14
+    nested_inventory_pages: 2
+    nested_embedded_model_images_verified: 15
+    nested_marked_events: 6
+    nested_natural_fallback_events: 0
+    nested_controlled_fallbacks: 6
+    nested_fallback_original_model_images_verified: 15
+    nested_fallback_extra_unique_renders: 0
+    nested_page_budget_no_partial: PASS
+    nested_cold_seconds: 10.827
+    nested_warm_seconds: 0.811
+    nested_render_requests: 56
+    nested_unique_renders: 27
+    nested_cache_bytes: 821070
+    nested_warm_byte_identity: PASS
+    small_pdf_pages: 9
+    small_pdf_bytes: 1062442
+    small_cold_seconds: 8.897
+    small_warm_seconds: 0.657
+    small_render_requests: 36
+    small_unique_renders: 22
+    borg_pdf_pages: 24
+    borg_pdf_bytes: 2391745
+    borg_cold_seconds: 37.038
+    borg_warm_seconds: 1.818
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    production_verification_seconds: 325
+    prior_main_production_verification_seconds: 269
+    max_length_real_pdf: NOT_TESTED_UNIT_COVERED
+    physical_print_build: NOT_TESTED
+    studio_import: NOT_TESTED
+    rollback: DOCUMENTED
+    visual_review: PASS_WITH_DOCUMENTED_LIMITATIONS
     baseline_head_sha: a781dc66f5a442001445d8a83e395a673c34396d
     baseline_a_ci: 48368293805
     baseline_a_artifact_id: 16317520054
@@ -1921,10 +1991,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002E
-  reason: CHANGE-002E integrated offline acceptance started after PR 59 merge. Existing gates plus bounded real nested/mixed-colour/multi-page inventory and controlled fallback regression. Await full CI, baseline comparison and actual PDF review. Existing live gates remain.
+  recommended: IMP-001F
+  reason: CHANGE-002 complete offline; merge PR 60 after latest green checks. Next requires separate owner decision for release and the existing DEV-012B/C and IMP-001F live acceptance gates; reconcile the live plan with current PDF expectations before any execution. No live release or paid retry authorized.
 execution:
-  next_action: CHANGE-002E
+  next_action: IMP-001F
 steps:
   DEV-001:
     status: COMPLETE
@@ -2188,7 +2258,7 @@ steps:
     dependencies:
     - CHANGE-002D2
   CHANGE-002E:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002D3
   IMP-003A:
