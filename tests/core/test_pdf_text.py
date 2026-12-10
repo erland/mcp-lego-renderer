@@ -17,12 +17,14 @@ class PdfTextTests(unittest.TestCase):
                 "0 !COLOUR Ignored CODE 999 VALUE #000000 EDGE #333333\n")
             names=colour_names(Library(root,frozenset(),frozenset({4,72,123})))
             self.assertEqual(names,{4:"Red",72:"Dark_Bluish_Grey",123:"Pearl_Custom"})
-            self.assertEqual(colour_label(4,names),"Red (4)")
-            self.assertEqual(colour_label(72,names),"Dark Bluish Grey (72)")
-            self.assertEqual(colour_label(123,names),"Pearl Custom (123)")
+            self.assertEqual(colour_label(4,names),"Red")
+            self.assertEqual(colour_label(72,names),"Dark Bluish Grey")
+            self.assertEqual(colour_label(123,names),"Pearl Custom")
             self.assertEqual(colour_label(7,names),"Färg 7")
-            self.assertEqual(colour_label(4,names,"en"),"Red (4)")
+            self.assertEqual(colour_label(4,names,"en"),"Red")
         self.assertEqual(colour_names(None),{})
+        self.assertEqual(colour_label(4,{4:"Red",5:"Red"}),"Red (4)")
+        self.assertEqual(colour_label(5,{4:"Red",5:"Red"}),"Red (5)")
         self.assertEqual(translator()("Step {number}",number=3),"Steg 3")
         self.assertEqual(translator("en")("Step {number}",number=3),"Step 3")
         self.assertEqual(translator("en")("Parts inventory"),"Parts inventory")
@@ -36,11 +38,14 @@ class PdfTextTests(unittest.TestCase):
                               ("tower.ldr","tower.ldr")):
             self.assertEqual(part_identifier(name),expected)
         self.assertEqual(item_lines("3010.dat",4,2,None,{4:"Red"},"sv",145),
-                         ["2x | Red (4)","Del 3010"])
+                         ["2x 3010 Red"])
         self.assertEqual(item_lines("tower.ldr",4,2,1,{4:"Red"},"sv",145),
-                         ["2x | Delmodell 1"])
+                         ["2x Delmodell 1"])
         self.assertEqual(item_lines("3010.dat",4,2,None,{4:"Red"},"en",145),
-                         ["2x | Red (4)","Part 3010"])
+                         ["2x 3010 Red"])
+        self.assertEqual(item_lines("3001a.dat",7,1,None,{7:"Light_Grey"},"sv",140),
+                         ["1x 3001a Light Grey"])
+        self.assertEqual(item_lines("3001.dat",7,1,None,{},"sv",140),["1x 3001 Färg 7"])
 
     def test_maximum_label_rows_and_widths(self):
         # Widest normalized valid names, combined with long official names.
@@ -50,6 +55,10 @@ class PdfTextTests(unittest.TestCase):
                     part="m"*120
                     lines=item_lines(part+".dat",4,10000,None,palette,language,width)
                     self.assertLessEqual(len(lines),max_rows)
-                    self.assertTrue(all(stringWidth(line,"Helvetica",9)<=width for line in lines))
+                    prefix="10000x "
+                    extra=stringWidth(prefix,"Helvetica-Bold",9)-stringWidth(prefix,"Helvetica",9)
+                    self.assertTrue(all(stringWidth(line,"Helvetica",9)+(extra if i==0 else 0)<=width for i,line in enumerate(lines)))
                     self.assertIn(part,"".join(lines))
-                    self.assertIn("4","".join(lines))
+                    self.assertTrue(lines[0].startswith(prefix))
+                    if not palette or len(palette[4])==200:
+                        self.assertIn("4","".join(lines))

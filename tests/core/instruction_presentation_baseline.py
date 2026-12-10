@@ -17,7 +17,7 @@ from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, euler, snapshot
 from renderer.presentation import marker_response, MARKER, EDGE_THICKNESS
 from PIL import Image
-from pdf_layout_checks import read_pdf, panels, names, labels, verify_inventory, verify_copies
+from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/core/instruction-presentation.mpd"
@@ -82,11 +82,9 @@ def validate_pdf(path):
         marked=False
         for p,index in zip(actual,indices):
             title,chunk,cumulative,groups=PAGES[index]
-            assert title in p and f"{chunk} | {cumulative} delar hittills" in p,(page,p)
-            assert names(p)==[g[0] for g in groups if g[2].startswith('colour ')]
-            assert labels(p)==[(g[1],g[2]) for g in groups]
+            verify_header(p,title,chunk,index in (3,4))
+            verify_groups(p,groups)
             all_new=index in (0,3,5)
-            verify_copies(p,index in (3,4))
             assert ("Alla visade delar är nya" if all_new else "Nya delar: magenta kantmarkering") in p
             assert "Placement guide" not in p and "Earlier parts are greyed" not in p
             marked|=not all_new
@@ -197,7 +195,7 @@ def main(out):
         "renders":backend.records,
     }
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("INSTRUCTION_PRESENTATION_D2 "+json.dumps({k:v for k,v in report.items()
+    print("INSTRUCTION_PRESENTATION_D2_REV2 "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))
 
 if __name__=="__main__":

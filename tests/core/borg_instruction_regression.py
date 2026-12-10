@@ -14,7 +14,7 @@ from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, snapshot
 from renderer.presentation import MARKER, EDGE_THICKNESS
-from pdf_layout_checks import read_pdf, panels, names, labels, verify_inventory, verify_copies, MARKER_LABELS
+from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, MARKER_LABELS
 
 FIXTURE=Path(__file__).with_name("borg-100.mpd")
 SOURCE_SHA="9bc1810fc47f209f05236dc14aeb92eba4ce9492158118de72fa554093f08df3"
@@ -149,11 +149,9 @@ def main(out):
     selected=[]
     for (page,text),(event,(i,step,total,n,groups)) in zip(panel_text,presented):
         title=(f"Delmodell {i}" if i else "Huvudmodell")+f" - Steg {step}"
-        assert title in text and f"1/1 | {total} delar hittills" in text
-        assert names(text)==[g[0] for g in groups if g[2].startswith('colour ')]
+        verify_header(text,title,"1/1",bool(i))
         expected_labels=[(name,qty,kind if kind!='subassembly' else f'subassembly { {3:1,4:2,5:2,6:1}[step]}') for name,qty,kind in groups]
-        assert labels(text)==[(g[1],g[2]) for g in expected_labels],(page,text)
-        verify_copies(text,bool(i))
+        verify_groups(text,expected_labels)
         assert "Placement guide" not in text
         original=backend.cache[sha256(snapshot(event.cumulative)+repr((event.view,PDF_RENDER_SIZE)).encode()).hexdigest()]
         pixels=0
@@ -209,7 +207,7 @@ def main(out):
             "warm":{"seconds":round(warm_seconds,3),"requests":requests,"unique_renders":0,"identical_pdf":True},
             "steps":rows,"renders":backend.records}
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("BORG_CHANGE_002D2 "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
+    print("BORG_CHANGE_002D2_REV2 "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
 
 if __name__=="__main__":
     main(Path(sys.argv[1]).resolve())

@@ -167,9 +167,15 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
             with Image.open(p) as im: a,b=im.size
             scale=min(w/a,h/b);a*=scale;b*=scale
             c.drawImage(str(p),x+(w-a)/2,y+(h-b)/2,a,b)
-        def item(name,col,qty,group_id,x,y,width):
-            for line in item_lines(name,col,qty,group_id,palette,language,width):
-                txt(x,y,line,9);y-=10
+        def item(lines,qty,x,y):
+            prefix=f'{qty}x'
+            for row,line in enumerate(lines):
+                if row==0:
+                    txt(x,y,prefix,9,True)
+                    txt(x+stringWidth(prefix+' ','Helvetica-Bold',9),y,line[len(prefix)+1:],9)
+                else:
+                    txt(x,y,line,9)
+                y-=10
         def parts_frame(x,y,w,h):
             # White render backgrounds remain seamless; vector frame only.
             c.setStrokeColor(HexColor('#8FA8BC'));c.setLineWidth(0.8)
@@ -177,17 +183,15 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
         def step_header(e,k,n,top,compact):
             context=tr('Main model') if not e.instance else tr('Subassembly {id}',id=instance_ids[e.instance])
             copies=totals[instance_ids[e.instance]] if e.instance else 1
-            sub=tr('Add parts | {chunk}/{chunks} | {total} cumulative physical parts',
-                   chunk=k,chunks=n,total=len(e.cumulative))
-            if copies>1:
-                sub+=tr(' | Build {copies} copies total; per copy',copies=copies)
             title_y=top-22 if compact else H-80
-            sub_y=top-41 if compact else H-101
             prefix=context+' - '
             txt(36,title_y,prefix,13,True)
-            txt(36+stringWidth(prefix,'Helvetica-Bold',13),title_y,
-                tr('Step {number}',number=e.number),22 if compact else 25,True)
-            txt(36,sub_y,sub,10)
+            step_x=36+stringWidth(prefix,'Helvetica-Bold',13)
+            step_text=tr('Step {number}',number=e.number)
+            step_size=22 if compact else 25
+            txt(step_x,title_y,step_text,step_size,True)
+            if n>1:
+                txt(step_x+stringWidth(step_text,'Helvetica-Bold',step_size)+8,title_y,f'({k}/{n})',12)
             if copies>1:
                 c.setFillColor(HexColor('#182A3A'));c.setFont('Helvetica-Bold',25)
                 c.drawRightString(W-36,title_y,f'{copies}x')
@@ -204,20 +208,25 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                 step_header(e,j+1,len(chunks),top,compact)
                 if compact:
                     name,col,qty,group_id,icon=chunk[0]
-                    parts_frame(30,top-248,152,197)
+                    lines=item_lines(name,col,qty,group_id,palette,language,140)
+                    bottom=top-176-10*(len(lines)-1)
+                    parts_frame(30,bottom,152,top-59-bottom)
                     image(icon,36,top-155,140,90)
-                    item(name,col,qty,group_id,36,top-170,140)
+                    item(lines,qty,36,top-170)
                     # Assembly at least 350x280 pt for standard 1000x800 PNG.
                     image(selected,196,top-334,W-232,280)
                     txt(36,top-346,tr(view_label),10,True)
                     if slot==0:
                         c.setStrokeColor(HexColor('#D4DEE5'));c.line(36,top-360,W-36,top-360)
                 else:
-                    parts_frame(30,H-363,174*(len(chunk)-1)+162,248)
-                    for col_index,(name,col,qty,group_id,icon) in enumerate(chunk):
+                    labels=[item_lines(name,col,qty,group_id,palette,language,145)
+                            for name,col,qty,group_id,icon in chunk]
+                    bottom=H-263-10*(max(map(len,labels))-1)
+                    parts_frame(30,bottom,174*(len(chunk)-1)+162,H-112-bottom)
+                    for col_index,((name,col,qty,group_id,icon),lines) in enumerate(zip(chunk,labels)):
                         x=36+col_index*174
                         image(icon,x,H-243,150,125)
-                        item(name,col,qty,group_id,x,H-257,145)
+                        item(lines,qty,x,H-257)
                     txt(45,64,tr(view_label),10,True)
                     image(selected,45,84,W-90,H-459)
             c.showPage()
@@ -232,7 +241,8 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                 x=36+(j%2)*(column_width+12)
                 top=H-120-(j//2)*108
                 image(icon,x,top-83,64,64)
-                item(name,col,qty,None,x+72,top-16,column_width-78)
+                lines=item_lines(name,col,qty,None,palette,language,column_width-78)
+                item(lines,qty,x+72,top-16)
                 c.setStrokeColor(HexColor('#D4DEE5'));c.line(x,top-104,x+column_width,top-104)
             c.showPage()
         c.save();temp.replace(path)

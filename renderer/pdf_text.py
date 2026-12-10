@@ -3,6 +3,7 @@
 No user metadata is accepted, and IDs used by the renderer/BOM are unchanged.
 """
 import re
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from .layout import wrap_label
 
 DEFAULT_LANGUAGE = "sv"
@@ -13,14 +14,10 @@ SV = {
     "Main model": "Huvudmodell",
     "Subassembly {id}": "Delmodell {id}",
     "Step {number}": "Steg {number}",
-    "Add parts | {chunk}/{chunks} | {total} cumulative physical parts":
-        "Nya delar | {chunk}/{chunks} | {total} delar hittills",
-    " | Build {copies} copies total; per copy": " | Bygg {copies} exemplar totalt; per exemplar",
     "{parts} physical parts | {steps} steps": "{parts} fysiska delar | {steps} steg",
     "Parts inventory": "Dellista",
     "{parts} physical parts | {first}-{last} of {types} part/colour types":
         "{parts} fysiska delar | {first}-{last} av {types} del-/färgtyper",
-    "Part {id}": "Del {id}",
     "Colour {code}": "Färg {code}",
     "All shown parts are new": "Alla visade delar är nya",
     "New parts: magenta edges": "Nya delar: magenta kantmarkering",
@@ -54,7 +51,10 @@ def colour_label(code,names,language=DEFAULT_LANGUAGE):
     name=names.get(code)
     if name:
         readable=name.replace("_"," ")
-        return f"{readable} ({code})"
+        # Keep the code only if the official name is ambiguous.
+        if sum(n.replace("_"," ")==readable for n in names.values())>1:
+            return f"{readable} ({code})"
+        return readable
     return translator(language)("Colour {code}",code=code)
 
 def part_identifier(name):
@@ -62,14 +62,14 @@ def part_identifier(name):
     return name[:-4] if name.lower().endswith(".dat") else name
 
 def item_lines(name,code,qty,mount,names,language,width):
-    """At most three colour lines, then complete part identity. No truncation."""
+    """Compact quantity/identifier/colour label, preserving every identifier."""
     tr=translator(language)
+    prefix=f"{qty}x "
+    # Reserve the actual extra width of the bold quantity.
+    available=width-(stringWidth(prefix,"Helvetica-Bold",9)-stringWidth(prefix,"Helvetica",9))
     if mount is not None:
-        return wrap_label(f"{qty}x | "+tr("Subassembly {id}",id=mount),width)
+        return wrap_label(prefix+tr("Subassembly {id}",id=mount),available)
     colour=colour_label(code,names,language)
-    lines=wrap_label(f"{qty}x | {colour}",width)
-    # Exceptional palette names must not overflow a fixed inventory row.
-    # Preserve the numeric identity if a name cannot fit the allocated area.
-    if len(lines)>3:
-        lines=wrap_label(f"{qty}x | "+tr("Colour {code}",code=code),width)
-    return lines+wrap_label(tr("Part {id}",id=part_identifier(name)),width)
+    if len(wrap_label(colour,available))>3:
+        colour=tr("Colour {code}",code=code)
+    return wrap_label(prefix+part_identifier(name)+" "+colour,available)

@@ -39,7 +39,7 @@ assert 'Pages:           5' in info or any(l.startswith('Pages:') and l.split()[
 (out/'pdfinfo.txt').write_text(info)
 subprocess.run(['pdftotext','-layout',str(out/'instructions.pdf'),str(out/'instructions.txt')],check=True)
 text=(out/'instructions.txt').read_text()
-assert all(k in text for k in ('Del 3020','Del 3003','Del 3004','Dellista','Delmodell','2x','Red (4)','Yellow (14)','Blue (1)'))
+assert all(k in text for k in ('3020 Blue','3003 Red','3004 Yellow','Dellista','Delmodell','2x'))
 # Real library + repeated submodels with inherited color and absolute/relative/add/end.
 extra=(root/'tests/core/repeated.mpd').read_bytes()
 m=preflight(extra,lib)
@@ -50,7 +50,7 @@ assert instructions(m,engine,out/'repeated.pdf')['pages']==6
 repeat_info=subprocess.check_output(['pdfinfo',str(out/'repeated.pdf')],text=True)
 assert any(l.startswith('Pages:') and l.split()[-1]=='6' for l in repeat_info.splitlines())
 repeat_text=subprocess.check_output(['pdftotext','-layout',str(out/'repeated.pdf'),'-'],text=True)
-assert all(k in repeat_text for k in ('Del 3004','Dellista','Delmodell','Red (4)','Yellow (14)'))
+assert all(k in repeat_text for k in ('3004 Red','3004 Yellow','Dellista','Delmodell'))
 no_steps=preflight((root/'pdf-poc/fixtures/no-steps.mpd').read_bytes(),lib)
 shutil.copyfile(engine.render(no_steps.parts),out/'no-steps.png')
 try: instructions(no_steps,engine,out/'must-not-exist.pdf')
