@@ -44,4 +44,4 @@ CHANGE-002D2 REV2: owner simplifies labels to bold quantity, part identifier and
 
 CHANGE-002D3: display-only global step numbers 1..len(shown), bare large numbers, discreet subassembly reference at top right (under copy total if repeated), same number on every chunk, cover counts presented steps. Original internal step IDs, local views, mounts, frames, raster positions, page plan, BOM/CSV and renderer contracts unchanged. CI/PDF review pending.
 
-D3 initial actual PDF review: number semantics and image/frame identity PASS; compact lower number nearly touches divider. Both compact header baselines lowered 6 pt; new actual PDF spacing assertion. Reverification pending.
+D3 initial actual PDF review: number semantics and image/frame identity PASS; compact lower number nearly touches divider. Both compact header baselines lowered 6 pt; new actual PDF spacing assertion. D3 verified COMPLETE in CI 48480201146 and corrected PDF review: 6.46 pt margin on all 21 compact pages, unchanged page plan, all 184 image placements, frames and physical BOM.

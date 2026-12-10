@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002D3
-in_progress: CHANGE-002D3
+selected_step: CHANGE-002E
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -65,6 +65,7 @@ completed_steps:
 - CHANGE-002C
 - CHANGE-002D
 - CHANGE-002D2
+- CHANGE-002D3
 verification:
   planning_handoff:
     status: PASS
@@ -1763,7 +1764,56 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002d3:
-    status: SPACING_REPAIR_PENDING_CI_AND_PDF_REVIEW
+    status: COMPLETE
+    verified_head_sha: ab0f5751317187ecc686d86e0b596276a3b7576f
+    ci_run: 48480201146
+    production_job: 148925613940
+    service_job: 148925613563
+    production_artifact_id: 16369907180
+    actual_pdf_files_checked: 7
+    actual_pdf_pages_checked: 60
+    compact_pages_spacing_verified: 21
+    lower_header_margin_before_pt: 0.46
+    lower_header_margin_after_pt: 6.46
+    lower_header_margin_minimum_pt: 5
+    header_baseline_shift_pt: 6
+    moved_header_text_spans: 94
+    other_pages_pixel_identical_to_prior_d3: 39
+    duplicate_pages_pixel_and_text_identical: 16
+    step_headers_verified: 67
+    frames_and_vector_geometry_identical: 67
+    ordered_embedded_image_placements_pixel_and_position_identical: 184
+    original_render_records_identical: 85
+    png_byte_identical: 16
+    bom_csv_byte_identical: 3
+    exact_header_sequence_and_cover_count: PASS
+    corrected_pdf_review: PASS
+    borg_original_events: 47
+    borg_presented_events: 31
+    borg_physical_parts: 100
+    borg_pdf_pages: 24
+    borg_embedded_model_images_verified: 31
+    borg_marked_events: 28
+    borg_fallback_events: 0
+    borg_pdf_bytes: 2392972
+    borg_pdf_sha256: d84bd95da71bc39cdc24b830b101d1adb1d4d75352c74f0bfc6369e05fbfd8a6
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    borg_cold_seconds: 29.359
+    borg_warm_seconds: 1.431
+    small_original_events: 10
+    small_presented_events: 8
+    small_physical_parts: 14
+    small_pdf_pages: 9
+    small_pdf_bytes: 1062832
+    small_pdf_sha256: 360b617b5a88930a28e341b25341b6a05326e01fd36c055bb95ddc16bb6434e1
+    small_render_requests: 36
+    small_unique_renders: 22
+    small_cold_seconds: 7.288
+    small_warm_seconds: 0.512
+    basic_pdf_pages: 5
+    repeated_pdf_pages: 6
+    physical_print_build: NOT_TESTED
     prior_ci_pass: 48478559982
     prior_verified_head_sha: 868b7bcef5bbcda69c03398164efd68b7133d8e1
     prior_production_artifact_id: 16367939665
@@ -1847,10 +1897,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002D3
-  reason: D3 CI and PDF semantics/image comparison pass; visual review found lower compact numeral almost touching divider. Six-point compact header spacing repair implemented; full CI and actual PDF review required again before E. Existing live gates remain.
+  recommended: CHANGE-002E
+  reason: CHANGE-002D3 complete; repaired CI and actual PDF review PASS, 6.46 pt compact header margin, exact original page plan, image/frame identity and physical BOM. Merge PR 59 after latest green checks before integrated acceptance E. Existing live gates remain.
 execution:
-  next_action: CHANGE-002D3
+  next_action: CHANGE-002E
 steps:
   DEV-001:
     status: COMPLETE
@@ -2110,7 +2160,7 @@ steps:
     dependencies:
     - CHANGE-002D
   CHANGE-002D3:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002D2
   CHANGE-002E:
