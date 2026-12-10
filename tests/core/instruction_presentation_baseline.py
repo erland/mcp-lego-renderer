@@ -17,7 +17,7 @@ from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, euler, snapshot
 from renderer.presentation import marker_response, MARKER, EDGE_THICKNESS
 from PIL import Image
-from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header
+from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, verify_marker_note
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/core/instruction-presentation.mpd"
@@ -34,15 +34,15 @@ EVENTS = [
 # Each tuple: label, quantity, printed type. Parent installs a completed
 # subassembly, not another physical part. Same-color repeated icons group.
 PAGES = [
-    ("Huvudmodell - Steg 1", "1/1", 3, [("3020.dat",1,"colour 1"),("3001.dat",2,"colour 7")]),
-    ("Huvudmodell - Steg 2", "1/2", 7, [("3003.dat",1,"colour 14"),("3004.dat",1,"colour 2"),("3020.dat",1,"colour 15")]),
-    ("Huvudmodell - Steg 2", "2/2", 7, [("3003.dat",1,"colour 7")]),
-    ("Delmodell 1 - Steg 1", "1/1", 1, [("3003.dat",1,"colour 4")]),
-    ("Delmodell 1 - Steg 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
-    ("Delmodell 3 - Steg 1", "1/1", 1, [("3003.dat",1,"colour 1")]),
-    ("Delmodell 3 - Steg 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
-    ("Huvudmodell - Steg 3", "1/1", 13, [("stack.ldr",2,"subassembly 1"),("stack.ldr",1,"subassembly 3")]),
-    ("Huvudmodell - Steg 4", "1/1", 14, [("3001.dat",1,"colour 7")]),
+    (1, None, 1, "1/1", 3, [("3020.dat",1,"colour 1"),("3001.dat",2,"colour 7")]),
+    (2, None, 1, "1/2", 7, [("3003.dat",1,"colour 14"),("3004.dat",1,"colour 2"),("3020.dat",1,"colour 15")]),
+    (2, None, 1, "2/2", 7, [("3003.dat",1,"colour 7")]),
+    (3, 1, 2, "1/1", 1, [("3003.dat",1,"colour 4")]),
+    (4, 1, 2, "1/1", 2, [("3004.dat",1,"colour 15")]),
+    (5, 3, 1, "1/1", 1, [("3003.dat",1,"colour 1")]),
+    (6, 3, 1, "1/1", 2, [("3004.dat",1,"colour 15")]),
+    (7, None, 1, "1/1", 13, [("stack.ldr",2,"subassembly 1"),("stack.ldr",1,"subassembly 3")]),
+    (8, None, 1, "1/1", 14, [("3001.dat",1,"colour 7")]),
 ]
 
 def digest(path):
@@ -70,7 +70,7 @@ def command(*args):
 
 def validate_pdf(path):
     info,text,pages,counts=read_pdf(path,9)
-    assert "14 fysiska delar | 10 steg" in pages[0] and counts[1]==1
+    assert "14 fysiska delar | 8 steg" in pages[0] and counts[1]==1
     # Literal expected pagination: multi-chunk main steps and installation
     # stay full; same-context stacks pair; no page crosses a context boundary.
     sheets=((0,),(1,),(2,),(3,4),(5,6),(7,),(8,))
@@ -78,14 +78,14 @@ def validate_pdf(path):
     for page,indices in enumerate(sheets,2):
         actual=panels(pages[page-1])
         assert len(actual)==len(indices),(page,actual)
-        assert counts[page]==sum(len(PAGES[i][3])+1 for i in indices)
+        assert counts[page]==sum(len(PAGES[i][5])+1 for i in indices)
         marked=False
         for p,index in zip(actual,indices):
-            title,chunk,cumulative,groups=PAGES[index]
-            verify_header(p,title,chunk,index in (3,4))
+            number,group_id,copies,chunk,cumulative,groups=PAGES[index]
+            verify_header(p,number,chunk,group_id,copies)
             verify_groups(p,groups)
             all_new=index in (0,3,5)
-            assert ("Alla visade delar är nya" if all_new else "Nya delar: magenta kantmarkering") in p
+            verify_marker_note(p,"All shown parts are new" if all_new else "New parts: magenta edges")
             assert "Placement guide" not in p and "Earlier parts are greyed" not in p
             marked|=not all_new
         marked_pages+=marked
@@ -195,7 +195,7 @@ def main(out):
         "renders":backend.records,
     }
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("INSTRUCTION_PRESENTATION_D2_REV2 "+json.dumps({k:v for k,v in report.items()
+    print("INSTRUCTION_PRESENTATION_D3 "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))
 
 if __name__=="__main__":

@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from renderer.core import Library
-from renderer.pdf_text import translator, colour_names, colour_label, part_identifier, item_lines, SV
+from renderer.pdf_text import translator, colour_names, colour_label, part_identifier, item_lines, marker_note, SV
 
 class PdfTextTests(unittest.TestCase):
     def test_trusted_palette_and_languages(self):
@@ -25,12 +25,21 @@ class PdfTextTests(unittest.TestCase):
         self.assertEqual(colour_names(None),{})
         self.assertEqual(colour_label(4,{4:"Red",5:"Red"}),"Red (4)")
         self.assertEqual(colour_label(5,{4:"Red",5:"Red"}),"Red (5)")
-        self.assertEqual(translator()("Step {number}",number=3),"Steg 3")
-        self.assertEqual(translator("en")("Step {number}",number=3),"Step 3")
+        self.assertEqual(translator()("Subassembly {id}",id=3),"Delmodell 3")
+        self.assertEqual(translator("en")("Subassembly {id}",id=3),"Subassembly 3")
         self.assertEqual(translator("en")("Parts inventory"),"Parts inventory")
         self.assertTrue(all(v.encode("cp1252") for v in SV.values()))
         with self.assertRaises(ValueError):
             translator("xx")
+
+    def test_marker_note_only_for_fallback(self):
+        for language in ("sv","en"):
+            for status in ("All shown parts are new","New parts: magenta edges"):
+                self.assertIsNone(marker_note(status,language))
+        self.assertEqual(marker_note("New-part marking unavailable"),"Kantmarkering kunde inte visas")
+        self.assertEqual(marker_note("New-part marking not visible in this view"),"Kantmarkering syns inte i denna vy")
+        self.assertEqual(marker_note("New-part marking unavailable","en"),"New-part marking unavailable")
+        self.assertEqual(marker_note("New-part marking not visible in this view","en"),"New-part marking not visible in this view")
 
     def test_identifiers_and_mount(self):
         for name,expected in (("3010.dat","3010"),("3001a.dat","3001a"),

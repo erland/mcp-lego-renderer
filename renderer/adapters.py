@@ -14,7 +14,7 @@ from .presentation import (highlighted_view, colour_definitions, marked_snapshot
 
 from .grouping import group_subassemblies
 from .layout import plan_pages, INVENTORY_PER_PAGE
-from .pdf_text import DEFAULT_LANGUAGE, translator, colour_names, item_lines
+from .pdf_text import DEFAULT_LANGUAGE, translator, colour_names, item_lines, marker_note
 
 PDF_RENDER_SIZE = (1000, 800)
 
@@ -180,22 +180,29 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
             # White render backgrounds remain seamless; vector frame only.
             c.setStrokeColor(HexColor('#8FA8BC'));c.setLineWidth(0.8)
             c.roundRect(x,y,w,h,7,stroke=1,fill=0)
-        def step_header(e,k,n,top,compact):
-            context=tr('Main model') if not e.instance else tr('Subassembly {id}',id=instance_ids[e.instance])
-            copies=totals[instance_ids[e.instance]] if e.instance else 1
-            title_y=top-22 if compact else H-80
-            prefix=context+' - '
-            txt(36,title_y,prefix,13,True)
-            step_x=36+stringWidth(prefix,'Helvetica-Bold',13)
-            step_text=tr('Step {number}',number=e.number)
-            step_size=22 if compact else 25
-            txt(step_x,title_y,step_text,step_size,True)
+        def step_header(e,display_number,k,n,top,compact):
+            # The index in the presented sequence is the PDF-only step number.
+            # All chunks of one event share it; internal Event.number is untouched.
+            group_id=instance_ids[e.instance] if e.instance else None
+            copies=totals[group_id] if group_id is not None else 1
+            # The 30 pt compact numeral must clear the preceding panel divider.
+            # Keep both compact headers at the same relative baseline.
+            title_y=top-28 if compact else H-80
+            step_text=str(display_number)
+            step_size=30 if compact else 32
+            txt(36,title_y,step_text,step_size,True)
             if n>1:
-                txt(step_x+stringWidth(step_text,'Helvetica-Bold',step_size)+8,title_y,f'({k}/{n})',12)
+                txt(36+stringWidth(step_text,'Helvetica-Bold',step_size)+8,title_y,f'({k}/{n})',12)
             if copies>1:
                 c.setFillColor(HexColor('#182A3A'));c.setFont('Helvetica-Bold',25)
                 c.drawRightString(W-36,title_y,f'{copies}x')
-        page(tr('Building instructions'),tr('{parts} physical parts | {steps} steps',parts=len(model.parts),steps=len(events)))
+            if group_id is not None:
+                # Small reference to the existing stable mounting ID.
+                # Reserve a separate line below the total if repeated.
+                c.setFillColor(HexColor('#475569'));c.setFont('Helvetica',10)
+                c.drawRightString(W-36,title_y-15 if copies>1 else title_y,
+                                  tr('Subassembly {id}',id=group_id))
+        page(tr('Building instructions'),tr('{parts} physical parts | {steps} steps',parts=len(model.parts),steps=len(shown)))
         image(cover,45,100,W-90,H-250);c.showPage()
         for sheet in page_plan:
             start_page()
@@ -203,9 +210,10 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
             for slot,(i,j) in enumerate(sheet):
                 e,assembly,chunks=panels[i]
                 selected,view_label=views[i]
+                note=marker_note(view_label,language)
                 chunk=chunks[j]
                 top=H-62-slot*360
-                step_header(e,j+1,len(chunks),top,compact)
+                step_header(e,i+1,j+1,len(chunks),top,compact)
                 if compact:
                     name,col,qty,group_id,icon=chunk[0]
                     lines=item_lines(name,col,qty,group_id,palette,language,140)
@@ -215,7 +223,8 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                     item(lines,qty,36,top-170)
                     # Assembly at least 350x280 pt for standard 1000x800 PNG.
                     image(selected,196,top-334,W-232,280)
-                    txt(36,top-346,tr(view_label),10,True)
+                    if note:
+                        txt(36,top-346,note,10,True)
                     if slot==0:
                         c.setStrokeColor(HexColor('#D4DEE5'));c.line(36,top-360,W-36,top-360)
                 else:
@@ -227,7 +236,8 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
                         x=36+col_index*174
                         image(icon,x,H-243,150,125)
                         item(lines,qty,x,H-257)
-                    txt(45,64,tr(view_label),10,True)
+                    if note:
+                        txt(45,64,note,10,True)
                     image(selected,45,84,W-90,H-459)
             c.showPage()
         groups=inventory

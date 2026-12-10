@@ -8,6 +8,7 @@ import sys
 from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions
 from renderer.core import DEFAULT_VIEW
+from pdf_layout_checks import panels, verify_header
 from PIL import Image, ImageChops
 
 root=Path(__file__).resolve().parents[2]
@@ -40,6 +41,12 @@ assert 'Pages:           5' in info or any(l.startswith('Pages:') and l.split()[
 subprocess.run(['pdftotext','-layout',str(out/'instructions.pdf'),str(out/'instructions.txt')],check=True)
 text=(out/'instructions.txt').read_text()
 assert all(k in text for k in ('3020 Blue','3003 Red','3004 Yellow','Dellista','Delmodell','2x'))
+# Independent expected bare step headers for all five displayed events.
+assert '4 fysiska delar | 5 steg' in text.split('\f')[0]
+headers=[p for page in text.split('\f')[1:-2] for p in panels(page)]
+assert len(headers)==5
+for number,(p,group_id) in enumerate(zip(headers,[None,None,1,1,None]),1):
+    verify_header(p,number,'1/1',group_id)
 # Real library + repeated submodels with inherited color and absolute/relative/add/end.
 extra=(root/'tests/core/repeated.mpd').read_bytes()
 m=preflight(extra,lib)
@@ -51,6 +58,11 @@ repeat_info=subprocess.check_output(['pdfinfo',str(out/'repeated.pdf')],text=Tru
 assert any(l.startswith('Pages:') and l.split()[-1]=='6' for l in repeat_info.splitlines())
 repeat_text=subprocess.check_output(['pdftotext','-layout',str(out/'repeated.pdf'),'-'],text=True)
 assert all(k in repeat_text for k in ('3004 Red','3004 Yellow','Dellista','Delmodell'))
+assert '5 fysiska delar | 6 steg' in repeat_text.split('\f')[0]
+headers=[p for page in repeat_text.split('\f')[1:-2] for p in panels(page)]
+assert len(headers)==6
+for number,(p,group_id) in enumerate(zip(headers,[None,1,1,2,2,None]),1):
+    verify_header(p,number,'1/1',group_id)
 no_steps=preflight((root/'pdf-poc/fixtures/no-steps.mpd').read_bytes(),lib)
 shutil.copyfile(engine.render(no_steps.parts),out/'no-steps.png')
 try: instructions(no_steps,engine,out/'must-not-exist.pdf')

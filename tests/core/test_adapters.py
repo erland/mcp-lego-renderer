@@ -54,6 +54,28 @@ class AdapterTest(unittest.TestCase):
             self.assertEqual(result['pages'],5)
             self.assertTrue((p/'test.pdf').exists())
 
+    def test_pdf_draws_only_exceptional_marker_notes(self):
+        # Exercise the actual PDF drawing paths with fake raster input.
+        from reportlab.pdfgen.canvas import Canvas
+        with TemporaryDirectory() as d:
+            p=Path(d);backend=FakeBackend(p/'fake.png')
+            model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
+            for status,expected in (
+                ("New parts: magenta edges",None),
+                ("New-part marking unavailable","Kantmarkering kunde inte visas"),
+                ("New-part marking not visible in this view","Kantmarkering syns inte i denna vy"),
+            ):
+                with self.subTest(status=status):
+                    with patch("renderer.adapters.highlighted_view",return_value=(backend.path,status)), \
+                         patch.object(Canvas,"drawString",autospec=True,side_effect=Canvas.drawString) as draw:
+                        result=instructions(model,backend,p/'notes.pdf')
+                    self.assertEqual(result['pages'],5)
+                    drawn=[str(call.args[3]) for call in draw.call_args_list if len(call.args)>=4]
+                    self.assertNotIn("Alla visade delar är nya",drawn)
+                    self.assertNotIn("Nya delar: magenta kantmarkering",drawn)
+                    for warning in ("Kantmarkering kunde inte visas","Kantmarkering syns inte i denna vy"):
+                        self.assertEqual(warning in drawn,warning==expected)
+
     def test_bad_snapshot_reports_actual_dimensions(self):
         with TemporaryDirectory() as d:
             engine=LDView(LIB,Path(d)/'renders')

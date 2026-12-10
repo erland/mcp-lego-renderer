@@ -65,6 +65,7 @@ completed_steps:
 - CHANGE-002C
 - CHANGE-002D
 - CHANGE-002D2
+- CHANGE-002D3
 verification:
   planning_handoff:
     status: PASS
@@ -1762,6 +1763,81 @@ verification:
     evidence: docs/change-002d2-swedish-instructions.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change002d3:
+    status: COMPLETE
+    verified_head_sha: 29ebad9a1e4ce61f4b100e3b206bee47f3162f00
+    ci_run: 48482139732
+    production_job: 148932207522
+    service_job: 148932207043
+    production_artifact_id: 16369759783
+    actual_pdf_files_checked: 7
+    actual_pdf_pages_checked: 60
+    distinct_pdf_pages: 44
+    routine_captions_removed: 67
+    all_new_captions_removed: 18
+    magenta_captions_removed: 49
+    changed_pages_only_removed_caption_pixels: 46
+    other_pages_pixel_identical: 14
+    duplicate_pages_pixel_and_text_identical: 16
+    remaining_text_spans_identical: true
+    compact_pages_spacing_verified: 21
+    lower_header_margin_pt: 6.46
+    lower_header_margin_minimum_pt: 5
+    step_headers_verified: 67
+    frames_and_vector_geometry_identical: 67
+    ordered_embedded_image_placements_pixel_and_position_identical: 184
+    original_render_records_identical: 85
+    png_byte_identical: 16
+    bom_csv_byte_identical: 3
+    core_unit_tests: PASS_41
+    worker_unit_tests: PASS_13
+    release_tests: PASS_5
+    routine_caption_absence_actual_pdf: PASS
+    fallback_warning_unit_and_adapter_draw_tests: PASS
+    actual_production_fallback_fixture: NOT_TRIGGERED
+    exact_header_sequence_and_cover_count: PASS
+    corrected_pdf_review: PASS
+    borg_original_events: 47
+    borg_presented_events: 31
+    borg_physical_parts: 100
+    borg_pdf_pages: 24
+    borg_embedded_model_images_verified: 31
+    borg_marked_events: 28
+    borg_fallback_events: 0
+    borg_pdf_bytes: 2391745
+    borg_pdf_sha256: b41cbebe55587689f6768f278d9c7c82e29d89b697b7b167a621b09a77cc9da6
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    borg_cold_seconds: 29.165
+    borg_warm_seconds: 1.393
+    small_original_events: 10
+    small_presented_events: 8
+    small_physical_parts: 14
+    small_pdf_pages: 9
+    small_pdf_bytes: 1062442
+    small_pdf_sha256: 779aa0f4cfbab39ef4e6dc03e79278422848df37461fb6b529839a7b012a25f1
+    small_render_requests: 36
+    small_unique_renders: 22
+    small_cold_seconds: 7.222
+    small_warm_seconds: 0.504
+    basic_pdf_pages: 5
+    repeated_pdf_pages: 6
+    physical_print_build: NOT_TESTED
+    prior_verified_head_sha: ab0f5751317187ecc686d86e0b596276a3b7576f
+    prior_verified_ci: 48480201146
+    prior_completion_head_sha: 99e89202c07ba3d8141ce983dff1b21cd9008d04
+    prior_completion_ci: 48481391209
+    baseline_production_artifact_id: 16369907180
+    baseline_head_sha: a6a17d4d816040f79a71a3d11340552fcde21aa7
+    baseline_ci: 48476787127
+    expected_borg_pages: 24
+    expected_borg_display_steps: 31
+    expected_small_pages: 9
+    expected_small_display_steps: 8
+    revision: suppress_routine_marker_captions_keep_fallback_warnings
+    evidence: docs/change-002d3-global-step-numbering.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1829,7 +1905,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002E
-  reason: CHANGE-002D2 REV2 complete; actual CI and PDF review PASS, simplified labels and fitted frames, exact image placement and original event/BOM coverage preserved. Merge PR 58 after latest green checks before integrated acceptance E. Existing live gates remain.
+  reason: CHANGE-002D3 REV2 complete; actual CI and PDF review PASS, exactly 67 routine captions removed, both fallback warning paths tested, all other text, images, margins, page plan and physical BOM unchanged. Merge PR 59 after latest green checks before integrated acceptance E. Existing live gates remain.
 execution:
   next_action: CHANGE-002E
 steps:
@@ -2090,10 +2166,14 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002D
+  CHANGE-002D3:
+    status: COMPLETE
+    dependencies:
+    - CHANGE-002D2
   CHANGE-002E:
     status: PENDING
     dependencies:
-    - CHANGE-002D2
+    - CHANGE-002D3
   IMP-003A:
     status: COMPLETE
     dependencies:
