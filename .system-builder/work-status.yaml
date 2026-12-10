@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: CHANGE-002D2
-in_progress: CHANGE-002D2
+selected_step: CHANGE-002E
+in_progress: null
 completed_steps:
 - DEV-001
 - DEV-002
@@ -64,6 +64,7 @@ completed_steps:
 - CHANGE-002B-CLEANUP
 - CHANGE-002C
 - CHANGE-002D
+- CHANGE-002D2
 verification:
   planning_handoff:
     status: PASS
@@ -1699,7 +1700,54 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
   change002d2:
-    status: REV2_IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    status: COMPLETE
+    verified_head_sha: e9e2dbe38fa448540db3b1a7954bbb440ccb872b
+    ci_run: 48463126280
+    production_job: 148868253084
+    service_job: 148868252830
+    production_artifact_id: 16361797613
+    actual_pdf_files_reviewed: 7
+    actual_pdf_pages_checked: 60
+    distinct_pdf_pages_visually_reviewed: 44
+    ordered_embedded_image_placements_pixel_and_position_identical: 184
+    framed_step_panels_verified: 67
+    compact_frames_count: 42
+    compact_frame_height_before_pt: 197
+    compact_frame_height_after_pt: 117
+    full_frames_count: 25
+    full_frame_height_before_pt: 248
+    full_frame_height_after_pt: 151
+    quantity_labels_bold_verified: 110
+    png_byte_identical: 16
+    original_render_records_identical: 85
+    borg_pdf_pages: 24
+    borg_original_events: 47
+    borg_presented_events: 31
+    borg_physical_parts: 100
+    borg_marked_events: 28
+    borg_fallback_events: 0
+    borg_embedded_model_images_verified: 31
+    borg_render_requests: 104
+    borg_unique_renders: 63
+    borg_pdf_bytes: 2393528
+    borg_pdf_sha256: 09ac8e7a4a68a4730b433335c15e312079d95615fed47a81bff1a58116c7ce45
+    borg_cold_seconds: 28.863
+    borg_warm_seconds: 1.329
+    small_pdf_pages: 9
+    small_render_requests: 36
+    small_unique_renders: 22
+    small_pdf_bytes: 1063030
+    small_pdf_sha256: c0ee01c145776eb3f31212f3093c03cd6bd6edc285f8e054cfdd417075ced2ca
+    small_cold_seconds: 7.075
+    small_warm_seconds: 0.468
+    basic_pdf_pages: 5
+    repeated_pdf_pages: 6
+    exact_header_and_item_tuple_regression: PASS
+    continuation_indicator: PASS
+    long_name_unit_tests: PASS
+    max_length_real_library_pdf: NOT_TESTED
+    visual_review: PASS
+    same_backend_warm_pdf_byte_identity: PASS
     prior_verified_head_sha: 99614f753f872415e8f236e990f98f2055aab033
     prior_verified_ci: 48458741410
     prior_completion_head_sha: 90051a69bf48241d0e85e6c595df7d9a1c7ebe58
@@ -1780,10 +1828,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: CHANGE-002D2
-  reason: Owner revises D2 before merge; simplified quantity/part/colour labels, remove redundant step metadata, content-height frames. Full CI and actual PDF review required again before E. Existing live gates remain.
+  recommended: CHANGE-002E
+  reason: CHANGE-002D2 REV2 complete; actual CI and PDF review PASS, simplified labels and fitted frames, exact image placement and original event/BOM coverage preserved. Merge PR 58 after latest green checks before integrated acceptance E. Existing live gates remain.
 execution:
-  next_action: CHANGE-002D2
+  next_action: CHANGE-002E
 steps:
   DEV-001:
     status: COMPLETE
@@ -2039,7 +2087,7 @@ steps:
     dependencies:
     - CHANGE-002C
   CHANGE-002D2:
-    status: IN_PROGRESS
+    status: COMPLETE
     dependencies:
     - CHANGE-002D
   CHANGE-002E:

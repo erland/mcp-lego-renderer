@@ -43,3 +43,28 @@ CHANGE-002D2 COMPLETE. Avslutscommit endast dokumentation/status. Nästa CHANGE-
 Ägaren vill ha t.ex. `1x 3001 Light Grey`, inte två tekniska rader. Kvantitet i fetstil, delidentifierare oförändrad utom .dat, färgnamn direkt från betrodd LDConfig; kod visas endast om namn saknas, är för långt eller delas av flera färgkoder. Samma i dellistan. Delmodellmontering `2x Delmodell 1`. Hela tidigare underrubriken på stegsidan tas bort; stor 2x-indikering kvar, kvantiteter per exemplar. Om ett steg har flera chunks visas `(1/2)` etc. i stegrubriken. Ramen omsluter oförändrad ikonarea och faktiskt antal etikettrader med marginal; inga bildplaceringar eller sidplan ändras. Normal etikett en rad, långa etiketter radbryts med bevarad identifierare och mätt bredd inklusive fet kvantitet. Ingen ny dependency, renderingsanrop eller kontraktsändring.
 
 Tidigare godkänd revision 99614f7/CI 48458741410 samt avslutscommit 90051a6/CI 48460453464 är historisk evidens. D2 återöppnad IN_PROGRESS i samma PR #58. Uppdaterad oberoende PDF-oracle kontrollerar kompletta del-/färg-/kvantitetstupler, monteringsreferenser och exakt stegrubrik inkl. stor 2x och fortsättning endast när nödvändigt; inga gamla underrubriker eller .dat/färgkod på kända fixture-färger. Befintliga originalevent, BOM, markerings-, renderingsbudget- och pixelkontroller kvar. Ny full CI och faktisk PDF-granskning innan COMPLETE; E väntar.
+
+## REV2 slutverifiering – COMPLETE 2026-12-10
+
+Verifierad implementation `e9e2dbe38fa448540db3b1a7954bbb440ccb872b`. [CI 48463126280](https://github.com/erland/mcp-lego-renderer/actions/runs/48463126280) success: production 148868253084 och service 148868252830. Faktiska artefakter hämtade: REV2 16361797613 (4 888 708 komprimerade byte), tidigare D2 16360757442 (4 891 058 byte, CI 48458741410). CRC PASS båda ZIP. Oberoende PyMuPDF-verifiering av samtliga sju PDF-filer/60 A4-sidor: alla 184 inbäddade bildplaceringars ordning, dimensioner, placering och dekodade pixeldata identiska före/efter. Samtliga 16 kvarvarande PNG-filer byte-identiska; samtliga 85 borg/small-render records identiska. Borg och small rapporternas enda förändringar PDF-hash/bytes och kall/varm tid. PDF-hash verifierad mot report.json: borg 09ac8e7a4a68a4730b433335c15e312079d95615fed47a81bff1a58116c7ce45, small c0ee01c145776eb3f31212f3093c03cd6bd6edc285f8e054cfdd417075ced2ca.
+
+### Faktisk layout och semantik
+- Faktiskt rasteriserade och visuellt granskade alla 44 distinkta sidor (24 borg + 9 small + 5 basic + 6 repeated). Övriga 16 CLI/dispatcher-sidor pixel- och textidentiska med motsvarande core-sidor vid 108 dpi. Ingen observerad klippning, trasig svensk glyf, felaktig ordning eller överlapp. Text- och bildrektanglar inom sidan; inga text/bild-överlapp.
+- Alla 67 ramar uppmätta: 42 kompakta 197→117 pt (−40.6%), 25 fulla 248→151 pt (−39.1%), bredder oförändrade (152 pt respektive 162/336/510 pt). Ramarna innehåller respektive 1–3 delikoner och samtliga tillhörande textrektanglar; ingen ram korsar någon bild eller text. 110 delkvantiteter i delrutor och dellistor verifierade som Helvetica-Bold 9 pt. Samtliga verkliga fixture-etiketter ryms på en rad; längre etiketter radbryts och ramen växer med etikettraderna. Bilderna kvar på exakt samma position och storlek; kvarvarande luft mellan helsidesdelruta och modellbild är avsiktlig för att inte ändra D:s bildlayout.
+- Faktisk borg s.3: Delmodell 1 - Steg 1 och 2 med separat 2x, 1x 3031 White och 4x 3003 Red, oförändrad magenta markering. S.7/12/13/14 monterar delmodell 1/2/2/1 i samma huvudstegsordning, s.24 fysisk dellista 100 delar/7 grupper. 31 presenterade events täcker 47 originalevents, 28 markerade/3 all-new/0 fallback. Alla 31 modellbilder pixelverifierade även av CI.
+- Small s.3–4: Huvudmodell - Steg 2 (1/2) respektive (2/2), övriga rubriker utan fortsättningsindikering. S.7 monterar 2x Delmodell 1 och 1x Delmodell 3; dellista 14 delar/9 grupper på s.9. Befintliga event-, färgarvs-, ROTSTEP-, BOM- och markeringskontroller PASS. Faktiska PDF:er saknar gamla underrubriker (Nya delar |, delar hittills, Bygg N exemplar totalt, per exemplar) och filändelser; engelska officiella färgnamn utan onödiga koder. Kodfallback/tvetydiga färgnamn och bevarade variantsuffix verifierade med enhetstest, ej separat faktisk extremfixture.
+- CI 39/39 core-enhetstester, 13/13 worker-enhetstester, 5/5 release-tester PASS; service och full integration PASS. Samma backend warm byte-identisk PDF. Inga nya beroenden, rendereranrop eller tillfälliga preview-artefakter i ordinarie CI. Mycket långa identifierare, maximal inventory och djup nested real fixture kvar för E; fysisk utskrift och garanti om sikt för alla delar ej verifierade.
+
+### Faktisk effekt (före D2 48458741410, efter REV2 48463126280)
+| Mätetal | Borg före | Borg efter | Small före | Small efter |
+|---|---:|---:|---:|---:|
+| PDF-sidor | 24 | 24 | 9 | 9 |
+| PDF-byte | 2394652 | 2393528 | 1063325 | 1063030 |
+| Render requests | 104 | 104 | 36 | 36 |
+| Unika renderingar | 63 | 63 | 22 | 22 |
+| Kall tid (s) | 45.247 | 28.863 | 10.898 | 7.075 |
+| Varm tid (s) | 2.358 | 1.329 | 0.865 | 0.468 |
+
+Observerade enskilda CI-tider varierar, renderingsarbete och cacheinnehåll oförändrat; ingen säker hastighetsvinst kan tillskrivas text- och ramändringen. Borg −1124 byte (−0.047%), small −295 byte (−0.028%), produktionens komprimerade artefakt −2350 byte. Basic/repeated kvar 5/6 sidor. Production-verifieringssteget 309→223 s, enskilda körningar, ej benchmark.
+
+CHANGE-002D2 REV2 COMPLETE. Avslutscommit endast dokumentation/status. Nästa CHANGE-002E efter ägarmerge PR #58 och gröna senaste checks. Ingen release, deploy, Modal eller merge.
