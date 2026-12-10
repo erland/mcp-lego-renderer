@@ -48,7 +48,10 @@ def items(p):
     assert not re.search(r"\b\d+x\s*\|",p),p
     names_to_codes={name:code for code,name in COLOURS.items()}
     colours="|".join(re.escape(name) for name in sorted(names_to_codes,key=len,reverse=True))
-    pattern=rf"\b(\d+)x\s+(?:Delmodell\s+(\d+)|([a-z0-9][a-z0-9_.-]*)\s+({colours})\b)"
+    # Item labels in the real fixtures are single-line. A repeated-copy header
+    # has Nx and the small Delmodell reference on separate lines; it is not
+    # a mounting item.
+    pattern=rf"\b(\d+)x[ \t]+(?:Delmodell[ \t]+(\d+)|([a-z0-9][a-z0-9_.-]*)[ \t]+({colours})\b)"
     result=[]
     for qty,mount,name,colour in re.findall(pattern,p):
         if mount:
