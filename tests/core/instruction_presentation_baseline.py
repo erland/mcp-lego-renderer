@@ -38,11 +38,9 @@ PAGES = [
     ("Main model - step 2", "2/2", 7, [("3003.dat",1,"colour 7")]),
     ("Subassembly 1 - step 1", "1/1", 1, [("3003.dat",1,"colour 4")]),
     ("Subassembly 1 - step 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
-    ("Subassembly 2 - step 1", "1/1", 1, [("3003.dat",1,"colour 4")]),
-    ("Subassembly 2 - step 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
     ("Subassembly 3 - step 1", "1/1", 1, [("3003.dat",1,"colour 1")]),
     ("Subassembly 3 - step 2", "1/1", 2, [("3004.dat",1,"colour 15")]),
-    ("Main model - step 3", "1/1", 13, [("stack.ldr",2,"subassembly"),("stack.ldr",1,"subassembly")]),
+    ("Main model - step 3", "1/1", 13, [("stack.ldr",2,"subassembly 1"),("stack.ldr",1,"subassembly 3")]),
     ("Main model - step 4", "1/1", 14, [("3001.dat",1,"colour 7")]),
 ]
 
@@ -71,14 +69,14 @@ def command(*args):
 
 def validate_pdf(path):
     # Poppler observes the actual PDF, not the layout implementation.
-    info = command("pdfinfo", "-f", "1", "-l", "14", str(path))
-    assert re.search(r"^Pages:\s+14$", info, re.M), info
+    info = command("pdfinfo", "-f", "1", "-l", "12", str(path))
+    assert re.search(r"^Pages:\s+12$", info, re.M), info
     sizes = re.findall(r"^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts", info, re.M)
-    assert len(sizes) == 14 and all(abs(float(w)-595.276)<0.1 and abs(float(h)-841.89)<0.1
+    assert len(sizes) == 12 and all(abs(float(w)-595.276)<0.1 and abs(float(h)-841.89)<0.1
                                    for w,h in sizes), sizes
     text = command("pdftotext","-layout",str(path),"-")
     pages = [p for p in text.split("\f") if p.strip()]
-    assert len(pages) == 14
+    assert len(pages) == 12
     counts = Counter()
     for line in command("pdfimages","-list",str(path)).splitlines():
         # Count image placements, not unique PDF objects; repeated icons can
@@ -91,18 +89,19 @@ def validate_pdf(path):
     def names(p):
         return re.findall(r"\b[a-z0-9][a-z0-9_.-]*\.(?:dat|ldr|mpd)\b",p)
     def labels(p):
-        return [(int(q),kind) for q,kind in re.findall(r"(\d+)x\s*\|\s*(colour \d+|subassembly)",p)]
+        return [(int(q),kind) for q,kind in re.findall(r"(\d+)x\s*\|\s*(colour \d+|subassembly \d+)",p)]
     for page,(title,chunk,cumulative,groups) in enumerate(PAGES,2):
         p = pages[page-1]
         assert title in p and f"{chunk} | {cumulative} cumulative physical parts" in p, (page,p)
         assert names(p)==[g[0] for g in groups], (page,names(p),groups)
         assert labels(p)==[(g[1],g[2]) for g in groups], (page,labels(p),groups)
-        all_new=page in (2,5,7,9)
+        all_new=page in (2,5,7)
+        assert ('Build 2 copies total; per copy' in p)==(page in (5,6))
         assert counts[page]==len(groups)+1, (page,counts)
         assert ("All shown parts are new" if all_new else "New parts: magenta edges") in p, (page,p)
         assert "Placement guide" not in p and "Earlier parts are greyed" not in p
     rows = []
-    for page,expected in [(13,6),(14,3)]:
+    for page,expected in [(11,6),(12,3)]:
         p=pages[page-1]
         assert "Parts inventory" in p and "14 physical parts" in p
         assert counts[page]==expected
@@ -110,7 +109,7 @@ def validate_pdf(path):
         assert len(n)==len(q)==expected
         rows.extend((int(kind.split()[1]),part,qty) for part,(qty,kind) in zip(n,q))
     assert rows==[(c,n,q) for (c,n),q in sorted(BOM.items())],rows
-    return info,text,[counts[i] for i in range(1,15)]
+    return info,text,[counts[i] for i in range(1,13)]
 
 def main(out):
     out.mkdir(parents=True,exist_ok=True)
@@ -140,12 +139,12 @@ def main(out):
     cold_seconds=monotonic()-start
     requests=backend.requests
     unique=len(backend.records)
-    assert cold["pages"]==14 and cold["sha256"]==digest(pdf)
+    assert cold["pages"]==12 and cold["sha256"]==digest(pdf)
     assert 0<unique<=backend.max_images and unique<=requests
     assert backend.cache_bytes<=backend.max_cache_bytes
     # The independent fixture appends physical placements in file order.
-    partial=[(e,n) for e,n in zip(model.events,[3,4,1,1,1,1,1,1,6,1]) if n<len(e.cumulative)]
-    assert len(backend.mark_requests)==len(partial)==6
+    partial=[(e,n) for e,n in zip(model.events,[3,4,1,1,1,1,1,1,6,1]) if e.instance!=(9,) and n<len(e.cumulative)]
+    assert len(backend.mark_requests)==len(partial)==5
     marker_pixels=[]
     for (event,n),(parts,indices,view,marked) in zip(partial,backend.mark_requests):
         assert (parts,indices,view)==(event.cumulative,tuple(range(len(parts)-n,len(parts))),event.view)
@@ -193,8 +192,10 @@ def main(out):
         "pdf_pages":cold["pages"],"pdf_sha256":cold["sha256"],"pdf_bytes":pdf.stat().st_size,
         "pdf_image_placements":placements,
         "single_model_view_per_page":True,
-        "marked_step_pages":7,
-        "marked_events":6,
+        "marked_step_pages":6,
+        "marked_events":5,
+        "presented_events":8,
+        "groups":{"1":[[8],[9]],"3":[[10]]},
         "marker_pixels":marker_pixels,
         "marker":MARKER,
         "edge_thickness":EDGE_THICKNESS,
@@ -211,7 +212,7 @@ def main(out):
         "renders":backend.records,
     }
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("INSTRUCTION_PRESENTATION_REV2 "+json.dumps({k:v for k,v in report.items()
+    print("INSTRUCTION_PRESENTATION_C "+json.dumps({k:v for k,v in report.items()
           if k not in ("renders","event_identity")},sort_keys=True))
 
 if __name__=="__main__":
