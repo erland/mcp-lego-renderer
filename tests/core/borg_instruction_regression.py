@@ -14,6 +14,7 @@ from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, snapshot
 from renderer.presentation import MARKER, EDGE_THICKNESS
+from pdf_layout_checks import read_pdf, panels, names, labels, verify_inventory, verify_copies
 
 FIXTURE=Path(__file__).with_name("borg-100.mpd")
 SOURCE_SHA="9bc1810fc47f209f05236dc14aeb92eba4ce9492158118de72fa554093f08df3"
@@ -114,51 +115,46 @@ def main(out):
     cold_seconds=monotonic()-start
     requests=backend.requests
     unique=len(backend.records)
-    assert cold["pages"]==34 and cold["sha256"]==digest(pdf)
+    assert cold["pages"]==24 and cold["sha256"]==digest(pdf)
     assert unique<=backend.max_images and backend.cache_bytes<=backend.max_cache_bytes
     marks=list(backend.mark_requests)
     assert len(marks)==28, "all partial events must be attempted without budget or rendering failure"
     assert backend.requests<=1+31+sum(len(row[-1]) for _,row in presented)+len(BOM)+28
 
-    # Check actual PDF layout, not merely returned page count.
-    info=command("pdfinfo","-f","1","-l","34",str(pdf))
-    assert re.search(r"^Pages:\s+34$",info,re.M)
-    sizes=re.findall(r"^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts",info,re.M)
-    assert len(sizes)==34 and all(abs(float(w)-595.276)<0.1 and abs(float(h)-841.89)<0.1 for w,h in sizes)
-    txt=command("pdftotext","-layout",str(pdf),"-")
-    pages=[p for p in txt.split("\f") if p.strip()]
-    assert len(pages)==34 and "100 physical parts | 47 steps" in pages[0]
-    counts=Counter()
-    for line in command("pdfimages","-list",str(pdf)).splitlines():
-        fields=line.split()
-        if len(fields)>2 and fields[0].isdigit() and fields[2]=="image":
-            counts[int(fields[0])]+=1
-    assert counts[1]==1 and counts[33]==6 and counts[34]==1
-    def names(p):
-        return re.findall(r"\b[a-z0-9][a-z0-9_.-]*\.(?:dat|ldr|mpd)\b",p)
-    def labels(p):
-        return [(int(q),kind) for q,kind in re.findall(r"(\d+)x\s*\|\s*(colour \d+|subassembly \d+)",p)]
-    inventory=[]
-    for page in (33,34):
-        text=pages[page-1]
-        assert "Parts inventory" in text and "100 physical parts" in text
-        ns,ls=names(text),labels(text)
-        assert len(ns)==len(ls)==counts[page]
-        inventory.extend((int(kind.split()[1]),name,qty) for name,(qty,kind) in zip(ns,ls))
-    assert inventory==[(c,n,q) for (c,n),q in sorted(BOM.items())]
+    # Independent literal pagination for the fixed borg fixture.
+    info,txt,pages,counts=read_pdf(pdf,24)
+    assert "100 physical parts | 47 steps" in pages[0] and counts[1]==1
+    sheets=((0,1),(2,3),(4,5),(6,7),(8,9),(10,),
+            (11,12),(13,14),(15,16),(17,18),(19,),(20,),(21,),
+            (22,),(23,),(24,),(25,),(26,),(27,),(28,),(29,),(30,))
+    assert len(sheets)==22 and [i for sheet in sheets for i in sheet]==list(range(31))
+    panel_text=[]
+    # Track image placement ordinal for every panel; each panel draws its
+    # local icons then exactly one model image, even on a two-panel page.
+    model_image_offsets=[]
+    offset=counts[1]
+    for page,indices in enumerate(sheets,2):
+        actual=panels(pages[page-1])
+        assert len(actual)==len(indices),(page,actual)
+        assert counts[page]==sum(len(presented[i][1][-1])+1 for i in indices)
+        for index,p in zip(indices,actual):
+            groups=presented[index][1][-1]
+            offset+=len(groups)+1
+            panel_text.append((page,p))
+            model_image_offsets.append(offset-1)
+    verify_inventory(pages[-1],BOM,100,counts[24])
 
     rows=[]
     mark_index=0
     selected=[]
-    for page,(event,(i,step,total,n,groups)) in enumerate(presented,2):
-        text=pages[page-1]
+    for (page,text),(event,(i,step,total,n,groups)) in zip(panel_text,presented):
         title=(f"Subassembly {i}" if i else "Main model")+f" - step {step}"
         assert title in text and f"1/1 | {total} cumulative physical parts" in text
         assert names(text)==[g[0] for g in groups]
         expected_labels=[(name,qty,kind if kind!='subassembly' else f'subassembly { {3:1,4:2,5:2,6:1}[step]}') for name,qty,kind in groups]
         assert labels(text)==[(g[1],g[2]) for g in expected_labels],(page,text)
-        assert ('Build 2 copies total; per copy' in text)==bool(i)
-        assert counts[page]==len(groups)+1 and "Placement guide" not in text
+        verify_copies(text,bool(i))
+        assert "Placement guide" not in text
         original=backend.cache[sha256(snapshot(event.cumulative)+repr((event.view,PDF_RENDER_SIZE)).encode()).hexdigest()]
         pixels=0
         if n==total:
@@ -187,10 +183,9 @@ def main(out):
         subprocess.run(["pdfimages","-png",str(pdf),str(Path(tmp)/"image")],check=True)
         images=sorted(Path(tmp).glob("image-*.png"))
         assert len(images)==sum(counts.values())
-        offset=counts[1]
-        for page,chosen in enumerate(selected,2):
-            assert same_pixels(images[offset+counts[page]-1],chosen),("embedded model image mismatch",page)
-            offset+=counts[page]
+        assert len(selected)==len(model_image_offsets)==31
+        for index,chosen in zip(model_image_offsets,selected):
+            assert same_pixels(images[index],chosen),("embedded model image mismatch",index)
 
     start=monotonic()
     warm=instructions(model,backend,out/"warm.pdf")
@@ -203,8 +198,8 @@ def main(out):
     (out/"instructions.txt").write_text(txt)
     report={"status":"AUTOMATED_PASS","source_sha256":SOURCE_SHA,
             "parts":100,"events":47,"bom":[[c,n,q] for (c,n),q in sorted(BOM.items())],
-            "pdf_pages":34,"pdf_sha256":digest(pdf),"pdf_bytes":pdf.stat().st_size,
-            "pdf_image_placements":[counts[i] for i in range(1,35)],
+            "pdf_pages":24,"compact_step_pages":9,"pdf_sha256":digest(pdf),"pdf_bytes":pdf.stat().st_size,
+            "pdf_image_placements":[counts[i] for i in range(1,25)],
             "embedded_model_images_verified":31,"presented_events":31,"covered_events":47,
             "groups":{"1":[1,4],"2":[2,3]},"marker":MARKER,"edge_thickness":EDGE_THICKNESS,
             "marked_steps":sum(r["marker_pixels"]>0 for r in rows),
@@ -214,7 +209,7 @@ def main(out):
             "warm":{"seconds":round(warm_seconds,3),"requests":requests,"unique_renders":0,"identical_pdf":True},
             "steps":rows,"renders":backend.records}
     (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("BORG_CHANGE_002C "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
+    print("BORG_CHANGE_002D "+json.dumps({k:v for k,v in report.items() if k not in ("steps","renders")},sort_keys=True))
 
 if __name__=="__main__":
     main(Path(sys.argv[1]).resolve())

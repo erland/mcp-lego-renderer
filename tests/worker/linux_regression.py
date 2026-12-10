@@ -50,7 +50,7 @@ def dimensions(d,m,w,h):
     x1,y1,x2,y2=a["bbox"];assert 0<x1<x2<w and 0<y1<y2<h
 d,m=run("all","all")
 dimensions(d,m,1000,800)
-assert next(a for a in m["artifacts"] if a["media_type"]=="application/pdf")["pages"]==7
+assert next(a for a in m["artifacts"] if a["media_type"]=="application/pdf")["pages"]==5
 with (d/"bom.csv").open() as f:assert list(csv.reader(f))==[["part","color","quantity"],["3020.dat","1","1"],["3003.dat","4","1"],["3004.dat","14","2"]]
 for w,h in [(512,512),(800,600),(1024,1024),(128,2048)]:
     d2,m2=run(f"size-{w}x{h}","render",opts=("--width",str(w),"--height",str(h)))
@@ -62,7 +62,7 @@ d2,m2=run("step","step",opts=("--step","2"))
 dimensions(d2,m2,1000,800)
 assert next(a for a in m2["artifacts"] if a["media_type"]=="image/png")["step_index"]==2
 d3,m3=run("repeated","all",src=root/"tests/core/repeated.mpd")
-assert next(a for a in m3["artifacts"] if a["media_type"]=="application/pdf")["pages"]==8
+assert next(a for a in m3["artifacts"] if a["media_type"]=="application/pdf")["pages"]==6
 with (d3/"bom.csv").open() as f:assert list(csv.reader(f))==[["part","color","quantity"],["3020.dat","1","1"],["3004.dat","4","2"],["3004.dat","14","2"]]
 no=root/"pdf-poc/fixtures/no-steps.mpd"
 run("no-steps-png","render",src=no)
@@ -79,4 +79,4 @@ for name in ["all","repeated"]:
           "--tmpfs","/tmp:rw,nosuid,nodev,size=64m,mode=1777","-v",str(out/name)+":/review"]
     subprocess.run([*base,"--entrypoint","pdftotext",image,"-layout","/review/result/instructions.pdf","/review/instructions.txt"],check=True)
     assert "subassembly" in (out/name/"instructions.txt").read_text().lower()
-(out/"report.json").write_text(json.dumps({"status":"AUTOMATED_PASS","jobs":jobs,"pdf_pages":[7,8]},indent=2))
+(out/"report.json").write_text(json.dumps({"status":"AUTOMATED_PASS","jobs":jobs,"pdf_pages":[5,6]},indent=2))

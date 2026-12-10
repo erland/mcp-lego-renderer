@@ -3,7 +3,7 @@ project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
 selected_step: CHANGE-002D
-in_progress: null
+in_progress: CHANGE-002D
 completed_steps:
 - DEV-001
 - DEV-002
@@ -1644,6 +1644,17 @@ verification:
     evidence: docs/change-002c-grouping.md
     live_release_authorized: false
     paid_retry_authorized: false
+  change002d:
+    status: IMPLEMENTED_PENDING_CI_AND_PDF_REVIEW
+    baseline_head_sha: c4f7d2a5d9529c2cbc93e1c86e1c44cddbed02bf
+    baseline_ci: 48405172765
+    baseline_borg_pages: 34
+    expected_borg_pages: 24
+    baseline_small_pages: 12
+    expected_small_pages: 9
+    evidence: docs/change-002d-compact-layout.md
+    live_release_authorized: false
+    paid_retry_authorized: false
   imp003:
     status: COMPLETE
     evidence: docs/imp-003-build-simplification.md
@@ -1711,7 +1722,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-002D
-  reason: CHANGE-002C complete; full CI and actual PDF visual review PASS, 50 to 34 borg pages with original physical BOM and step coverage unchanged. Merge PR 56 after green latest checks before D. Existing live gates remain.
+  reason: CHANGE-002D compact A4 page planning implemented; full CI and actual PDF review pending. Existing live gates remain.
 execution:
   next_action: CHANGE-002D
 steps:
@@ -1965,7 +1976,7 @@ steps:
     dependencies:
     - CHANGE-002B-CLEANUP
   CHANGE-002D:
-    status: PENDING
+    status: IN_PROGRESS
     dependencies:
     - CHANGE-002C
   CHANGE-002E:

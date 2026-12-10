@@ -25,7 +25,7 @@ class AdapterTest(unittest.TestCase):
             p=Path(d);backend=FakeBackend(p/'fake.png')
             model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
             result=instructions(model,backend,p/'test.pdf')
-            self.assertEqual(result['pages'],7)
+            self.assertEqual(result['pages'],5)
             self.assertTrue(backend.sizes)
             self.assertEqual(set(backend.sizes), {(1000,800)})
             self.assertTrue((p/'test.pdf').read_bytes().startswith(b'%PDF-'))
@@ -51,7 +51,7 @@ class AdapterTest(unittest.TestCase):
             p=Path(d);backend=BudgetBackend(p/'fake.png')
             model=preflight((ROOT/'pdf-poc/fixtures/instructions.mpd').read_bytes(),LIB)
             result=instructions(model,backend,p/'test.pdf')
-            self.assertEqual(result['pages'],7)
+            self.assertEqual(result['pages'],5)
             self.assertTrue((p/'test.pdf').exists())
 
     def test_bad_snapshot_reports_actual_dimensions(self):
