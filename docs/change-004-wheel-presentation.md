@@ -13,3 +13,20 @@ Första REV3: CI 48719263050 PASS (54 core unit tests, 16 PDF/99 sidor); verifie
 Ägarjustering: CI 48720272434 PASS på de8df51; därefter ersätts exakt vertikala kandidater med branta 65° snedvyer i fyra riktningar per hemisfär. Explicit ROTSTEP får fortfarande ange exakt vertikal vy. Tidigare renderingsantal och budgetar oförändrade; jämförelsearbete per event ökar maximalt 60 % och budgeten kan nås tidigare. Testa alla 16 kandidater, brant vy i en fördjupning, kontinuitet, actual LDView/PDF, tidigare regressioner. Ny CI och faktisk visuell granskning återstår.
 
 REV3 16-view verification: CI 48721524051 failed one of 55 core unit tests before PDF rendering. The synthetic recess was open below, so -65° correctly scored 1.0 versus +65° 0.791275. Add a floor to the above-only test and retain an independent open-bottom check; with floor +65° scores 0.791275 and underside 0.0, default 0.0. Reproduced using isolated geometry math (not real renderer). Test-only repair; runtime unchanged. Full CI and actual PDF review still required; IN_PROGRESS.
+
+## REV3 final offline acceptance — COMPLETE
+
+Verified implementation head `fb1d51a0e0af638158d9945010f043341255d621`, [full CI 48722323380](https://github.com/erland/mcp-lego-renderer/actions/runs/48722323380) success in production job 149771496539 and service job 149771496981. Production evidence archive 16491021685, SHA-256 `4bd1ed7290498a0094095003658ba897fbd09d4cc5d347c9983005da993fee87`, independently downloaded and matched. 55 core unit tests and 13 worker tests PASS. All eight regression report statuses AUTOMATED_PASS; available report PDF hashes independently matched. Test-only open-bottom/closed-bottom correction verified; no runtime change since 83b666c.
+
+All 16 actual PDFs (99 pages) rendered independently with PyMuPDF at 1 pt/pixel. Reviewed all 81 visually distinct pages in contact sheets, 18 duplicate pages accounted for by identical raster SHA-256; 308 image placements checked for page containment, zero out-of-page. No blocking visible layout issue. Included basic, repeated, worker/dispatcher, callout, instruction-presentation, nested, borg, racer and six directional PDFs. The supplied previous racer PDF (six pages, SHA-256 0e5490d11c1f8b0dd9256bfc7a4109341cb637f2223f97caad38b71e198bec1f) compared separately; original cover, first steps and inventory pixel-identical, improved visibility at steps 3–5; final step shows height at +65°. No claim of physical buildability or exact mesh visibility.
+
+| Actual directional case | Default estimated visibility | Chosen estimated visibility | Pitch |
+|---|---:|---:|---:|
+| Plate below | 21.179% | 95.8709% | -65° |
+| Brick below | 31.5814% | 100% | -30° |
+| Rotated plate below | 21.179% | 95.8709% | -65° |
+| Plate above | 78.821% | 91.7419% | +65° |
+| Rear | 25% | 100% | +30° |
+| Left | 59.2093% | 100% | +30° |
+
+Scores are AABB estimates, not measured raster visibility. Racer: 9 counted parts, 7 steps, 6 pages; PDF SHA-256 `7d165af4f63576537e542e5fc7baa70889c6de766b8f0ac5147dbcb7ff18dbf2`. Actual selected pitches 30,30,-30,-65,-65,65,65; both wheel treads visibly marked, extra marker pixels 7854/6164 relative to rim-only controls. Exact BOM/source, explicit ROTSTEP, chosen model image embeddings and no additional production render requests verified by CI. Borg 104 requests / 66 unique renders / 47.422 s cold, 3.501 s warm; 31 embedded model images and no fallback; nested 56 requests / 27 unique and 15 embedded images; warm byte identity preserved. All 16 automatic camera candidates covered by unit tests, not all 16 necessarily selected in example PDFs. Budget and cache behavior remain bounded. No release, deploy, paid Modal or physical build. COMPLETE offline; merge PR #62 after green checks, separate decision on release and IMP-001F live acceptance.
