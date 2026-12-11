@@ -35,6 +35,11 @@ mkdir -p worker/output/callout-regression
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/callout-regression:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/callout_regression.py /out 2>&1 | tee worker/output/callout-regression/integration.log
 test -s worker/output/callout-regression/report.json
 test -s worker/output/callout-regression/instructions.pdf
+# CHANGE-004: real wheel shortcut highlighting and underside view in PDF.
+mkdir -p worker/output/racer-presentation
+docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/src -w /src "${mounts[@]}" -v "$PWD/worker/output/racer-presentation:/out" --entrypoint python3 lego-worker:dev004 /src/tests/core/racer_presentation_regression.py /out 2>&1 | tee worker/output/racer-presentation/integration.log
+test -s worker/output/racer-presentation/report.json
+test -s worker/output/racer-presentation/instructions.pdf
 python3 tests/worker/linux_regression.py worker/output/cli 2>&1 | tee worker/output/integration.log
 test -s worker/output/cli/report.json
 # Real worker outputs are used by transfer and dispatch integration tests.
@@ -77,7 +82,7 @@ done < "$out/tested-images.tsv"
 
 # Test-only raster caches are not deliverables. Keep them on any failure above;
 # successful runs retain PDFs, representative/CLI PNGs, logs and JSON evidence.
-for cache in core/renders instruction-presentation/renders borg-regression/renders edge-colour-regression/renders nested-acceptance/renders callout-regression/renders; do
-  find "worker/output/$cache" -maxdepth 1 -type f -name '*.png' -delete
+for cache in core/renders instruction-presentation/renders borg-regression/renders edge-colour-regression/renders nested-acceptance/renders callout-regression/renders racer-presentation/renders; do
+  find "worker/output/$cache" -type f -name '*.png' -delete
 done
 printf 'PRODUCTION_VERIFICATION_SECONDS=%s\n' "$((SECONDS-verification_start))"

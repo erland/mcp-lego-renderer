@@ -68,6 +68,7 @@ completed_steps:
 - CHANGE-002D3
 - CHANGE-002E
 - CHANGE-003
+- CHANGE-004
 verification:
   planning_handoff:
     status: PASS
@@ -2097,9 +2098,46 @@ verification:
     release_authorized: false
     paid_retry_authorized: false
     production_readiness: BLOCKED
+  change004:
+    status: COMPLETE
+    revision: REV3
+    verified_head_sha: fb1d51a0e0af638158d9945010f043341255d621
+    ci_run: 48722323380
+    production_job: 149771496539
+    service_job: 149771496981
+    production_artifact_id: 16491021685
+    production_artifact_sha256: 4bd1ed7290498a0094095003658ba897fbd09d4cc5d347c9983005da993fee87
+    service_artifact_id: 16491620090
+    core_unit_tests: PASS_55
+    worker_unit_tests: PASS_13
+    full_ci: PASS
+    actual_pdf_files_checked: 16
+    actual_pdf_pages_checked: 99
+    distinct_pages_visually_reviewed: 81
+    duplicate_pages_verified_pixel_identical: 18
+    image_placements_checked: 308
+    images_outside_page: 0
+    report_pdf_hashes_match: true
+    actual_visual_review: PASS
+    camera_candidates: 16
+    automatic_pitch_degrees: [30, -30, 65, -65]
+    explicit_rotstep: PASS
+    directional_regression_cases: 6
+    racer_pdf_pages: 6
+    racer_parts: 9
+    racer_steps: 7
+    racer_pdf_sha256: 7d165af4f63576537e542e5fc7baa70889c6de766b8f0ac5147dbcb7ff18dbf2
+    racer_camera_pitches: [30, 30, -30, -65, -65, 65, 65]
+    wheel_additional_marker_pixels: [7854, 6164]
+    no_extra_render_requests: PASS
+    warm_pdf_identity: PASS
+    physical_build: NOT_TESTED
+    live_release_authorized: false
+    paid_retry_authorized: false
+    evidence: docs/change-004-wheel-presentation.md
 next:
   recommended: IMP-001F
-  reason: CHANGE-003 complete offline; merge PR 61 after latest green checks. Separate owner decision required for release and remaining DEV-012B/C and IMP-001F live acceptance; reconcile live PDF expectations with CHANGE-002/003 before any execution. No live release or paid retry authorized.
+  reason: CHANGE-004 COMPLETE offline; owner merge PR 62 after latest green checks. Separate owner decision required for release and remaining live acceptance; no release or paid retry authorized.
 execution:
   next_action: IMP-001F
 steps:
@@ -2372,6 +2410,10 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002E
+  CHANGE-004:
+    status: COMPLETE
+    dependencies:
+    - CHANGE-003
   IMP-003A:
     status: COMPLETE
     dependencies:

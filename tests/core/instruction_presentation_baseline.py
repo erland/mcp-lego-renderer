@@ -15,7 +15,7 @@ from time import monotonic
 from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, euler, snapshot
-from renderer.presentation import marker_response, MARKER, EDGE_THICKNESS
+from renderer.presentation import marker_response, MARKER, EDGE_THICKNESS, presentation_events
 from PIL import Image
 from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, verify_marker_note
 
@@ -125,7 +125,8 @@ def main(out):
     assert 0<unique<=backend.max_images and unique<=requests
     assert backend.cache_bytes<=backend.max_cache_bytes
     # The independent fixture appends physical placements in file order.
-    partial=[(e,n) for e,n in zip(model.events,[3,4,1,1,1,1,1,1,6,1]) if e.instance!=(9,) and n<len(e.cumulative)]
+    selected_events=presentation_events(tuple(e for e in model.events if e.instance!=(9,)),lib)
+    partial=[(e,sum(len(a.parts) for a in e.added)) for e in selected_events if sum(len(a.parts) for a in e.added)<len(e.cumulative)]
     assert len(backend.mark_requests)==len(partial)==5
     marker_pixels=[]
     for (event,n),(parts,indices,view,marked) in zip(partial,backend.mark_requests):

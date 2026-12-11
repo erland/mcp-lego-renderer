@@ -10,7 +10,7 @@ import os
 import subprocess
 from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
 from .presentation import (highlighted_view, colour_definitions, marked_snapshot,
-                           MARKER, MARKERS, EDGE_THICKNESS)
+                           MARKER, MARKERS, EDGE_THICKNESS, presentation_events)
 
 from .grouping import group_subassemblies
 from .layout import plan_pages, INVENTORY_PER_PAGE
@@ -131,7 +131,10 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
         raise ModelError('RESOURCE_LIMIT','PDF page budget')
     cover=backend.render(model.parts)
     panels=[]
-    for e,chunks in planned:
+    # One geometry cache and previous-view state per local assembly. No
+    # candidate is rendered: the selected event feeds both existing images.
+    selected=presentation_events((e for e,_ in planned),getattr(backend,'library',None))
+    for e,(_,chunks) in zip(selected,planned):
         assembly=backend.render(e.cumulative,e.view)
         icons=[[(name,col,qty,group_id,backend.render(parts, size=PDF_RENDER_SIZE))
                 for (name,col,parts,group_id),qty in chunk] for chunk in chunks]

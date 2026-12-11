@@ -11,6 +11,7 @@ from renderer import Library, ModelError, preflight
 from renderer.adapters import instructions, PDF_RENDER_SIZE
 from renderer.core import snapshot, euler, DEFAULT_VIEW
 from borg_instruction_regression import MeasuredLDView, magenta_response, same_pixels
+from renderer.presentation import presentation_events
 from pdf_layout_checks import read_pdf, panels, verify_header, verify_groups, verify_inventory, verify_callout, MARKER_LABELS
 
 def main(out):
@@ -66,6 +67,7 @@ def main(out):
     cold_seconds=monotonic()-start
     requests,unique=engine.requests,len(engine.records)
     assert cold["pages"]==4
+    presented=presentation_events(presented,lib)
     def original(e):
         return engine.cache[sha256(snapshot(e.cumulative)+repr((e.view,PDF_RENDER_SIZE)).encode()).hexdigest()]
     marked=iter(engine.mark_requests)

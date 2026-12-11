@@ -13,7 +13,7 @@ from PIL import Image, ImageChops
 from renderer import Library, ModelError, preflight
 from renderer.adapters import LDView, instructions, PDF_RENDER_SIZE
 from renderer.core import DEFAULT_VIEW, snapshot
-from renderer.presentation import MARKER, EDGE_THICKNESS
+from renderer.presentation import MARKER, EDGE_THICKNESS, presentation_events
 from pdf_layout_checks import read_pdf, panels, verify_groups, verify_inventory, verify_header, verify_marker_note
 
 FIXTURE=Path(__file__).with_name("borg-100.mpd")
@@ -144,6 +144,8 @@ def main(out):
             model_image_offsets.append(offset-1)
     verify_inventory(pages[-1],BOM,100,counts[24])
 
+    selected_events=presentation_events(tuple(e for e,_ in presented),lib)
+    presented=list(zip(selected_events,(row for _,row in presented)))
     rows=[]
     mark_index=0
     selected=[]

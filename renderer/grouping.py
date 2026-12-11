@@ -32,7 +32,7 @@ def group_subassemblies(events):
     for path in sorted(sequences,key=len,reverse=True):
         if not path:
             continue
-        signature=tuple((e.model,e.number,e.added,e.cumulative,e.view,
+        signature=tuple((e.model,e.number,e.added,e.cumulative,e.view,e.explicit_view,
                          tuple(identity[c] if c is not None else None
                                for c in children[path,e.number]))
                         for e in sequences[path])

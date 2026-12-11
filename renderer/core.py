@@ -81,6 +81,7 @@ class Ref:
 class Step:
     refs: tuple
     rotation: tuple
+    explicit_view: bool = False
 
 @dataclass(frozen=True)
 class Added:
@@ -97,6 +98,7 @@ class Event:
     added: tuple
     cumulative: tuple
     view: tuple
+    explicit_view: bool = False
 
 @dataclass(frozen=True)
 class Validated:
@@ -146,14 +148,14 @@ def parse(data, lib, limits):
     if len(lines)>limits.lines:
         fail('RESOURCE_LIMIT','line count')
     mpd=any(re.match(r'^0\s+FILE(?:\s|$)',l.strip(),re.I) for l in lines)
-    models={}; current=None; steps=[]; pending=[]; view=DEFAULT_VIEW
+    models={}; current=None; steps=[]; pending=[]; view=DEFAULT_VIEW; explicit_view=False
     def finish():
-        nonlocal current, steps, pending, view
+        nonlocal current, steps, pending, view, explicit_view
         if current is None: return
-        if pending: steps.append(Step(tuple(pending),view))
+        if pending: steps.append(Step(tuple(pending),view,explicit_view))
         if not steps: fail('INVALID_MODEL','empty model')
         models[current]=tuple(steps)
-        current=None;steps=[];pending=[];view=DEFAULT_VIEW
+        current=None;steps=[];pending=[];view=DEFAULT_VIEW;explicit_view=False
     if not mpd: current='main.ldr'
     for raw in lines:
         line=raw.strip()
@@ -176,19 +178,20 @@ def parse(data, lib, limits):
                 if current is None: fail('INVALID_MODEL','step outside model')
                 if cmd=='STEP':
                     if tail: fail('INVALID_MODEL','invalid STEP')
-                elif tail.upper()=='END': view=DEFAULT_VIEW
+                elif tail.upper()=='END': view=DEFAULT_VIEW; explicit_view=True
                 else:
                     r=tail.split()
                     if len(r) not in (3,4): fail('INVALID_MODEL','invalid ROTSTEP')
                     angles=numbers(r[:3],360)
                     mode=r[3].upper() if len(r)==4 else 'REL'
                     rotation=euler(*angles)
+                    explicit_view=True
                     if mode=='ABS': view=rotation
                     elif mode=='REL': view=mul(DEFAULT_VIEW,rotation)
                     elif mode=='ADD': view=mul(view,rotation)
                     else: fail('INVALID_MODEL','unknown ROTSTEP mode')
                 if pending:
-                    steps.append(Step(tuple(pending),view));pending=[]
+                    steps.append(Step(tuple(pending),view,explicit_view));pending=[]
                     if len(steps)>limits.steps: fail('RESOURCE_LIMIT','steps')
                 # A rotation with no added parts changes the next view, not the BOM.
             elif cmd.startswith('!'):
@@ -263,7 +266,7 @@ def preflight(data: bytes, lib: Library, limits=Limits(), root_color=7):
                 cumulative.extend(flat(ref,col))
             work+=len(cumulative)+sum(len(a.parts) for a in additions)
             if work>limits.snapshot_parts: fail('RESOURCE_LIMIT','cumulative snapshot budget')
-            events.append(Event(n,instance,i,tuple(additions),tuple(cumulative),step.rotation))
+            events.append(Event(n,instance,i,tuple(additions),tuple(cumulative),step.rotation,step.explicit_view))
     visit(root,root_color,())
     physical=full(root,root_color)
     if len(physical)!=cache[root][0] or len(events)!=cache[root][1]: fail('INVALID_MODEL','inconsistent expansion')
