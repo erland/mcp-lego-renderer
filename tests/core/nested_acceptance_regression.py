@@ -17,6 +17,7 @@ from renderer import Library, ModelError, preflight
 from renderer.adapters import instructions, PDF_RENDER_SIZE
 from renderer.core import snapshot, DEFAULT_VIEW
 from borg_instruction_regression import MeasuredLDView, magenta_response, same_pixels
+from renderer.presentation import presentation_events
 from pdf_layout_checks import read_pdf, panels, verify_header, verify_groups, verify_inventory, verify_marker_note, verify_callout, MARKER_LABELS
 
 FIXTURE=Path(__file__).with_name("nested-acceptance.mpd")
@@ -145,6 +146,7 @@ def main(out):
     assert cold["pages"]==PAGE_COUNT and cold["sha256"]==digest(pdf)
     assert len(engine.mark_requests)==6
     assert requests<=56 and unique<=engine.max_images and engine.cache_bytes<=engine.max_cache_bytes
+    presented=presentation_events(presented,lib)
     marks=iter(engine.mark_requests)
     chosen=[];labels=[];rows=[]
     for number,e in enumerate(presented,1):

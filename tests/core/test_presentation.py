@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from PIL import Image
 from renderer.core import Ref, Event, Added, Library, DEFAULT_VIEW, I, ModelError, euler
-from renderer.presentation import new_indices, marked_snapshot, highlighted_view, MARKER, instruction_view, UNDERSIDE_VIEW
+from renderer.presentation import new_indices, marked_snapshot, highlighted_view, MARKER, instruction_view, presentation_events
 
 ROT=(-1.,0.,0.,0.,1.,0.,0.,0.,-1.)
 LIB=Library(Path("/dummy"),frozenset(),frozenset({4,7,15,47,80,11000}))
@@ -100,19 +100,40 @@ class PresentationTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelError,"RENDER_FAILED"):
                 marked_snapshot(refs,(1,),lib,defs,MARKER)
 
-    def test_underside_view_is_geometric_and_nonmutating(self):
+    def test_visibility_view_is_geometric_and_nonmutating(self):
+        chosen=euler(-30,45,0)
         class Bounds:
-            def under(self,added,previous):
-                self.seen=(added,previous)
-                return True
+            def choose(self,parts,indices,previous):
+                self.seen=(parts,indices,previous)
+                return chosen
         bounds=Bounds()
         previous=(Ref("3003.dat",0,(0,0,0)),)
         new=Ref("3020.dat",0,(0,24,0))
         event=step(previous,[new])
-        self.assertEqual(instruction_view(event,previous,bounds),UNDERSIDE_VIEW)
-        self.assertEqual(bounds.seen,((new,),previous))
+        self.assertEqual(instruction_view(event,previous,bounds),chosen)
+        self.assertEqual(bounds.seen,(event.cumulative,(1,),DEFAULT_VIEW))
+        self.assertEqual(instruction_view(event,previous,bounds,chosen),chosen)
+        self.assertEqual(bounds.seen[2],chosen)
         self.assertEqual(event.view,DEFAULT_VIEW)
         for explicit in (replace(event,view=euler(20,30,0)),replace(event,explicit_view=True)):
             self.assertEqual(instruction_view(explicit,previous,bounds),explicit.view)
         self.assertEqual(instruction_view(event,(),bounds),DEFAULT_VIEW)
         self.assertEqual(instruction_view(event,previous,None),DEFAULT_VIEW)
+
+    def test_continuity_is_local_and_rotstep_authoritative(self):
+        from unittest.mock import patch
+        chosen=euler(-30,135,0)
+        p=Ref("3003.dat",7)
+        first=replace(step([], [p]),number=1)
+        second=step([p],[replace(p,pos=(0,24,0))])
+        third=replace(second,number=3,explicit_view=True)
+        other_first=replace(first,instance=(2,))
+        other_second=replace(second,instance=(2,))
+        fourth=replace(step(second.cumulative,[replace(p,pos=(0,48,0))]),number=4)
+        with patch("renderer.presentation.PartBounds") as factory:
+            choose=factory.return_value.choose
+            choose.return_value=chosen
+            events=presentation_events((first,second,other_first,other_second,third,fourth),LIB)
+            self.assertEqual([e.view for e in events],[DEFAULT_VIEW,chosen,DEFAULT_VIEW,chosen,DEFAULT_VIEW,chosen])
+            self.assertEqual([call.args[2] for call in choose.call_args_list],[DEFAULT_VIEW,DEFAULT_VIEW,DEFAULT_VIEW])
+        self.assertEqual(second.view,DEFAULT_VIEW)

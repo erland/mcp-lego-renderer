@@ -2099,7 +2099,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-004
-  reason: Owner requested PDF-only wheel highlighting and underside camera. Full CI and actual PDF review required; no release or paid retry authorized.
+  reason: Owner requested CHANGE-004 REV3 visibility-based PDF camera, wheel highlighting preserved. REV2 CI 48717518426 PASS; REV3 full CI and actual PDF review required; no release or paid retry authorized.
 execution:
   next_action: CHANGE-004
 steps:

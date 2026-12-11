@@ -1,22 +1,89 @@
 """Small, bounded geometry-envelope reader for PDF camera selection only.
 
 Reads installed official LDraw files, never uploaded subfiles or metadata.
-Bounds of transformed child boxes are conservative; no mesh collision or
-visibility analysis, and no new renderer calls.
+Bounds of transformed child boxes are conservative; visibility is an
+orthographic sample estimate, not mesh collision or rendering.
 """
 from itertools import product
 from math import isfinite
 from pathlib import Path, PurePosixPath
 from time import monotonic
 import re
-from .core import mv
+from .core import mv, euler, DEFAULT_VIEW
 
 # A separate optional-work cap: exhausting it only disables auto camera.
 MAX_BYTES = 16*1024*1024
 MAX_LINES = 300_000
 MAX_PAIRS = 300_000
 MAX_DEPTH = 32
-CONTACT = 4.1  # LDU, allows ordinary 4 LDU stud protrusion and rounding.
+# LDView DefaultMatrix maps world to camera; negative camera Z is toward
+# the viewer (+Y is down in LDraw). Keep the established default first.
+CAMERA_VIEWS = tuple(euler(pitch,yaw,0)
+                     for pitch in (30,-30) for yaw in (45,135,225,315)) + (
+                         euler(90,0,0),euler(-90,0,0))
+# A visible face contributes four equal-area samples. The exact ray/box
+# intersection avoids counting an entire overlapping rectangle as hidden.
+SAMPLES = (0.25,0.75)
+KEEP_WORST = 0.10
+KEEP_MEAN = 0.12
+EPS = 1e-7
+
+def blocked(point,direction,box):
+    """Does the open ray toward the camera intersect the other box?"""
+    lo,hi=box
+    near=EPS; far=float("inf")
+    for p,d,a,b in zip(point,direction,lo,hi):
+        if abs(d)<EPS:
+            if p<=a+EPS or p>=b-EPS:
+                return False
+            continue
+        t1,t2=(a-p)/d,(b-p)/d
+        near=max(near,min(t1,t2)); far=min(far,max(t1,t2))
+        if far<=near+EPS:
+            return False
+    return True
+
+def part_visibility(box,occluders,direction):
+    """Fraction of projected box face area estimated visible (0..1)."""
+    lo,hi=box
+    span=tuple(b-a for a,b in zip(lo,hi))
+    visible=total=0.
+    for axis,d in enumerate(direction):
+        j,k=(i for i in range(3) if i!=axis)
+        weight=abs(d)*span[j]*span[k]
+        if weight<=EPS:
+            continue
+        total+=weight
+        count=0
+        for u,v in product(SAMPLES,repeat=2):
+            point=list(lo)
+            point[axis]=hi[axis] if d>0 else lo[axis]
+            point[j]+=u*span[j]; point[k]+=v*span[k]
+            if not any(blocked(point,direction,other) for other in occluders):
+                count+=1
+        visible+=weight*count/4
+    if total<=EPS:
+        raise ValueError("degenerate camera envelope")
+    return visible/total
+
+def visibility_score(boxes,indices,view):
+    # All other placements occlude, including the other newly added parts.
+    # Every new physical placement gets equal weight, not equal pixel area.
+    direction=tuple(-x for x in view[6:9])
+    values=tuple(part_visibility(boxes[i],boxes[:i]+boxes[i+1:],direction)
+                 for i in indices)
+    return (round(min(values),6),round(sum(values)/len(values),6))
+
+def prefer_view(scores,previous):
+    """Lexicographic worst-part then mean; keep a nearly equivalent view."""
+    best=max(scores,key=scores.get)
+    worst,mean=scores[best]
+    if previous in scores:
+        p,q=scores[previous]
+        if p>=worst-KEEP_WORST and q>=mean-KEEP_MEAN:
+            return previous
+    return best
+
 
 def union(boxes):
     return (tuple(min(b[0][i] for b in boxes) for i in range(3)),
@@ -115,36 +182,25 @@ class PartBounds:
             self.placed[key]=transformed(local,part.matrix,part.pos)
         return self.placed[key]
 
-    def under(self,added,previous):
-        """Every new envelope must meet an earlier underside, not a side/top.
-
-        Positive horizontal area, near-touching Y surfaces (stud allowance),
-        and a new centre lower than the earlier centre. If a horizontally
-        overlapping earlier part touches from the side/below or penetrates
-        deeply, the step is ambiguous and retains its default view.
-        """
+    def choose(self,parts,indices,previous=DEFAULT_VIEW):
+        """One camera, no trial renders. Budget/failure retains default."""
         try:
             self._check()
-            if not added or not previous or len(added)*len(previous)>self.pairs:
-                return False
-            self.pairs-=len(added)*len(previous)
-            old=[self.box(p) for p in previous]
-            for part in added:
-                lo,hi=self.box(part)
-                contact=False
-                for a,b in old:
-                    if any(min(hi[i],b[i])-max(lo[i],a[i])<=0.1 for i in (0,2)):
-                        continue
-                    if lo[1]>b[1]+CONTACT or a[1]>hi[1]+CONTACT:
-                        continue
-                    if (abs(lo[1]-b[1])<=CONTACT and
-                            lo[1]+hi[1]>a[1]+b[1]+0.1 and hi[1]>b[1]+0.1):
-                        contact=True
-                    else:
-                        return False
-                if not contact:
-                    return False
+            if not indices or len(indices)==len(parts):
+                return DEFAULT_VIEW
+            # Reserve the complete comparison before evaluating any view.
+            # At most 12 ray samples per pair/view; no partial winner.
+            work=len(CAMERA_VIEWS)*len(indices)*(len(parts)-1)
+            if work>self.pairs:
+                self.exhausted=True
+                return DEFAULT_VIEW
+            self.pairs-=work
+            boxes=tuple(self.box(p) for p in parts)
+            scores={}
+            for view in CAMERA_VIEWS:
+                self._check()
+                scores[view]=visibility_score(boxes,indices,view)
             self._check()
-            return True
+            return prefer_view(scores,previous)
         except (OSError,ValueError,UnicodeError,OverflowError):
-            return False
+            return DEFAULT_VIEW

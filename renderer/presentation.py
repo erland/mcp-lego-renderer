@@ -2,7 +2,8 @@
 from collections import Counter
 from dataclasses import replace
 import re
-from .core import ModelError, snapshot, DEFAULT_VIEW, euler, I
+from .core import ModelError, snapshot, DEFAULT_VIEW, I
+from .part_bounds import PartBounds
 
 MARKER = "#FF00FF"
 EDGE_THICKNESS = 2
@@ -39,7 +40,6 @@ def colour_definitions(library):
 # rubber-black tyre. Check this exact contract before using it for highlighting.
 WHEEL_SHORTCUT = "4624c01.dat"
 WHEEL_COMPONENTS = frozenset(((16,"4624.dat"),(256,"3641.dat")))
-UNDERSIDE_VIEW = euler(-30,45,0)
 
 def expand_marked_wheel(part, library):
     try:
@@ -61,13 +61,25 @@ def expand_marked_wheel(part, library):
     return tuple(replace(part,name=n,color=part.color if c==16 else c)
                  for c,n in children)
 
-def instruction_view(event, previous, bounds=None):
-    """Select a single PDF view using bounded geometry, never part IDs."""
+def instruction_view(event, previous, bounds=None, previous_view=DEFAULT_VIEW):
+    """Explicit ROTSTEP is authoritative; automatic choice only in PDF."""
     if event.explicit_view or event.view!=DEFAULT_VIEW or not previous or bounds is None:
         return event.view
     indices=new_indices(event,previous)
-    added=tuple(event.cumulative[i] for i in indices)
-    return UNDERSIDE_VIEW if bounds.under(added,previous) else event.view
+    return bounds.choose(event.cumulative,indices,previous_view) if indices else event.view
+
+def presentation_events(events,library):
+    """Choose one view per event, with continuity local to each instance."""
+    bounds=PartBounds(library) if library is not None else None
+    prior={}; previous_views={}
+    selected=[]
+    for event in events:
+        view=instruction_view(event,prior.get(event.instance,()),bounds,
+                              previous_views.get(event.instance,DEFAULT_VIEW))
+        prior[event.instance]=event.cumulative
+        previous_views[event.instance]=view
+        selected.append(replace(event,view=view) if view!=event.view else event)
+    return tuple(selected)
 
 def marked_snapshot(parts, indices, library, definitions, marker):
     """Generate private aliases with unchanged VALUE and material suffix."""
