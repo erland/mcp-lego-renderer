@@ -86,6 +86,9 @@ def main(out):
     selected=presentation_events(model.events,lib)
     assert [r[2] for r in b.marked]==[e.view for e in selected[1:]]
     assert selected[2].view[7]<0,("racer step 3",selected[2].view)
+    # Visual review of first REV3 found the top view unnecessarily persisted
+    # after wheel mounting. Final cockpit placement must show brick height.
+    assert selected[6].view in CAMERA_VIEWS[:8],("racer step 7",selected[6].view)
     assert b.requests==1+7+7+5+6
     assert [r[1] for r in b.marked]==[(1,),(2,),(3,4),(5,6),(7,),(8,)]
     # For each wheel step, compare against the old inherited-rim-only method:

@@ -225,3 +225,5 @@ CHANGE-004 – Sammansatta hjul och undertillmontering (ägaren accepterar att k
 CHANGE-004 REV2: ersätt delnummerspecialfallet med begränsad geometriheuristik för alla deltyper; explicit ROTSTEP inklusive default/END bevaras. Actual LDraw multi-part regression och PDF, bibehållen hjulmarkering. Samma PR #62; IN_PROGRESS.
 
 CHANGE-004 REV3 (ägarbeslut): generalisera kameravalet till uppskattad synlighet för alla nya delar, tio fasta vinklar, prioritet worst-part/mean och lokal vykontinuitet. REV2 full CI 48717518426 PASS; REV3 ersätter undersidesregeln och kräver ny full CI och visuell granskning av racer, bak-/sid-/ovan-/undertillscenarier samt tidigare PDF-regressioner. Ingen extra runtime-rendering. Samma PR #62; IN_PROGRESS.
+
+CHANGE-004 REV3 visuell justering: första fulla CI 48719263050 PASS på 0e42fa7; verklig racer-PDF visade att rak ovanifrånvy stannade kvar även vid cockpitmontering (höjd svår att uppfatta). Välj snedvy när inom samma 10/12 pp tolerans från globalt bäst, därefter lokal kontinuitet, ingen kedjning. Rak vy kvar om materiell synlighetsvinst. Ny full CI och PDF-review krävs; IN_PROGRESS.

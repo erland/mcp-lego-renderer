@@ -33,6 +33,16 @@ class GeometryCamera(unittest.TestCase):
         boxes=(((-10,-10,-10),(10,10,10)),((-20,-20,-40),(20,20,-20)))
         self.assertEqual(visibility_score(boxes,(0,1),euler(0,0,0)),(0.,.5))
 
+    def test_vertical_only_for_material_visibility_gain(self):
+        diagonal,other=CAMERA_VIEWS[:2]
+        vertical=CAMERA_VIEWS[-2]
+        # Do not stay in a straight top view after its visibility advantage
+        # disappears. Retain it when the worst part genuinely benefits.
+        self.assertEqual(prefer_view({diagonal:(.95,.96),vertical:(1.,1.)},vertical),diagonal)
+        self.assertEqual(prefer_view({diagonal:(.6,.9),vertical:(1.,1.)},diagonal),vertical)
+        self.assertEqual(prefer_view({diagonal:(.91,.92),other:(.85,.85),vertical:(1.,1.)},other),diagonal)
+        self.assertEqual(prefer_view({diagonal:(.95,.96),other:(.98,.99),vertical:(1.,1.)},diagonal),diagonal)
+
     def test_bounds_and_selection(self):
         with TemporaryDirectory() as d:
             root=Path(d); (root/"parts").mkdir(); (root/"p").mkdir()
