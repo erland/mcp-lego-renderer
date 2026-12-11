@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import replace
 import re
-from .core import ModelError, snapshot
+from .core import ModelError, snapshot, DEFAULT_VIEW, euler, I
 
 MARKER = "#FF00FF"
 EDGE_THICKNESS = 2
@@ -34,14 +34,73 @@ def colour_definitions(library):
             result[int(m[1])] = (m[2], m[3])
     return result
 
+# Only the reviewed official shortcut, not arbitrary library-file expansion.
+# 4624c01 has two coincident identity placements: inherited rim and fixed
+# rubber-black tyre. Check this exact contract before using it for highlighting.
+WHEEL_SHORTCUT = "4624c01.dat"
+WHEEL_COMPONENTS = frozenset(((16,"4624.dat"),(256,"3641.dat")))
+UNDERSIDE_VIEW = euler(-30,45,0)
+
+def expand_marked_wheel(part, library):
+    try:
+        lines=(library.root/"parts"/WHEEL_SHORTCUT).read_text(encoding="utf-8-sig").splitlines()
+        children=[]
+        for line in lines:
+            fields=line.split()
+            if not fields or fields[0]=="0":
+                continue
+            if (len(fields)!=15 or fields[0]!="1" or
+                tuple(map(float,fields[2:14]))!=(0.,0.,0.)+I):
+                raise ValueError("unexpected wheel shortcut geometry")
+            children.append((int(fields[1]),fields[14]))
+        if len(children)!=2 or frozenset(children)!=WHEEL_COMPONENTS or any(
+                n not in library.parts for _,n in children):
+            raise ValueError("unexpected wheel shortcut components")
+    except (OSError,ValueError) as exc:
+        raise ModelError("RENDER_FAILED","reviewed wheel shortcut unavailable") from exc
+    return tuple(replace(part,name=n,color=part.color if c==16 else c)
+                 for c,n in children)
+
+def instruction_view(event, previous):
+    """Conservative underside view for the reviewed upright wheel-holder mount.
+
+    Only default-view, holder-only additions at/below earlier origins and
+    with a nearby earlier origin above them. This is a presentation heuristic,
+    not a connection/visibility test. Never mutate the validated event.
+    """
+    if event.view!=DEFAULT_VIEW or not previous:
+        return event.view
+    indices=new_indices(event,previous)
+    added=tuple(event.cumulative[i] for i in indices)
+    if not added or any(p.name!="4600.dat" or p.matrix!=I for p in added):
+        return event.view
+    if all(p.pos[1]>=max(q.pos[1] for q in previous) and any(
+            q.pos[1]<=p.pos[1]-8 and abs(q.pos[0]-p.pos[0])<=80
+            and abs(q.pos[2]-p.pos[2])<=80 for q in previous) for p in added):
+        return UNDERSIDE_VIEW
+    return event.view
+
 def marked_snapshot(parts, indices, library, definitions, marker):
     """Generate private aliases with unchanged VALUE and material suffix."""
     if marker not in MARKERS or not indices or tuple(sorted(set(indices))) != indices or any(
         type(i) is not int or i<0 or i>=len(parts) for i in indices
     ):
         raise ModelError("INVALID_MODEL", "invalid internal highlighting request")
+    # Render-only expansion of selected wheels; neither old wheels nor
+    # validated model/BOM/events are expanded. Both child colours get aliases.
     selected = set(indices)
-    colours = sorted({parts[i].color for i in indices})
+    expanded=[]
+    new_indices_set=set()
+    for i,part in enumerate(parts):
+        if i in selected:
+            children=expand_marked_wheel(part,library) if part.name==WHEEL_SHORTCUT else (part,)
+            new_indices_set.update(range(len(expanded),len(expanded)+len(children)))
+            expanded.extend(children)
+        else:
+            expanded.append(part)
+    parts=tuple(expanded)
+    selected=new_indices_set
+    colours = sorted({parts[i].color for i in selected})
     available = [i for i in range(11000,12000) if i not in library.colors]
     if len(colours)>len(available) or any(c not in definitions for c in colours):
         raise ModelError("RENDER_FAILED", "highlight colour definition unavailable")

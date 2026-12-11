@@ -2,6 +2,7 @@
 Caller owns private output directory and sandbox. Production job quotas in DEV-004.
 """
 from collections import Counter
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +11,7 @@ import os
 import subprocess
 from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
 from .presentation import (highlighted_view, colour_definitions, marked_snapshot,
-                           MARKER, MARKERS, EDGE_THICKNESS)
+                           MARKER, MARKERS, EDGE_THICKNESS, instruction_view)
 
 from .grouping import group_subassemblies
 from .layout import plan_pages, INVENTORY_PER_PAGE
@@ -131,7 +132,12 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
         raise ModelError('RESOURCE_LIMIT','PDF page budget')
     cover=backend.render(model.parts)
     panels=[]
+    prior={}
     for e,chunks in planned:
+        view=instruction_view(e,prior.get(e.instance,()))
+        prior[e.instance]=e.cumulative
+        # Only the local PDF presentation uses the selected view.
+        e=replace(e,view=view) if view!=e.view else e
         assembly=backend.render(e.cumulative,e.view)
         icons=[[(name,col,qty,group_id,backend.render(parts, size=PDF_RENDER_SIZE))
                 for (name,col,parts,group_id),qty in chunk] for chunk in chunks]

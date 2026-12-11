@@ -2098,10 +2098,10 @@ verification:
     paid_retry_authorized: false
     production_readiness: BLOCKED
 next:
-  recommended: IMP-001F
-  reason: CHANGE-003 complete offline; merge PR 61 after latest green checks. Separate owner decision required for release and remaining DEV-012B/C and IMP-001F live acceptance; reconcile live PDF expectations with CHANGE-002/003 before any execution. No live release or paid retry authorized.
+  recommended: CHANGE-004
+  reason: Owner requested PDF-only wheel highlighting and underside camera. Full CI and actual PDF review required; no release or paid retry authorized.
 execution:
-  next_action: IMP-001F
+  next_action: CHANGE-004
 steps:
   DEV-001:
     status: COMPLETE
@@ -2372,6 +2372,10 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-002E
+  CHANGE-004:
+    status: IN_PROGRESS
+    dependencies:
+    - CHANGE-003
   IMP-003A:
     status: COMPLETE
     dependencies:

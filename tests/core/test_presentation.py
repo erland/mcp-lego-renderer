@@ -4,8 +4,8 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PIL import Image
-from renderer.core import Ref, Event, Added, Library, DEFAULT_VIEW, I, ModelError
-from renderer.presentation import new_indices, marked_snapshot, highlighted_view, MARKER
+from renderer.core import Ref, Event, Added, Library, DEFAULT_VIEW, I, ModelError, euler
+from renderer.presentation import new_indices, marked_snapshot, highlighted_view, MARKER, instruction_view, UNDERSIDE_VIEW
 
 ROT=(-1.,0.,0.,0.,1.,0.,0.,0.,-1.)
 LIB=Library(Path("/dummy"),frozenset(),frozenset({4,7,15,47,80,11000}))
@@ -79,3 +79,36 @@ class PresentationTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelError,"RESOURCE_LIMIT"):
                 highlighted_view(e,[old],b,original)
             self.assertEqual(b.calls,4)
+
+    def test_selected_wheel_expands_only_for_marker(self):
+        with TemporaryDirectory() as d:
+            root=Path(d); (root/"parts").mkdir()
+            shortcut=root/"parts/4624c01.dat"
+            shortcut.write_text("0 Wheel\\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 4624.dat\\n1 256 0 0 0 1 0 0 0 1 0 0 0 1 3641.dat\\n".replace("\\n","\n"))
+            lib=Library(root,frozenset({"4624c01.dat","4624.dat","3641.dat"}),LIB.colors|{256})
+            defs=dict(DEFS);defs[256]=("VALUE #212121 EDGE #595959"," RUBBER")
+            old=Ref("4624c01.dat",7,(-30,5,0),ROT)
+            new=replace(old,pos=(30,5,0))
+            refs=(old,new)
+            data=marked_snapshot(refs,(1,),lib,defs,MARKER).decode()
+            self.assertIn("1 7 -30 5 0 -1 0 0 0 1 0 0 0 -1 4624c01.dat",data)
+            self.assertIn("1 11001 30 5 0 -1 0 0 0 1 0 0 0 -1 4624.dat",data)
+            self.assertIn("1 11002 30 5 0 -1 0 0 0 1 0 0 0 -1 3641.dat",data)
+            self.assertIn("VALUE #212121 EDGE #FF00FF RUBBER",data)
+            self.assertEqual(refs,(old,new))
+            shortcut.write_text("0 Unexpected shortcut")
+            with self.assertRaisesRegex(ModelError,"RENDER_FAILED"):
+                marked_snapshot(refs,(1,),lib,defs,MARKER)
+
+    def test_underside_view_is_limited_and_nonmutating(self):
+        previous=(Ref("4600.dat",0,(0,0,-60)),Ref("3034.dat",1,(0,-8,0)))
+        new=Ref("4600.dat",0,(0,0,60))
+        event=step(previous,[new])
+        self.assertEqual(instruction_view(event,previous),UNDERSIDE_VIEW)
+        self.assertEqual(event.view,DEFAULT_VIEW)
+        explicit=replace(event,view=euler(20,30,0))
+        self.assertEqual(instruction_view(explicit,previous),explicit.view)
+        for candidate in (replace(new,pos=(0,-16,60)),replace(new,pos=(0,0,200)),
+                          replace(new,name="3003.dat"),replace(new,matrix=ROT)):
+            self.assertEqual(instruction_view(step(previous,[candidate]),previous),DEFAULT_VIEW)
+        self.assertEqual(instruction_view(event,()),DEFAULT_VIEW)
