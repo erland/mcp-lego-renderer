@@ -2099,7 +2099,7 @@ verification:
     production_readiness: BLOCKED
 next:
   recommended: CHANGE-004
-  reason: Owner requested CHANGE-004 REV3 visibility-based PDF camera, wheel highlighting preserved. REV2 CI 48717518426 PASS; REV3 full CI and actual PDF review required; no release or paid retry authorized.
+  reason: Owner requested CHANGE-004 REV3 16 oblique cameras at +/-30 and +/-65 degrees, replacing vertical candidates. Prior CI 48720272434 PASS; latest full CI and actual PDF review required; no release or paid retry authorized.
 execution:
   next_action: CHANGE-004
 steps:

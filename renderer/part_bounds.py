@@ -19,8 +19,7 @@ MAX_DEPTH = 32
 # LDView DefaultMatrix maps world to camera; negative camera Z is toward
 # the viewer (+Y is down in LDraw). Keep the established default first.
 CAMERA_VIEWS = tuple(euler(pitch,yaw,0)
-                     for pitch in (30,-30) for yaw in (45,135,225,315)) + (
-                         euler(90,0,0),euler(-90,0,0))
+                     for pitch in (30,-30,65,-65) for yaw in (45,135,225,315))
 # A visible face contributes four equal-area samples. The exact ray/box
 # intersection avoids counting an entire overlapping rectangle as hidden.
 SAMPLES = (0.25,0.75)
@@ -75,21 +74,14 @@ def visibility_score(boxes,indices,view):
     return (round(min(values),6),round(sum(values)/len(values),6))
 
 def prefer_view(scores,previous):
-    """Prefer a near-best oblique view, then local continuity.
-
-    Straight vertical views can reveal both sides, but flatten height and
-    make shape harder to read. Keep them only when oblique views fall
-    outside the same visibility tolerances. Never chain tolerances.
-    """
+    """Keep local continuity when near the best visible oblique view."""
     best=max(scores,key=scores.get)
     worst,mean=scores[best]
-    eligible=[view for view,(p,q) in scores.items()
-              if p>=worst-KEEP_WORST and q>=mean-KEEP_MEAN]
-    oblique=[view for view in eligible if view in CAMERA_VIEWS[:8]]
-    eligible=oblique or eligible
-    if previous in eligible:
-        return previous
-    return max(eligible,key=scores.get)
+    if previous in scores:
+        p,q=scores[previous]
+        if p>=worst-KEEP_WORST and q>=mean-KEEP_MEAN:
+            return previous
+    return best
 
 
 def union(boxes):

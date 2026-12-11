@@ -86,9 +86,10 @@ def main(out):
     selected=presentation_events(model.events,lib)
     assert [r[2] for r in b.marked]==[e.view for e in selected[1:]]
     assert selected[2].view[7]<0,("racer step 3",selected[2].view)
-    # Visual review of first REV3 found the top view unnecessarily persisted
-    # after wheel mounting. Final cockpit placement must show brick height.
-    assert selected[6].view in CAMERA_VIEWS[:8],("racer step 7",selected[6].view)
+    # Every automatic view is oblique, including steep top/bottom views.
+    # No flattening into an exactly vertical image at the cockpit step.
+    assert len(CAMERA_VIEWS)==16
+    assert all(e.view in CAMERA_VIEWS and 0<abs(e.view[7])<1 for e in selected)
     assert b.requests==1+7+7+5+6
     assert [r[1] for r in b.marked]==[(1,),(2,),(3,4),(5,6),(7,),(8,)]
     # For each wheel step, compare against the old inherited-rim-only method:
@@ -141,7 +142,7 @@ def main(out):
     assert all(e.view==DEFAULT_VIEW for e in model.events)
     (out/"report.json").write_text(json.dumps({"status":"AUTOMATED_PASS","parts":9,"steps":7,"pages":6,
         "source_sha256":sha256(source).hexdigest(),"pdf_sha256":sha256(pdf.read_bytes()).hexdigest(),
-        "wheel_steps":reports,"geometry_camera_cases":tested,"camera_step":3,"view":selected[2].view,"selected_views":[e.view for e in selected],"embedded_images_verified":3},indent=2)+"\n")
+        "wheel_steps":reports,"geometry_camera_cases":tested,"camera_candidates":len(CAMERA_VIEWS),"camera_step":3,"view":selected[2].view,"selected_views":[e.view for e in selected],"embedded_images_verified":3},indent=2)+"\n")
     print("CHANGE-004 racer presentation PASS",reports)
 if __name__=="__main__":
     main(Path(sys.argv[1]).resolve())
