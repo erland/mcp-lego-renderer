@@ -49,10 +49,16 @@ class GeometryCamera(unittest.TestCase):
         target=((-10,0,-10),(10,8,10))
         walls=(((-40,-20,-40),(-12,8,40)),((12,-20,-40),(40,8,40)),
                ((-12,-20,-40),(12,8,-12)),((-12,-20,12),(12,8,40)))
-        scores={v:visibility_score((target,)+walls,(0,),v) for v in CAMERA_VIEWS}
+        # With no floor the underside is genuinely more exposed.
+        open_scores={v:visibility_score((target,)+walls,(0,),v) for v in CAMERA_VIEWS}
+        self.assertIn(prefer_view(open_scores,DEFAULT_VIEW),CAMERA_VIEWS[12:16])
+        # A closed bottom makes the intended above-only recess unambiguous.
+        floor=((-40,8,-40),(40,16,40))
+        scores={v:visibility_score((target,)+walls+(floor,),(0,),v) for v in CAMERA_VIEWS}
         chosen=prefer_view(scores,DEFAULT_VIEW)
         self.assertIn(chosen,CAMERA_VIEWS[8:12])
         self.assertGreater(scores[chosen][0],scores[DEFAULT_VIEW][0])
+        self.assertGreater(scores[chosen][0],max(scores[v][0] for v in CAMERA_VIEWS[12:16]))
 
     def test_bounds_and_selection(self):
         with TemporaryDirectory() as d:
