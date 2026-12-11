@@ -13,6 +13,7 @@ from .core import DEFAULT_VIEW, Ref, Validated, ModelError, snapshot
 from .presentation import (highlighted_view, colour_definitions, marked_snapshot,
                            MARKER, MARKERS, EDGE_THICKNESS, instruction_view)
 
+from .part_bounds import PartBounds
 from .grouping import group_subassemblies
 from .layout import plan_pages, INVENTORY_PER_PAGE
 from .callouts import plan_callouts, visible_indices, CALLOUT_LABEL_WIDTH, callout_warning_lines
@@ -133,9 +134,16 @@ def instructions(model: Validated, backend, path, max_pages=400, *, language=DEF
     cover=backend.render(model.parts)
     panels=[]
     prior={}
-    for e,chunks in planned:
-        view=instruction_view(e,prior.get(e.instance,()))
+    # One cache per PDF, optional geometry work only; fake/layout-only backends
+    # without a library retain default views. Do not start a deadline until
+    # the geometry selection pass; rendering itself is not part of that budget.
+    library=getattr(backend,'library',None)
+    bounds=PartBounds(library) if library is not None else None
+    selected_views=[]
+    for e,_ in planned:
+        selected_views.append(instruction_view(e,prior.get(e.instance,()),bounds))
         prior[e.instance]=e.cumulative
+    for (e,chunks),view in zip(planned,selected_views):
         # Only the local PDF presentation uses the selected view.
         e=replace(e,view=view) if view!=e.view else e
         assembly=backend.render(e.cumulative,e.view)

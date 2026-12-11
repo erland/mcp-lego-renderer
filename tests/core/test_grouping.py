@@ -23,12 +23,14 @@ class GroupingTests(unittest.TestCase):
 
     def test_mismatch_view_geometry_sequence(self):
         events=preflight((ROOT/"tests/core/instruction-presentation.mpd").read_bytes(),LIB).events
-        for kind in ("view","geometry","rotation","addition"):
+        for kind in ("view","explicit","geometry","rotation","addition"):
             altered=[]
             for e in events:
                 if e.instance==(9,) and e.number==1:
                     if kind=="view":
                         e=replace(e,view=euler(0,0,0))
+                    elif kind=="explicit":
+                        e=replace(e,explicit_view=not e.explicit_view)
                     elif kind=="geometry":
                         e=replace(e,cumulative=(replace(e.cumulative[0],pos=(1.,0.,0.)),))
                     elif kind=="rotation":

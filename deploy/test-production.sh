@@ -83,6 +83,6 @@ done < "$out/tested-images.tsv"
 # Test-only raster caches are not deliverables. Keep them on any failure above;
 # successful runs retain PDFs, representative/CLI PNGs, logs and JSON evidence.
 for cache in core/renders instruction-presentation/renders borg-regression/renders edge-colour-regression/renders nested-acceptance/renders callout-regression/renders racer-presentation/renders; do
-  find "worker/output/$cache" -maxdepth 1 -type f -name '*.png' -delete
+  find "worker/output/$cache" -type f -name '*.png' -delete
 done
 printf 'PRODUCTION_VERIFICATION_SECONDS=%s\n' "$((SECONDS-verification_start))"

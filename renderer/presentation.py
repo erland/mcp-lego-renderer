@@ -61,24 +61,13 @@ def expand_marked_wheel(part, library):
     return tuple(replace(part,name=n,color=part.color if c==16 else c)
                  for c,n in children)
 
-def instruction_view(event, previous):
-    """Conservative underside view for the reviewed upright wheel-holder mount.
-
-    Only default-view, holder-only additions at/below earlier origins and
-    with a nearby earlier origin above them. This is a presentation heuristic,
-    not a connection/visibility test. Never mutate the validated event.
-    """
-    if event.view!=DEFAULT_VIEW or not previous:
+def instruction_view(event, previous, bounds=None):
+    """Select a single PDF view using bounded geometry, never part IDs."""
+    if event.explicit_view or event.view!=DEFAULT_VIEW or not previous or bounds is None:
         return event.view
     indices=new_indices(event,previous)
     added=tuple(event.cumulative[i] for i in indices)
-    if not added or any(p.name!="4600.dat" or p.matrix!=I for p in added):
-        return event.view
-    if all(p.pos[1]>=max(q.pos[1] for q in previous) and any(
-            q.pos[1]<=p.pos[1]-8 and abs(q.pos[0]-p.pos[0])<=80
-            and abs(q.pos[2]-p.pos[2])<=80 for q in previous) for p in added):
-        return UNDERSIDE_VIEW
-    return event.view
+    return UNDERSIDE_VIEW if bounds.under(added,previous) else event.view
 
 def marked_snapshot(parts, indices, library, definitions, marker):
     """Generate private aliases with unchanged VALUE and material suffix."""

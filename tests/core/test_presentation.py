@@ -100,15 +100,19 @@ class PresentationTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelError,"RENDER_FAILED"):
                 marked_snapshot(refs,(1,),lib,defs,MARKER)
 
-    def test_underside_view_is_limited_and_nonmutating(self):
-        previous=(Ref("4600.dat",0,(0,0,-60)),Ref("3034.dat",1,(0,-8,0)))
-        new=Ref("4600.dat",0,(0,0,60))
+    def test_underside_view_is_geometric_and_nonmutating(self):
+        class Bounds:
+            def under(self,added,previous):
+                self.seen=(added,previous)
+                return True
+        bounds=Bounds()
+        previous=(Ref("3003.dat",0,(0,0,0)),)
+        new=Ref("3020.dat",0,(0,24,0))
         event=step(previous,[new])
-        self.assertEqual(instruction_view(event,previous),UNDERSIDE_VIEW)
+        self.assertEqual(instruction_view(event,previous,bounds),UNDERSIDE_VIEW)
+        self.assertEqual(bounds.seen,((new,),previous))
         self.assertEqual(event.view,DEFAULT_VIEW)
-        explicit=replace(event,view=euler(20,30,0))
-        self.assertEqual(instruction_view(explicit,previous),explicit.view)
-        for candidate in (replace(new,pos=(0,-16,60)),replace(new,pos=(0,0,200)),
-                          replace(new,name="3003.dat"),replace(new,matrix=ROT)):
-            self.assertEqual(instruction_view(step(previous,[candidate]),previous),DEFAULT_VIEW)
-        self.assertEqual(instruction_view(event,()),DEFAULT_VIEW)
+        for explicit in (replace(event,view=euler(20,30,0)),replace(event,explicit_view=True)):
+            self.assertEqual(instruction_view(explicit,previous,bounds),explicit.view)
+        self.assertEqual(instruction_view(event,(),bounds),DEFAULT_VIEW)
+        self.assertEqual(instruction_view(event,previous,None),DEFAULT_VIEW)

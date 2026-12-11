@@ -89,4 +89,13 @@ class Core(unittest.TestCase):
             self.assertEqual(lib.colors,{7})
     def test_control(self): self.reject(P.encode()+b'\x00','INVALID_MODEL')
     def test_metadata_only(self): self.reject('0 FILE empty.ldr\n0 Name: empty.ldr','INVALID_MODEL')
+
+    def test_explicit_default_rotstep_persists(self):
+        # Includes same-matrix ABS, empty ROTSTEP, and END, which explicitly
+        # prescribes the default rather than enabling automatic cameras.
+        s="\n".join([P,"0 STEP","0 ROTSTEP 30 45 0 ABS",P,"0 STEP",P,"0 ROTSTEP END",P])
+        events=model(s).events
+        self.assertEqual([e.explicit_view for e in events],[False,True,True,True])
+        self.assertTrue(all(e.view==DEFAULT_VIEW for e in events))
+
 if __name__=='__main__': unittest.main()
