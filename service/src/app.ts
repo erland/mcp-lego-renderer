@@ -67,7 +67,7 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
     inputSchema:{versionId:uuid},annotations:readOnly
   },async({versionId})=>safe(async()=>version(files?await files.modelInfo(owner,versionId):await repo.getModel(owner,versionId))));
   server.registerTool('lego_get_job',{
-    description:'Read private job metadata and status; never starts execution.',
+    description:'Read private job metadata and status; never starts execution. Once completed, use lego_get_render_image with this jobId for visual inspection.',
     inputSchema:{jobId:uuid},annotations:readOnly
   },async({jobId})=>safe(async()=>job(await repo.getJob(owner,jobId))));
   server.registerTool('lego_get_artifact',{
@@ -81,8 +81,8 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
   if(lifecycle){
     const mutating={readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:true};
     const destructive={...mutating,destructiveHint:true,openWorldHint:false};
-    server.registerTool('lego_queue_render',{description:'Queue ONE view or building step. Only call after the user explicitly requests this job and accepts possible costs on their Modal account. Never auto-retry with a new key. Reuse the same idempotencyKey for retries.',inputSchema:{versionId:uuid,...renderOptions},annotations:mutating},async({versionId,...input})=>write(async()=>job(await lifecycle.queue(owner,'render',{...input,modelId:versionId}))));
-    server.registerTool('lego_queue_instructions',{description:'Queue A4 building instructions and PNG/CSV/JSON results. Only after explicit user request and acceptance of possible Modal costs. Reuse the same idempotencyKey for retries.',inputSchema:{versionId:uuid,...instructionsOptions},annotations:mutating},async({versionId,...input})=>write(async()=>job(await lifecycle.queue(owner,'instructions',{...input,modelId:versionId}))));
+    server.registerTool('lego_queue_render',{description:'Queue ONE view or building step when needed for the user\'s requested task, including iterative visual checks. Uses their Modal account and may incur charges; no separate cost confirmation required. For MCP visual inspection choose width and height at most 1024. Poll lego_get_job, then call lego_get_render_image with jobId. Never auto-retry with a new key. Reuse the same idempotencyKey for retries.',inputSchema:{versionId:uuid,...renderOptions},annotations:mutating},async({versionId,...input})=>write(async()=>job(await lifecycle.queue(owner,'render',{...input,modelId:versionId}))));
+    server.registerTool('lego_queue_instructions',{description:'Queue A4 building instructions and PNG/CSV/JSON results when needed for the requested task. Uses the personal Modal account and may incur charges; no separate cost confirmation required. Reuse the same idempotencyKey for retries.',inputSchema:{versionId:uuid,...instructionsOptions},annotations:mutating},async({versionId,...input})=>write(async()=>job(await lifecycle.queue(owner,'instructions',{...input,modelId:versionId}))));
     server.registerTool('lego_cancel_job',{description:'Request cancellation. Running jobs are not cancelled until sandbox cleanup is confirmed. Never starts another job.',inputSchema:{jobId:uuid},annotations:{...mutating,openWorldHint:false}},async({jobId})=>write(()=>lifecycle.cancel(owner,jobId)));
     server.registerTool('lego_list_jobs',{description:'List private job status and exact provenance; optionally filter by one logical modelId or one versionId.',inputSchema:{...pagination,modelId:uuid.optional(),versionId:uuid.optional()},annotations:readOnly},async({cursor,limit,modelId,versionId})=>safe(async()=>{const p=await lifecycle.listJobs(owner,cursor,limit,modelId,versionId);return {...p,jobs:p.jobs.map(job)};}));
     server.registerTool('lego_list_artifacts',{description:'List private results with exact provenance and authenticated download paths; optionally filter by one versionId or jobId.',inputSchema:{...pagination,jobId:uuid.optional(),versionId:uuid.optional()},annotations:readOnly},async({cursor,limit,jobId,versionId})=>safe(()=>lifecycle.listArtifacts(owner,cursor,limit,jobId,versionId)));
@@ -135,11 +135,15 @@ function register(server:McpServer,repo:Repositories,principal:Principal,files?:
       inputSchema:{modelId:uuid,name:libraryName,description:libraryNote.optional()},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:false}
     },async({modelId,name,description})=>write(()=>repo.renameLibraryModel(owner,modelId,name,description)));
     server.registerTool('lego_get_render_image',{
-      description:'Return verified PNG bytes as image content, up to 1024x1024 and 4 MiB.',
-      inputSchema:{artifactId:uuid},annotations:readOnly
-    },async({artifactId})=>{
-      try{const img=await files.image(owner,artifactId);return {content:[{type:'text' as const,text:JSON.stringify(img.meta)},{type:'image' as const,data:img.data,mimeType:'image/png'}]};}
-      catch(e){return fail(e instanceof FileError?e.code:'DB_UNAVAILABLE');}
+      description:'Return actual verified PNG pixels as an MCP image for visual inspection, not just a link. Supply exactly one completed jobId or PNG artifactId. Supports model and step images and the model image from an instructions job. Read-only; no Modal or rendering. Maximum 1024x1024 and 4 MiB; larger images remain available via private download.',
+      inputSchema:{artifactId:uuid.optional(),jobId:uuid.optional()},annotations:readOnly
+    },async({artifactId,jobId})=>{
+      if((artifactId===undefined)===(jobId===undefined))return fail('INVALID_INPUT');
+      try{
+        const img=jobId!==undefined?await files.jobImage(owner,jobId):await files.image(owner,artifactId!);
+        return {content:[{type:'text' as const,text:JSON.stringify(img.meta)},{type:'image' as const,data:img.data,mimeType:'image/png'}]};
+      }
+      catch(e){return fail(e instanceof FileError||e instanceof RepoError?e.code:'DB_UNAVAILABLE');}
     });
   }
 }

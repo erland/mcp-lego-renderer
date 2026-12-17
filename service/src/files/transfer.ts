@@ -183,6 +183,16 @@ export class Transfers {
     // artifactBytes already validates all PNG chunk CRCs and dimensions.
     return {...f,format:name.endsWith('.png')?'png' as const:name==='instructions.pdf'?'pdf' as const:name==='bom.csv'?'csv' as const:'json' as const};
   }
+  async jobImage(owner:string,jobId:string){
+    const job=await this.repo.getJob(owner,jobId);
+    if(!job||job.status!=='completed')throw new FileError('NOT_FOUND');
+    // Select only the stored PNG belonging to this exact completed job.
+    // The existing image path still verifies owner, hash, length and PNG bytes.
+    const images=await Promise.all(job.artifactIds.map((id:string)=>this.artifactInfo(owner,id)));
+    const candidates=images.filter(a=>a?.jobId===jobId&&a.downloadPath&&a.mediaType==='image/png'&&['model.png','step.png'].includes(a.fileName));
+    if(candidates.length!==1)throw new FileError(candidates.length?'INTEGRITY_FAILED':'NOT_FOUND');
+    return this.image(owner,candidates[0]!.id);
+  }
   async image(owner:string,id:string){
     // Check metadata first; refuse oversize without reading bytes.
     const a=await this.artifactInfo(owner,id);

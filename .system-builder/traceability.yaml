@@ -43,9 +43,11 @@ requirements:
     - DEV-005
     - DEV-007
     - DEV-010
+    - CHANGE-005
     acceptance:
     - AC-005
     - AC-006
+    - AC-018
   FR-007:
     steps:
     - DEV-005
@@ -65,9 +67,11 @@ requirements:
     - DEV-005
     - DEV-009
     - DEV-010
+    - CHANGE-005
     acceptance:
     - AC-008
     - AC-011
+    - AC-018
   FR-010:
     steps:
     - DEV-004
@@ -127,8 +131,8 @@ requirements:
     steps: [CHANGE-001B, CHANGE-001C, CHANGE-001E, CHANGE-001G]
     acceptance: [AC-012, AC-013, AC-014]
   FR-021:
-    steps: [CHANGE-001C, CHANGE-001D, CHANGE-001E, CHANGE-001F]
-    acceptance: [AC-013, AC-014, AC-016]
+    steps: [CHANGE-001C, CHANGE-001D, CHANGE-001E, CHANGE-001F, CHANGE-005]
+    acceptance: [AC-013, AC-014, AC-016, AC-018]
   FR-022:
     steps: [CHANGE-001D, CHANGE-001E, CHANGE-001G]
     acceptance: [AC-014]

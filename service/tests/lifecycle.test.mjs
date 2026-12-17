@@ -36,13 +36,13 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     const model=await files.upload(owner,{name:'Fixture',text:source.toString()});
     return {owner,id:model.modelId,logicalModelId:model.logicalModelId};
   }
-  const input=(x,key=randomUUID())=>({modelId:x.id,view:'iso',width:1000,height:800,idempotencyKey:key,confirmCost:true});
-  await t.test('admission defaults off; confirmation, account, sequence and scope of cancellation',async()=>{
+  const input=(x,key=randomUUID())=>({modelId:x.id,view:'iso',width:1000,height:800,idempotencyKey:key});
+  await t.test('admission defaults off; input validation, account, sequence and scope of cancellation',async()=>{
     const a=await setup(false),b=await setup();
     await assert.rejects(disabled.queue(b.owner,'render',input(b)),/JOB_ADMISSION_DISABLED/);
     await assert.rejects(lifecycle.queue(a.owner,'render',input(a)),/MODAL_NOT_CONNECTED/);
-    await assert.rejects(lifecycle.queue(b.owner,'render',{...input(b),confirmCost:false}),/INVALID_INPUT/);
-    await assert.rejects(lifecycle.queue(b.owner,'instructions',{modelId:b.id,pageSize:'A4',confirmCost:true,idempotencyKey:'no-seq'}),/BUILD_SEQUENCE_REQUIRED/);
+    await assert.rejects(lifecycle.queue(b.owner,'render',{...input(b),unexpected:true}),/INVALID_INPUT/);
+    await assert.rejects(lifecycle.queue(b.owner,'instructions',{modelId:b.id,pageSize:'A4',idempotencyKey:'no-seq'}),/BUILD_SEQUENCE_REQUIRED/);
     const j=await lifecycle.queue(b.owner,'render',input(b,'first'));
     assert.equal(await lifecycle.cancel(a.owner,j.id),null);
     assert.equal(await lifecycle.deleteLogicalModel(a.owner,b.logicalModelId),null);
@@ -108,7 +108,7 @@ test('DEV-010 real PostgreSQL lifecycle, daily quota and owner-safe retention',a
     await assert.rejects(limited.queue(a.owner,'render',input(a)),/JOB_CONFLICT/);
     assert.equal((await limited.quota(a.owner)).limits.activeJobs,1);
     assert.equal((await limited.cancel(a.owner,j.id)).status,'cancelled');
-    const pdfReq={modelId:seq.modelId,pageSize:'A4',confirmCost:true,idempotencyKey:'pdf-limited'};
+    const pdfReq={modelId:seq.modelId,pageSize:'A4',idempotencyKey:'pdf-limited'};
     const k=await limited.queue(a.owner,'instructions',pdfReq);
     assert.equal((await limited.cancel(a.owner,k.id)).status,'cancelled');
     const q=await limited.quota(a.owner);
