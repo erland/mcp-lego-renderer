@@ -12,7 +12,7 @@ const uuid=z.string().uuid();
 const cursorSchema=z.string().uuid().optional();
 const limitSchema=z.number().int().min(1).max(100);
 const idempotency=z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
-const base={modelId:uuid,idempotencyKey:idempotency,confirmCost:z.literal(true)};
+const base={modelId:uuid,idempotencyKey:idempotency};
 export const renderShape={...base,view:z.enum(['iso','front','side','top']),width:z.number().int().min(128).max(2048),height:z.number().int().min(128).max(2048),step:z.number().int().min(1).max(200).optional()};
 export const instructionsShape={...base,pageSize:z.literal('A4')};
 const active=['queued','running','needs_recovery'];
@@ -38,7 +38,7 @@ export class Lifecycle{
     const req=kind==='render'?checked(z.strictObject(renderShape),input):checked(z.strictObject(instructionsShape),input);
     const options='view' in req?{views:[req.view],width:req.width,height:req.height,...(req.step===undefined?{}:{step:req.step})}:{pageSize:req.pageSize};
     // The repository resolves an existing idempotency receipt first and
-    // rechecks it atomically at reservation. An explicitly confirmed new job
+    // rechecks it atomically at reservation. A requested new job
     // ensures the configured app exists, without compute, bound to the exact account revision.
     return this.repo.reserveJob(owner,{modelId:req.modelId,kind,options,idempotencyKey:req.idempotencyKey},this.release,{accountRevision:null,dailyLimit:this.dailyLimit,verifyAccount:()=>this.accounts.ensureAppRevision(owner)});
   }

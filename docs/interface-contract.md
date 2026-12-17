@@ -86,12 +86,13 @@ Alla ID UUID; modelId=logisk modell, versionId=immutable original, jobId/artifac
 | lego_list_versions | modelId, cursor?, limit? | Versioner senaste först |
 | lego_get_version | versionId | modelId/versionId/number/comment, validation/hash/bytes/downloadPath |
 | lego_get_version_source | versionId | Exakt verifierad UTF-8 max 64 KiB, BOM/radslut bevarade |
-| lego_queue_render | versionId, view, width, height, step?, idempotencyKey, confirmCost=true | jobId, versionId, status |
-| lego_queue_instructions | versionId, pageSize=A4, idempotencyKey, confirmCost=true | jobId, versionId, status |
+| lego_queue_render | versionId, view, width, height, step?, idempotencyKey | jobId, versionId, status |
+| lego_queue_instructions | versionId, pageSize=A4, idempotencyKey | jobId, versionId, status |
 | lego_list_jobs | modelId? eller versionId?, cursor?, limit? | Version, options, status, safeError, tider |
 | lego_get_job | jobId | modelId/versionId, originalhash, status/options, artifactIds |
 | lego_list_artifacts | versionId? eller jobId?, cursor?, limit? | jobId/versionId, type, bytes/hash, availability/downloadPath |
-| lego_get_artifact / lego_get_render_image / lego_get_instructions_pdf | artifactId | Befintlig funktion och exakt version/job-proveniens |
+| lego_get_artifact / lego_get_instructions_pdf | artifactId | Befintlig funktion och exakt version/job-proveniens |
+| lego_get_render_image | exakt ett av artifactId eller jobId | Verifierat PNG image-block och exakt version/job-proveniens; jobId kräver completed |
 | lego_get_download_link | kind=version/artifact, id | Explicit kortlivad länk, max 600 s, grant/owner/hash-kontroll |
 | lego_get_quota | — | models, versions, sourceBytes, artifactBytes, physicalBytes, jobb/limits, retentionPolicy=manual |
 | lego_delete_artifact | artifactId, confirmDelete=true | Radera exakt resultat; skydda active/uncertain |
@@ -102,4 +103,8 @@ Alla ID UUID; modelId=logisk modell, versionId=immutable original, jobId/artifac
 
 lego_upload_model och lego_get_model_source ersätts; gamla ID:n är inte alias. Queue accepterar explicit versionId, aldrig modelId/implicit latest. Schema-/fältval för MCP v2 verifierade i C mot faktisk implementation. NOT_FOUND för okänd/främmande/raderad, INVALID_INPUT för fel schema, RESOURCE_LIMIT vid kvot, JOB_CONFLICT vid aktivt/osäkert jobb/sista version; övriga safe codes kvar. Idempotency binder owner/version/hash/kind/options och release/account enligt befintligt kontrakt.
 
-Browser: /portal (Models), /portal/models/:modelId?version=UUID, /portal/jobs, /download/version/:versionId och /download/artifact/:artifactId (attachment), /preview/artifact/:artifactId (tillåten PNG/PDF inline eller escaped view), avgränsad originaltextvy. Strikt login-resume allowlist med exakta lokala UUID-routes, återvalidering och loopskydd. /download/signed kvar med ändrat kind och ny payloadversion som avvisar gamla länkar. Cookie-baserad preview; aldrig signerad token i thumbnail/rutinlistning. Exakt MIME, no-store/nosniff, owner/hash/length, CSP hash/no script, img-src self endast vid behov. Download fallback. POST exact Origin/CSRF, explicita cost/delete-bekräftelser, inga GET-mutationer.
+Browser: /portal (Models), /portal/models/:modelId?version=UUID, /portal/jobs, /download/version/:versionId och /download/artifact/:artifactId (attachment), /preview/artifact/:artifactId (tillåten PNG/PDF inline eller escaped view), avgränsad originaltextvy. Strikt login-resume allowlist med exakta lokala UUID-routes, återvalidering och loopskydd. /download/signed kvar med ändrat kind och ny payloadversion som avvisar gamla länkar. Cookie-baserad preview; aldrig signerad token i thumbnail/rutinlistning. Exakt MIME, no-store/nosniff, owner/hash/length, CSP hash/no script, img-src self endast vid behov. Download fallback. POST exact Origin/CSRF, explicit delete-bekräftelse; information om möjlig kostnad utan extra checkbox, inga GET-mutationer.
+
+## CHANGE-005 – Renderingsbeställning och visuell MCP-inspektion
+Detta avsnitt ersätter kostnadsbekräftelsen i äldre kontraktsavsnitt. Både render/step och instructions köas utan `confirmCost`. Använd uppgiften som grund för jobb; ingen separat användardialog för kostnad. Jobb kan fortfarande debiteras på användarens Modal-konto. Portalens explicita knapptryckning räcker. Övriga scopes, kvoter, admission/dispatch, idempotency, account/release-bindning och delete-bekräftelser är oförändrade.
+För visuell granskning: `lego_queue_render({versionId,view,width,height,idempotencyKey})` (max 1024 × 1024 för inline), kontrollera `lego_get_job({jobId})` tills completed och anropa `lego_get_render_image({jobId})`. Verktyget returnerar textmetadata och det faktiska original-PNG-formatet som MCP image content, inte en länk. Alternativt använd `artifactId` som tidigare. Båda/inget ID ger INVALID_INPUT; okänt, främmande, oavslutat eller otillgängligt jobb ger NOT_FOUND. Bildgränser oförändrade, större bilder hämtas via privat nedladdning. Inget nytt jobb vid bildhämtning. Efter driftsättning behöver MCP-klientens verktygsschema uppdateras och faktisk visuell åtkomst verifieras.

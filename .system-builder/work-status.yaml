@@ -2,8 +2,8 @@ schema_version: 1
 project: mcp-lego-renderer
 mode: CHANGE
 status: in_progress
-selected_step: IMP-001F
-in_progress: null
+selected_step: CHANGE-005
+in_progress: CHANGE-005
 completed_steps:
 - DEV-001
 - DEV-002
@@ -2135,11 +2135,18 @@ verification:
     live_release_authorized: false
     paid_retry_authorized: false
     evidence: docs/change-004-wheel-presentation.md
+  change005:
+    status: IN_PROGRESS
+    local_typescript_build: PASS
+    local_mcp_http_fixture: PASS
+    full_ci: PENDING
+    live_visual_client: NOT_VERIFIED
+    evidence: docs/change-005-render-mcp.md
 next:
-  recommended: IMP-001F
-  reason: CHANGE-004 COMPLETE offline; owner merge PR 62 after latest green checks. Separate owner decision required for release and remaining live acceptance; no release or paid retry authorized.
+  recommended: CHANGE-005
+  reason: Verify full CI for CHANGE-005 before completion. Release and paid development acceptance remain separate.
 execution:
-  next_action: IMP-001F
+  next_action: CHANGE-005
 steps:
   DEV-001:
     status: COMPLETE
@@ -2414,6 +2421,10 @@ steps:
     status: COMPLETE
     dependencies:
     - CHANGE-003
+  CHANGE-005:
+    status: IN_PROGRESS
+    dependencies:
+    - CHANGE-004
   IMP-003A:
     status: COMPLETE
     dependencies:
